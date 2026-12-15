@@ -1,0 +1,18 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+// base './' for GitHub Pages compatibility
+export default defineConfig({
+  base: './',
+  plugins: [react()],
+  server: {
+    host: '0.0.0.0',
+    port: 3000,
+    strictPort: true,
+    allowedHosts: true
+  },
+  build: {
+    outDir: 'dist',
+    chunkSizeWarningLimit: 1500
+  }
+});
