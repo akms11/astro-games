@@ -1,52 +1,66 @@
 name: Deploy to GitHub Pages
 
-on: push: branches: - main - master workflow_dispatch:
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
 
-permissions: contents: read pages: write id-token: write
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
-concurrency: group: pages cancel-in-progress: true
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
-jobs: build: runs-on: ubuntu-latest
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-steps:
-  - name: Checkout
-    uses: actions/checkout@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-  - name: Setup Node.js
-    uses: actions/setup-node@v4
-    with:
-      node-version: 20
-      cache: npm
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
 
-  - name: Install Dependencies
-    run: npm ci
+      - name: Install Dependencies
+        run: npm ci
 
-  - name: Build Project
-    run: npm run build
-    env:
-      CI: false
+      - name: Build Project
+        run: npm run build
+        env:
+          CI: false
 
-  - name: Verify Build
-    run: |
-      test -d dist || exit 1
-      ls -lah dist
+      - name: Verify Build
+        run: |
+          test -d dist || exit 1
+          ls -lah dist
 
-  - name: Setup Pages
-    uses: actions/configure-pages@v5
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
 
-  - name: Upload Artifact
-    uses: actions/upload-pages-artifact@v3
-    with:
-      path: ./dist
+      - name: Upload Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
 
-deploy: needs: build runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
-environment:
-  name: github-pages
-  url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
 
-steps:
-  - name: Deploy to GitHub Pages
-    id: deployment
-    uses: actions/deploy-pages@v4
