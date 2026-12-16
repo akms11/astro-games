@@ -1,6 +1,14 @@
 node_modules
 dist
-.DS_Store
+dist-ssr
+.vite
+coverage
 *.log
-.vscode
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
 .idea

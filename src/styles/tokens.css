@@ -1,0 +1,79 @@
+/* ============================================================
+   توکن‌های طراحی «رصدخانه» — منبع یگانه رنگ، فاصله، شعاع و حرکت
+   ============================================================ */
+
+:root {
+  color-scheme: dark;
+
+  /* پس‌زمینه و سطوح */
+  --bg-0: #03050d;
+  --bg-1: #070b1c;
+  --bg-2: #0b1230;
+  --bg-3: #121b44;
+  --surface: rgba(13, 20, 46, 0.66);
+  --surface-2: rgba(20, 30, 68, 0.78);
+  --surface-solid: #0d1430;
+  --surface-inset: rgba(6, 10, 26, 0.55);
+
+  /* متن */
+  --ink: #f4f7ff;
+  --ink-dim: #b7c3e4;
+  --ink-faint: #7d89b0;
+
+  /* رنگ‌های اصلی */
+  --gold: #ffd166;
+  --gold-2: #ffb347;
+  --gold-soft: rgba(255, 209, 102, 0.16);
+  --cyan: #6fd6ff;
+  --cyan-2: #3db6ea;
+  --cyan-soft: rgba(111, 214, 255, 0.14);
+  --violet: #a78bfa;
+  --green: #4fe0a8;
+  --green-soft: rgba(79, 224, 168, 0.14);
+  --coral: #ff8a6b;
+  --red: #ff6b7a;
+  --red-soft: rgba(255, 107, 122, 0.14);
+  --pink: #ff8fd0;
+
+  /* فصل‌ها و برج‌ها */
+  --spring: #5fe3a8;
+  --summer: #ffc14d;
+  --autumn: #ff8a5c;
+  --winter: #7fd4ff;
+
+  /* خطوط و شیشه */
+  --line: rgba(150, 178, 255, 0.16);
+  --line-strong: rgba(150, 178, 255, 0.34);
+  --glass: rgba(11, 17, 40, 0.68);
+  --glass-strong: rgba(14, 22, 52, 0.88);
+
+  /* تایپوگرافی */
+  --font-body: 'Vazirmatn Variable', 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif;
+  --font-display: 'Lalezar', 'Vazirmatn Variable', 'Segoe UI', sans-serif;
+
+  /* شعاع‌ها */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --r-xl: 32px;
+  --r-pill: 999px;
+
+  /* سایه‌ها */
+  --shadow-1: 0 10px 30px rgba(0, 0, 0, 0.38);
+  --shadow-2: 0 26px 70px rgba(0, 0, 0, 0.55);
+  --shadow-gold: 0 10px 34px rgba(255, 190, 80, 0.28);
+  --glow-cyan: 0 0 24px rgba(111, 214, 255, 0.28);
+
+  /* حرکت */
+  --ease-out: cubic-bezier(0.22, 0.8, 0.28, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* اندازه‌های مشترک */
+  --topbar-h: 58px;
+  --page-pad: clamp(14px, 3vw, 32px);
+  --z-overlay: 5;
+  --z-topbar: 30;
+  --z-modal: 100;
+  --z-toast: 200;
+}
