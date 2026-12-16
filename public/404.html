@@ -2,10 +2,21 @@
 <html lang="fa" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="refresh" content="0; url=./index.html" />
-    <title>شبیه‌ساز دایرةالبروج</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>رصدخانه بازی‌ها</title>
+    <script>
+      // هدایت به ریشهٔ سایت با حفظ مسیر هش (سازگار با دامنهٔ اختصاصی و زیرمسیر GitHub Pages)
+      (function () {
+        var path = location.pathname;
+        var root = path.slice(-9) === '/404.html' ? path.slice(0, -8) : './';
+        location.replace(root + 'index.html' + location.hash + location.search);
+      })();
+    </script>
+    <style>
+      html, body { height: 100%; margin: 0; background: #05070f; color: #b7c3e4; font-family: Tahoma, sans-serif; display: grid; place-items: center; }
+    </style>
   </head>
   <body>
-    <p>در حال انتقال...</p>
+    <p>در حال انتقال به رصدخانه…</p>
   </body>
 </html>

@@ -1,12 +1,36 @@
-import React, { useEffect, useState } from 'react';
-import Landing from './Landing.jsx';
-import ZodiacGame from './ZodiacGame.jsx';
-import MeteorGame from './meteor/MeteorGame.jsx';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import Landing from './landing/Landing.jsx';
+import { ErrorBoundary, GameLoader } from './components/ui.jsx';
+
+const GAME_ROUTES = {
+  zodiac: {
+    title: 'دایرةالبروج و مدار زمین',
+    component: lazy(() => import('./games/zodiac/ZodiacGame.jsx')),
+  },
+  meteor: {
+    title: 'شکارچی کانون بارش‌ها',
+    component: lazy(() => import('./games/meteor/MeteorGame.jsx')),
+  },
+  solar: {
+    title: 'کارآگاه منظومه شمسی',
+    component: lazy(() => import('./games/solar/SolarGame.jsx')),
+  },
+  moon: {
+    title: 'راز فازهای ماه',
+    component: lazy(() => import('./games/moon/MoonGame.jsx')),
+  },
+  constellation: {
+    title: 'خط‌نگار آسمان',
+    component: lazy(() => import('./games/constellation/ConstellationGame.jsx')),
+  },
+};
+
+const BASE_TITLE = 'رصدخانه بازی‌ها | بازی‌های آموزشی نجوم';
 
 function getRoute() {
-  const h = window.location.hash.replace('#', '');
-  if (h.startsWith('/zodiac')) return 'zodiac';
-  if (h.startsWith('/meteor')) return 'meteor';
+  const raw = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+  const key = raw.split(/[/?]/)[0];
+  if (key && GAME_ROUTES[key]) return key;
   return 'landing';
 }
 
@@ -19,12 +43,34 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  const goHome = () => {
-    window.location.hash = '#/';
+  useEffect(() => {
     window.scrollTo(0, 0);
-  };
+    if (route === 'landing') {
+      document.title = BASE_TITLE;
+    } else {
+      document.title = `${GAME_ROUTES[route].title} | رصدخانه بازی‌ها`;
+    }
+  }, [route]);
 
-  if (route === 'zodiac') return <ZodiacGame onExit={goHome} />;
-  if (route === 'meteor') return <MeteorGame onExit={goHome} />;
+  const goHome = useCallback(() => {
+    if (window.location.hash === '#/' || window.location.hash === '') {
+      setRoute('landing');
+    } else {
+      window.location.hash = '#/';
+    }
+  }, []);
+
+  if (route !== 'landing') {
+    const entry = GAME_ROUTES[route];
+    const Game = entry.component;
+    return (
+      <ErrorBoundary key={route}>
+        <Suspense fallback={<GameLoader />}>
+          <Game onExit={goHome} />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
   return <Landing />;
 }

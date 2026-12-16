@@ -1,0 +1,345 @@
+/* ============================================================
+   بازی ۵: خط‌نگار آسمان (دوبعدی)
+   ============================================================ */
+
+.constellation-root {
+  background:
+    radial-gradient(900px 560px at 50% 0%, rgba(44, 42, 128, 0.42), transparent 68%),
+    radial-gradient(700px 480px at 12% 90%, rgba(25, 80, 140, 0.26), transparent 70%),
+    linear-gradient(180deg, #070a1d 0%, #03050e 100%);
+}
+.constellation-root .toast {
+  top: auto;
+  bottom: 68px;
+}
+
+.c-scene {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.c-canvas-wrap {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(46% 44% at 50% 50%, rgba(70, 96, 220, 0.18), transparent 72%),
+    radial-gradient(30% 34% at 74% 34%, rgba(120, 80, 220, 0.14), transparent 70%),
+    radial-gradient(32% 36% at 24% 66%, rgba(40, 140, 190, 0.12), transparent 72%),
+    linear-gradient(155deg, #0a1030 0%, #060a1e 48%, #03050f 100%);
+}
+/* نوار محو و کم‌رنگ کهکشان راه شیری */
+.c-canvas-wrap::before {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background: linear-gradient(118deg, transparent 38%, rgba(110, 130, 235, 0.09) 46%, rgba(160, 170, 255, 0.12) 50%, rgba(110, 130, 235, 0.08) 54%, transparent 62%);
+  filter: blur(18px);
+  transform: rotate(-8deg);
+}
+.c-canvas {
+  position: relative;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 1;
+}
+
+/* ---------- کارت صورت فلکی ---------- */
+
+.c-task {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  width: min(590px, calc(100% - 20px));
+  padding: 10px 18px 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  border-radius: 18px;
+  background: linear-gradient(165deg, rgba(16, 24, 60, 0.88), rgba(6, 10, 28, 0.88));
+  border: 1px solid rgba(167, 139, 250, 0.32);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+  animation: popInCenter 0.35s var(--ease-out) both;
+}
+.c-task__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--cyan);
+  line-height: 1.7;
+}
+.c-task__kicker svg {
+  color: #c9b8ff;
+}
+.c-task__kicker .dot-sep {
+  background: currentColor;
+  opacity: 0.5;
+  margin-inline: 2px;
+}
+.c-task__name {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(26px, 3vw, 34px);
+  line-height: 1.35;
+  color: var(--gold);
+  text-shadow: 0 0 20px rgba(255, 209, 102, 0.3);
+}
+.c-task__name small {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-faint);
+  direction: ltr;
+}
+.c-task__clue {
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--ink-dim);
+  max-width: 54ch;
+  text-wrap: pretty;
+}
+.c-task__progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 400px;
+  margin-top: 4px;
+}
+.c-progress-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(150, 178, 255, 0.14);
+  overflow: hidden;
+}
+.c-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--cyan), var(--gold));
+  box-shadow: 0 0 10px rgba(111, 214, 255, 0.5);
+  transition: width 0.3s var(--ease-out);
+}
+.c-task__count {
+  font-size: 10.5px;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+.c-task__wrong {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #ffb0b9;
+  white-space: nowrap;
+}
+
+/* ---------- راهنمای پایین ---------- */
+
+.c-hintbar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px;
+  border-radius: var(--r-pill);
+  background: rgba(6, 10, 26, 0.66);
+  border: 1px solid rgba(150, 178, 255, 0.12);
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  line-height: 1.7;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.c-hintbar svg {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+/* ---------- مودال شروع: گزینه‌ها ---------- */
+
+.c-options {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.c-options__label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.c-count-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.c-count-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(12, 18, 44, 0.62);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s, transform 0.18s var(--ease-out);
+}
+.c-count-btn:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+.c-count-btn strong {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.c-count-btn small {
+  font-size: 11px;
+  color: var(--ink-faint);
+  line-height: 1.6;
+}
+.c-count-btn.active {
+  border-color: rgba(111, 214, 255, 0.62);
+  background: rgba(111, 214, 255, 0.1);
+  box-shadow: 0 0 0 1px rgba(111, 214, 255, 0.18), 0 10px 24px -12px rgba(111, 214, 255, 0.5);
+}
+.c-count-btn.active strong {
+  color: var(--cyan);
+}
+.c-best-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-dim);
+  line-height: 1.7;
+}
+.c-best-line svg {
+  color: var(--gold);
+}
+.c-best-line b {
+  color: var(--gold);
+}
+
+/* ---------- مودال کامل‌شدن صورت فلکی ---------- */
+
+.c-complete-modal {
+  width: min(570px, 100%);
+}
+.c-complete-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(28px, 3.6vw, 36px);
+  line-height: 1.35;
+  color: #fff;
+  margin-top: 2px;
+}
+.c-complete-name small {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-faint);
+  direction: ltr;
+}
+.c-complete-fact {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(6, 10, 26, 0.52);
+  border: 1px solid rgba(150, 178, 255, 0.1);
+  font-size: 13.5px;
+  line-height: 2;
+  color: var(--ink-dim);
+  text-align: start;
+}
+.c-complete-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.s-end-stats {
+  margin-top: 16px;
+}
+
+/* ---------- واکنش‌گرا ---------- */
+
+@media (max-width: 860px) {
+  .constellation-root .toast {
+    top: auto;
+    bottom: 56px;
+  }
+  .c-task {
+    top: 8px;
+    width: calc(100% - 16px);
+    padding: 8px 12px 9px;
+    border-radius: 14px;
+  }
+  .c-task__kicker {
+    font-size: 10px;
+  }
+  .c-task__name {
+    font-size: 24px;
+  }
+  .c-task__clue {
+    font-size: 11.5px;
+    line-height: 1.75;
+  }
+  .c-task__progress {
+    margin-top: 2px;
+    max-width: none;
+  }
+  .c-task__count,
+  .c-task__wrong {
+    font-size: 9.5px;
+  }
+  .c-hintbar {
+    bottom: 10px;
+    font-size: 10.5px;
+    padding: 4px 11px;
+    gap: 5px;
+  }
+  .c-hintbar .dot-sep,
+  .c-hintbar span:last-child {
+    display: none;
+  }
+  .c-count-row {
+    grid-template-columns: 1fr;
+  }
+  .c-complete-fact {
+    font-size: 12.5px;
+    line-height: 1.85;
+    padding: 10px 11px;
+  }
+}
