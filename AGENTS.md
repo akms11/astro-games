@@ -18,7 +18,7 @@ npm run check     # همان build (بررسی سریع سلامت)
 
 ## نقشهٔ کد
 
-- `src/App.jsx` — مسیرهای هش (`#/zodiac`، `#/meteor`، `#/solar`، `#/moon`، `#/constellation`) با بارگذاری تنبل.
+- `src/App.jsx` — مسیرهای هش (`#/zodiac`، `#/meteor`، `#/solar`، `#/moon`، `#/constellation`، `#/rover`، `#/saturn`) با بارگذاری تنبل.
 - `src/landing/` — صفحهٔ اصلی، `SkyBackdrop.jsx` (آسمان پویا) و `previews.jsx` (پیش‌نمایش‌ها و اوریِری).
 - `src/engine/` — `three.js` (رندرر، بلوم، شیدرها، ستاره‌ها)، `textures.js` (بافت‌های رویه‌ای)، `orbit.js` (دوربین مداری)، `audio.js` (سنتز صدا).
 - `src/games/<game>/` — هر بازی: کامپوننت اصلی، صحنه، داده و اجزای همان بازی.

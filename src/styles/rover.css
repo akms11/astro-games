@@ -1,0 +1,505 @@
+/* ============================================================
+   بازی ۶: ماه‌نورد — رانندگی سوم‌شخص روی ماه با چرخهٔ شب و روز
+   ============================================================ */
+
+.rover-root {
+  background: #03050d;
+}
+.rover-root .toast {
+  top: auto;
+  bottom: 92px;
+}
+
+.rover-scene {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.rover-container {
+  background: #05070f;
+  cursor: grab;
+}
+.rover-container:active {
+  cursor: grabbing;
+}
+
+/* ---------- چیپ آسمان ---------- */
+
+.rv-sky-chip {
+  padding: 2px 9px 2px 5px;
+  gap: 5px;
+  font-weight: 600;
+}
+.rv-sky-chip.violet {
+  border-color: rgba(167, 139, 250, 0.36);
+  color: #d3c5ff;
+}
+.rv-dial {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+/* ---------- راهنمای نزدیک‌ترین کریستال ---------- */
+
+.rv-guide {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px 5px 6px;
+  border-radius: var(--r-pill);
+  background: rgba(8, 13, 32, 0.78);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-1);
+  font-size: 12px;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: fadeIn 0.3s ease both;
+}
+.rv-guide b {
+  color: var(--cyan);
+  font-size: 13px;
+}
+.rv-guide__arrow {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--cyan-soft);
+  border: 1px solid rgba(111, 214, 255, 0.36);
+  color: var(--cyan);
+  transition: transform 0.12s linear;
+  flex-shrink: 0;
+}
+.rv-guide__arrow svg {
+  transform: rotate(-45deg);
+}
+
+/* ---------- جهش امتیاز ---------- */
+
+.rv-pops {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+.rv-pop {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 32px);
+  line-height: 1.2;
+  color: #9fe8ff;
+  text-shadow: 0 0 18px rgba(111, 214, 255, 0.65), 0 2px 8px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+  animation: rvPop 0.95s var(--ease-out) both;
+}
+.rv-pop.is-combo {
+  color: var(--gold);
+  text-shadow: 0 0 20px rgba(255, 200, 90, 0.75), 0 2px 8px rgba(0, 0, 0, 0.7);
+  font-size: clamp(26px, 3.6vw, 38px);
+}
+@keyframes rvPop {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.7);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1.1);
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(-12px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-46px) scale(0.94);
+  }
+}
+
+/* ---------- سرعت‌سنج و بوست ---------- */
+
+.rv-speedo {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: 152px;
+  padding: 7px 12px 6px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: rgba(8, 13, 32, 0.78);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+}
+.rv-speedo__row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.rv-speedo__num {
+  font-family: var(--font-display);
+  font-size: 27px;
+  line-height: 1.15;
+  color: #fff;
+  min-width: 52px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.rv-speedo__unit {
+  font-size: 10px;
+  color: var(--ink-faint);
+  direction: ltr;
+}
+.rv-boost {
+  width: 100%;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(150, 178, 255, 0.16);
+  overflow: hidden;
+}
+.rv-boost__fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #3fb8ea, #8fe6ff);
+  transition: width 0.15s linear;
+}
+.rv-boost__fill[data-boosting='1'] {
+  background: linear-gradient(90deg, #ffb347, #ffe08a);
+  box-shadow: 0 0 12px rgba(255, 190, 80, 0.75);
+}
+.rv-speedo__lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9.5px;
+  color: var(--ink-faint);
+}
+.rv-speedo__lbl svg {
+  color: var(--cyan);
+}
+
+/* ---------- راهنمای کیبورد ---------- */
+
+.rv-keys {
+  position: absolute;
+  bottom: 20px;
+  inset-inline-start: 18px;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  background: rgba(6, 10, 24, 0.62);
+  border: 1px solid rgba(150, 178, 255, 0.1);
+  color: var(--ink-faint);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.rv-keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rv-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: rgba(150, 178, 255, 0.12);
+  border: 1px solid rgba(150, 178, 255, 0.22);
+  color: var(--ink-dim);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1;
+}
+
+/* ---------- کنترل‌های لمسی ---------- */
+
+.rv-touch {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  z-index: 14;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.rv-touch--left {
+  left: 12px;
+}
+.rv-touch--right {
+  right: 12px;
+}
+.rv-touch__col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+.rv-tbtn {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(10, 16, 38, 0.66);
+  border: 1.5px solid rgba(150, 178, 255, 0.34);
+  color: var(--ink);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+  transition: transform 0.08s, background 0.12s, border-color 0.12s;
+}
+.rv-tbtn--steer {
+  width: 64px;
+  height: 64px;
+  color: var(--cyan);
+}
+.rv-tbtn--steer.is-down {
+  transform: scale(0.93);
+  background: rgba(111, 214, 255, 0.26);
+  border-color: rgba(111, 214, 255, 0.78);
+}
+.rv-tbtn--boost {
+  width: 52px;
+  height: 52px;
+  color: var(--gold);
+  border-color: rgba(255, 209, 102, 0.42);
+  font-size: 9.5px;
+}
+.rv-tbtn--boost.is-down {
+  transform: scale(0.93);
+  background: rgba(255, 209, 102, 0.28);
+  border-color: rgba(255, 209, 102, 0.85);
+}
+.rv-tbtn--jump {
+  width: 52px;
+  height: 52px;
+  color: #d3c5ff;
+  border-color: rgba(167, 139, 250, 0.42);
+  font-size: 9.5px;
+}
+.rv-tbtn--jump:active {
+  transform: scale(0.93);
+  background: rgba(167, 139, 250, 0.26);
+  border-color: rgba(167, 139, 250, 0.8);
+}
+.rv-tbtn--gas {
+  width: 84px;
+  height: 84px;
+  background: rgba(255, 209, 102, 0.18);
+  border-color: rgba(255, 209, 102, 0.62);
+  border-width: 2px;
+  color: #fff;
+  font-size: 12px;
+}
+.rv-tbtn--gas.is-down {
+  transform: scale(0.94);
+  background: rgba(255, 209, 102, 0.4);
+  border-color: #ffd166;
+}
+.rv-gas-arrow {
+  font-size: 19px;
+  line-height: 1;
+  color: var(--gold);
+}
+
+/* ---------- مودال شروع ---------- */
+
+.rv-brief {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.rv-brief__item {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 10px 11px;
+  border-radius: 14px;
+  background: rgba(10, 16, 40, 0.55);
+  border: 1px solid rgba(150, 178, 255, 0.12);
+}
+.rv-brief__item strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink);
+  line-height: 1.6;
+}
+.rv-brief__item small {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-faint);
+  line-height: 1.7;
+}
+.rv-brief__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.rv-brief__icon.cyan {
+  background: var(--cyan-soft);
+  color: var(--cyan);
+  border: 1px solid rgba(111, 214, 255, 0.3);
+}
+.rv-brief__icon.gold {
+  background: var(--gold-soft);
+  color: var(--gold);
+  border: 1px solid rgba(255, 209, 102, 0.3);
+}
+.rv-brief__icon.violet {
+  background: rgba(167, 139, 250, 0.14);
+  color: var(--violet);
+  border: 1px solid rgba(167, 139, 250, 0.3);
+}
+.rv-controls-tips {
+  margin-top: 12px;
+}
+.rv-start-best {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+.rv-start-best svg {
+  color: var(--gold);
+}
+.rv-start-best b {
+  color: var(--gold);
+}
+.rv-end-stats {
+  margin-top: 16px;
+}
+
+/* ---------- واکنش‌گرا ---------- */
+
+@media (max-width: 1080px) {
+  .rv-keys {
+    display: none;
+  }
+  .rv-brief {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
+  .rover-root .toast {
+    top: auto;
+    bottom: 150px;
+  }
+  .rv-guide {
+    top: 8px;
+    font-size: 11px;
+    padding: 4px 11px 4px 5px;
+  }
+  .rv-guide b {
+    font-size: 12px;
+  }
+  .rv-pops {
+    top: 56px;
+  }
+  .rv-speedo {
+    bottom: 12px;
+    width: 98px;
+    padding: 5px 8px 4px;
+    border-radius: 13px;
+    gap: 2px;
+  }
+  .rv-speedo__num {
+    font-size: 21px;
+    min-width: 40px;
+  }
+  .rv-speedo__unit {
+    font-size: 8.5px;
+  }
+  .rv-speedo__lbl {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .rv-touch {
+    gap: 6px;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  }
+  .rv-touch--left {
+    left: 10px;
+  }
+  .rv-touch--right {
+    right: 10px;
+  }
+  .rv-tbtn--steer {
+    width: 54px;
+    height: 54px;
+  }
+  .rv-tbtn--boost,
+  .rv-tbtn--jump {
+    width: 44px;
+    height: 44px;
+    font-size: 8.5px;
+  }
+  .rv-tbtn--gas {
+    width: 70px;
+    height: 70px;
+    font-size: 11px;
+  }
+  .rv-gas-arrow {
+    font-size: 16px;
+  }
+  .rv-speedo {
+    width: 84px;
+    padding: 4px 6px;
+  }
+  .rv-speedo__num {
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 560px) {
+  .rv-sky-chip > span:last-child,
+  .st-sky-chip > span:last-child {
+    display: none;
+  }
+}

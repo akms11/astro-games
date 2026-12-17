@@ -1,0 +1,353 @@
+/* ============================================================
+   بازی ۷: بال‌های کیوان — پرواز سوم‌شخص در حلقه‌های کیوان
+   ============================================================ */
+
+.saturn-root {
+  background: #03040c;
+}
+.saturn-root .toast {
+  top: auto;
+  bottom: 92px;
+}
+
+.saturn-scene {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.saturn-container {
+  background: #02030a;
+}
+
+.st-sky-chip {
+  padding: 2px 9px 2px 5px;
+  gap: 5px;
+  font-weight: 600;
+}
+.st-sky-chip.violet {
+  border-color: rgba(167, 139, 250, 0.36);
+  color: #d3c5ff;
+}
+
+/* ---------- نوار پیشرفت مسیر ---------- */
+
+.st-progress {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  background: rgba(8, 13, 32, 0.76);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-1);
+  font-size: 11px;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: fadeIn 0.3s ease both;
+}
+.st-progress__lbl {
+  color: var(--ink-faint);
+}
+.st-progress b {
+  color: var(--gold);
+  font-size: 12px;
+  min-width: 34px;
+  text-align: end;
+}
+.st-progress__bar {
+  position: relative;
+  width: clamp(120px, 26vw, 280px);
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(150, 178, 255, 0.16);
+  direction: ltr;
+  margin-inline: 6px;
+}
+.st-progress__fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--cyan), var(--gold));
+  box-shadow: 0 0 10px rgba(111, 214, 255, 0.55);
+  transition: width 0.12s linear;
+}
+.st-progress__ship,
+.st-progress__flag {
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+}
+.st-progress__ship {
+  transform: translate(-50%, -50%);
+  background: #0c1430;
+  border: 1px solid rgba(111, 214, 255, 0.75);
+  color: var(--cyan);
+  transition: left 0.12s linear;
+  box-shadow: 0 0 10px rgba(111, 214, 255, 0.45);
+}
+.st-progress__ship svg {
+  transform: rotate(45deg);
+}
+.st-progress__flag {
+  right: -8px;
+  transform: translate(50%, -50%);
+  background: #201626;
+  border: 1px solid rgba(255, 209, 102, 0.65);
+  color: var(--gold);
+}
+
+/* ---------- نشانگر دروازهٔ بعدی ---------- */
+
+.st-next {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--cyan);
+  pointer-events: none;
+  filter: drop-shadow(0 0 9px rgba(111, 214, 255, 0.85));
+  transition: transform 0.09s linear, opacity 0.2s;
+  will-change: transform;
+}
+.st-next svg {
+  animation: pvPulse 1.7s ease-in-out infinite;
+}
+.st-next span {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--ink);
+  background: rgba(6, 10, 24, 0.62);
+  border: 1px solid rgba(111, 214, 255, 0.32);
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+/* ---------- جهش امتیاز و فلاش برخورد ---------- */
+
+.st-pops {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+.st-pop--gold {
+  color: var(--gold);
+  text-shadow: 0 0 20px rgba(255, 200, 90, 0.75), 0 2px 8px rgba(0, 0, 0, 0.7);
+  font-size: clamp(26px, 3.6vw, 38px);
+}
+.st-pop--cyan {
+  color: #9fe8ff;
+  text-shadow: 0 0 18px rgba(111, 214, 255, 0.65), 0 2px 8px rgba(0, 0, 0, 0.7);
+  font-size: clamp(20px, 2.4vw, 27px);
+}
+.st-pop--bad {
+  color: #ff9aa5;
+  text-shadow: 0 0 18px rgba(255, 107, 122, 0.7), 0 2px 8px rgba(0, 0, 0, 0.7);
+  font-size: clamp(19px, 2.2vw, 24px);
+}
+
+.st-hitflash {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 42%, rgba(255, 60, 86, 0.6) 100%);
+  animation: stHit 0.6s ease-out both;
+}
+@keyframes stHit {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- کنترل‌های لمسی ---------- */
+
+.st-joy {
+  position: absolute;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  left: 14px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  z-index: 14;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 45%, rgba(22, 32, 70, 0.68), rgba(6, 10, 24, 0.72));
+  border: 1.5px solid rgba(150, 178, 255, 0.32);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), inset 0 0 24px rgba(0, 0, 0, 0.42);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.st-joy__ring {
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 1px dashed rgba(150, 178, 255, 0.24);
+  pointer-events: none;
+}
+.st-joy__thumb {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #eaf8ff, #6fd6ff 45%, #2f7fc0);
+  box-shadow: 0 0 18px rgba(111, 214, 255, 0.55), 0 6px 14px rgba(0, 0, 0, 0.4);
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  transition: transform 0.1s ease-out;
+  pointer-events: none;
+}
+.st-joy__thumb.is-active {
+  transition: none;
+}
+
+.st-boostbtn {
+  position: absolute;
+  bottom: max(22px, calc(env(safe-area-inset-bottom, 0px) + 6px));
+  right: 14px;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: rgba(255, 209, 102, 0.18);
+  border: 2px solid rgba(255, 209, 102, 0.62);
+  color: #fff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  transition: transform 0.08s, background 0.12s, border-color 0.12s;
+}
+.st-boostbtn svg {
+  color: var(--gold);
+}
+.st-boostbtn.is-down {
+  transform: scale(0.93);
+  background: rgba(255, 209, 102, 0.42);
+  border-color: #ffd166;
+}
+
+/* ---------- مودال شروع ---------- */
+
+.st-brief {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0 12px;
+}
+.st-mode-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 6px;
+}
+.st-mode-grid .mode-card {
+  padding: 12px;
+}
+
+/* ---------- واکنش‌گرا ---------- */
+
+@media (max-width: 1080px) {
+  .st-brief {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
+  .saturn-root .toast {
+    top: auto;
+    bottom: 158px;
+  }
+  .st-progress {
+    top: 8px;
+    width: calc(100% - 16px);
+    padding: 4px 10px;
+    gap: 6px;
+    font-size: 10px;
+    justify-content: center;
+  }
+  .st-progress__bar {
+    flex: 1;
+    width: auto;
+    max-width: none;
+    margin-inline: 8px;
+  }
+  .st-pops {
+    top: 50px;
+  }
+  .st-mode-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .st-joy {
+    width: 96px;
+    height: 96px;
+    left: 10px;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  }
+  .st-joy__thumb {
+    width: 40px;
+    height: 40px;
+  }
+  .st-joy__ring {
+    width: 50px;
+    height: 50px;
+  }
+  .st-boostbtn {
+    width: 64px;
+    height: 64px;
+    right: 10px;
+    font-size: 10px;
+    bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 6px));
+  }
+}
+
+@media (max-width: 560px) {
+  .rv-sky-chip > span:last-child,
+  .st-sky-chip > span:last-child {
+    display: none;
+  }
+}

@@ -88,6 +88,8 @@ export function getAllBest() {
       medium: getBest('meteor', 'medium'),
       hard: getBest('meteor', 'hard'),
     },
+    rover: getBest('rover', 'default'),
+    saturn: Math.max(getBest('saturn', 'short'), getBest('saturn', 'long')),
     solar: getBest('solar', 'quiz'),
     moon: getBest('moon', 'quiz'),
     constellation: Math.max(
