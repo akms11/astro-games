@@ -700,3 +700,85 @@ export function AlienPreview() {
     </svg>
   );
 }
+
+/* ---------- پیش‌نمایش ۹: لبهٔ افق (سیاه‌چاله) ---------- */
+
+export function BlackholePreview() {
+  return (
+    <svg className="pv-svg" viewBox="0 0 360 184" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="bhp-bg" cx="50%" cy="46%" r="72%">
+          <stop offset="0%" stopColor="#24122e" />
+          <stop offset="45%" stopColor="#0c0a24" />
+          <stop offset="100%" stopColor="#02030a" />
+        </radialGradient>
+        <radialGradient id="bhp-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="rgba(255,170,90,0.55)" />
+          <stop offset="55%" stopColor="rgba(255,120,60,0.18)" />
+          <stop offset="100%" stopColor="rgba(255,100,60,0)" />
+        </radialGradient>
+        <linearGradient id="bhp-disk" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#b6572a" />
+          <stop offset="28%" stopColor="#ffb15a" />
+          <stop offset="55%" stopColor="#fff0c8" />
+          <stop offset="78%" stopColor="#ffbe6a" />
+          <stop offset="100%" stopColor="#ff8a4a" />
+        </linearGradient>
+        <linearGradient id="bhp-front" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#ffb15a" />
+          <stop offset="40%" stopColor="#fff3d8" />
+          <stop offset="70%" stopColor="#ffd08a" />
+          <stop offset="100%" stopColor="#e07a3a" />
+        </linearGradient>
+        <radialGradient id="bhp-ring" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="rgba(255,210,150,0)" />
+          <stop offset="78%" stopColor="rgba(255,210,150,0)" />
+          <stop offset="100%" stopColor="rgba(255,226,180,0.95)" />
+        </radialGradient>
+        <radialGradient id="bhp-orb" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="40%" stopColor="#8ff2ff" />
+          <stop offset="100%" stopColor="rgba(80,220,255,0)" />
+        </radialGradient>
+      </defs>
+      <rect width="360" height="184" fill="url(#bhp-bg)" />
+      {/* ستاره‌های پس‌زمینه */}
+      {[[18, 22, 1], [46, 60, 0.8], [72, 18, 1.2], [110, 46, 0.8], [62, 130, 0.9], [30, 160, 1.1], [128, 158, 0.8], [338, 24, 1], [344, 96, 0.9], [314, 150, 1.1], [286, 172, 0.8], [140, 22, 0.9], [242, 14, 1.1], [16, 104, 0.8], [334, 64, 0.7]].map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill="#e8e4ff" className="pv-tw" style={{ animationDelay: `${i * 0.37}s` }} />
+      ))}
+      {/* هالهٔ قرص */}
+      <ellipse cx="185" cy="88" rx="132" ry="58" fill="url(#bhp-glow)" className="bhp-glow" />
+      {/* هالهٔ حلقهٔ پشتی */}
+      <ellipse cx="185" cy="88" rx="98" ry="26" fill="none" stroke="url(#bhp-disk)" strokeWidth="10" opacity="0.8" className="bhp-back" />
+      <ellipse cx="185" cy="88" rx="112" ry="31" fill="none" stroke="rgba(255,180,110,0.28)" strokeWidth="5" />
+      {/* پرتوهای خمیدهٔ ستارگان */}
+      <g className="bhp-spin">
+        <path d="M94 48 Q 148 22 232 30" fill="none" stroke="rgba(255,235,210,0.75)" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M262 132 Q 210 158 128 150" fill="none" stroke="rgba(200,225,255,0.65)" strokeWidth="1.4" strokeLinecap="round" />
+        <path d="M86 112 Q 112 142 154 156" fill="none" stroke="rgba(255,210,180,0.55)" strokeWidth="1.2" strokeLinecap="round" />
+        <path d="M290 64 Q 276 42 252 32" fill="none" stroke="rgba(210,225,255,0.6)" strokeWidth="1.2" strokeLinecap="round" />
+      </g>
+      {/* سایهٔ سیاه‌چاله و حلقهٔ فوتونی */}
+      <circle cx="185" cy="88" r="31" fill="#010107" />
+      <circle cx="185" cy="88" r="31" fill="url(#bhp-ring)" />
+      <circle cx="185" cy="88" r="33" fill="none" stroke="rgba(255,200,130,0.55)" strokeWidth="1.6" />
+      {/* بخش جلویی قرص برافزایشی */}
+      <path d="M87 88 A 98 26 0 0 0 283 88" fill="none" stroke="url(#bhp-front)" strokeWidth="13" strokeLinecap="round" className="bhp-front" />
+      <path d="M112 94 A 74 18 0 0 0 258 94" fill="none" stroke="rgba(255,246,224,0.9)" strokeWidth="2.6" strokeLinecap="round" className="bhp-front" />
+      {/* بستهٔ داده */}
+      <g className="bhp-beacon" transform="translate(296 46)">
+        <circle r="13" fill="url(#bhp-orb)" opacity="0.75" />
+        <path d="M0 -8 L5 0 L0 8 L-5 0 Z" fill="#bff6ff" />
+        <circle r="10" fill="none" stroke="rgba(140,240,255,0.65)" strokeWidth="1.4" />
+      </g>
+      {/* کاوشگر */}
+      <g className="bhp-probe" transform="translate(58 132)">
+        <ellipse cx="20" cy="12" rx="12" ry="3.4" fill="rgba(120,220,255,0.35)" />
+        <path d="M0 8 L26 2 L42 8 L28 13 L8 15 Z" fill="#e9eef8" stroke="#9cb0d8" strokeWidth="1" />
+        <path d="M16 2 L28 0 L32 5 L20 6 Z" fill="#d6a23c" />
+        <circle cx="27" cy="6" r="3.4" fill="#6fe4ff" />
+        <path d="M0 8 L-10 6 L-10 12 L1 12 Z" fill="#6fe4ff" opacity="0.7" className="bhp-flame" />
+      </g>
+    </svg>
+  );
+}

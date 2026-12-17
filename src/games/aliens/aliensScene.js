@@ -1,13 +1,15 @@
-// صحنهٔ سه‌بعدی «نبرد بیگانگان»: نبرد سوم‌شخص در میدان یک سیارهٔ بیگانه با چرخهٔ شب و روز،
-// ۱۲ موج دشمن، سه غول، سلاح پلاسما، دَش، ذرات، پرتال‌های احضار و سیارهٔ حلقه‌دار در آسمان
+// صحنهٔ سه‌بعدی «نبرد بیگانگان»: میدان باز در سیاره‌ای بیگانه با سه کندو، نگهبانان غول‌سنگی،
+// ملکهٔ کندو و سالار بیگانگان؛ دوربین سوم‌شخص نزدیک، رادار، شلیک سریع، دَش و گرافیک سینمایی
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
   createRenderer,
   createComposer,
   createStarfield,
   createMilkyWay,
   createNebula,
+  createAtmosphereMaterial,
   disposeScene,
   disposeRenderer,
 } from '../../engine/three.js';
@@ -16,134 +18,232 @@ import { makeGlowTexture, makeHaloTexture } from '../../engine/textures.js';
 import { sounds, startEngine, updateEngine, stopEngine } from '../../engine/audio.js';
 import { clamp, damp } from '../../utils/math.js';
 import { mulberry32 } from '../../utils/noise.js';
-import { WAVES } from './aliensData.js';
+import { HIVES, BOSSES } from './aliensData.js';
 
 const TAU = Math.PI * 2;
-const DAY_LENGTH = 110;
-const ARENA_R = 73;
-const FIRE_RATE = 0.135;
-const BULLET_DMG = 15;
-const BULLET_SPEED = 70;
-const PLAYER_SPEED = 9.4;
+const DAY_LENGTH = 120;
+const ARENA_R = 84;
+const BULLET_SPEED = 74;
+const PLAYER_SPEED = 9.6;
+const MAX_CHAIN = 8;
 
 const smoothstep = (e0, e1, x) => {
   const t = clamp((x - e0) / (e1 - e0), 0, 1);
   return t * t * (3 - 2 * t);
 };
-
 function angleLerp(a, b, k) {
   const d = ((((b - a + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
   return a + d * k;
 }
 
 /* ============================================================
-   زمین میدان نبرد بیگانه
+   زمین سیارهٔ بیگانه: تپه‌های ملایم در میدان و کوهستان پیرامون
 ============================================================ */
 export function alienTerrainHeight(x, z) {
   let h =
-    Math.sin(x * 0.05 + 0.4) * 0.42 +
-    Math.cos(z * 0.046) * 0.4 +
-    Math.sin((x + z) * 0.03) * 0.46 +
-    Math.sin(x * 0.14) * Math.cos(z * 0.12) * 0.16;
+    Math.sin(x * 0.05 + 0.4) * 0.72 +
+    Math.cos(z * 0.046) * 0.62 +
+    Math.sin((x + z) * 0.03) * 0.95 +
+    Math.sin(x * 0.12 + 1.2) * Math.cos(z * 0.1) * 0.32 +
+    Math.sin(x * 0.22 + z * 0.07) * 0.14;
   const r = Math.hypot(x, z);
-  if (r > 80) {
-    const k = clamp((r - 80) / 52, 0, 1);
+  if (r > 90) {
+    const k = clamp((r - 90) / 52, 0, 1);
     const prof = k * k * (3 - 2 * k);
     const a = Math.atan2(z, x);
-    h += prof * (17 + Math.sin(a * 5 + 0.8) * 4.2 + Math.sin(a * 11 + 2) * 2.1 + Math.sin(a * 19 + 0.3) * 1.1);
+    const ridge = 18 + Math.abs(Math.sin(a * 3 + 0.6)) * 9 + Math.sin(a * 7 + 1.4) * 4 + Math.sin(a * 17 + 0.3) * 2;
+    h += prof * ridge + k * 2;
   }
   return h;
 }
 
 /* ============================================================
-   بافت سیارهٔ حلقه‌دار بیگانه
+   نویز و بافت‌های رویه‌ای
 ============================================================ */
-function makeAlienPlanetTexture() {
-  const w = 512;
-  const h = 256;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  const rand = mulberry32(555);
-  const pal = [
-    [224, 190, 140],
-    [168, 120, 196],
-    [98, 82, 172],
-    [232, 208, 174],
-    [104, 162, 190],
-    [140, 92, 158],
-  ];
-  for (let y = 0; y < h; y++) {
-    const t = y / h;
-    const band =
-      0.5 +
-      0.22 * Math.sin(t * 34 + Math.sin(t * 9) * 1.6) +
-      0.18 * Math.sin(t * 71 + 1.3) +
-      0.12 * Math.sin(t * 15 + 0.4);
-    const idx = Math.floor(((band + 1) * 0.5 * pal.length) % pal.length);
-    const col = pal[Math.max(0, Math.min(pal.length - 1, idx))];
-    const shade = 0.82 + 0.22 * Math.sin(t * 22 + 2);
-    g.fillStyle = `rgb(${Math.round(col[0] * shade)},${Math.round(col[1] * shade)},${Math.round(col[2] * shade)})`;
-    g.fillRect(0, y, w, 1);
+function hash2(x, y) {
+  const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+}
+function vnoise2(x, y) {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy);
+  const b = hash2(ix + 1, iy);
+  const c = hash2(ix, iy + 1);
+  const d = hash2(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+function fbm2(x, y, oct = 3) {
+  let s = 0;
+  let a = 0.5;
+  let f = 1;
+  for (let i = 0; i < oct; i++) {
+    s += a * vnoise2(x * f, y * f);
+    f *= 2.03;
+    a *= 0.5;
   }
-  // طوفان‌ها و گردابه‌ها
-  for (let i = 0; i < 14; i++) {
-    const x = rand() * w;
-    const y = 50 + rand() * (h - 100);
-    const rx = 18 + rand() * 44;
-    const ry = 5 + rand() * 11;
-    const palC = i % 3 === 0 ? 'rgba(255,190,150,0.4)' : i % 3 === 1 ? 'rgba(120,230,220,0.28)' : 'rgba(255,150,210,0.28)';
-    [0, -w, w].forEach((ox) => {
-      const gr = g.createRadialGradient(x + ox, y, 1, x + ox, y, rx);
-      gr.addColorStop(0, palC);
-      gr.addColorStop(1, 'rgba(0,0,0,0)');
+  return s;
+}
+
+function makeAlienPlanetTexture() {
+  const W = 768;
+  const H = 384;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  const img = g.createImageData(W, H);
+  const pal = [
+    [232, 200, 158],
+    [186, 134, 200],
+    [112, 96, 188],
+    [238, 214, 182],
+    [112, 172, 198],
+    [160, 106, 172],
+  ];
+  for (let y = 0; y < H; y++) {
+    const v = y / H;
+    for (let x = 0; x < W; x++) {
+      const u = x / W;
+      const turb = fbm2(u * 6 + 1.2, v * 11, 3) - 0.5;
+      const bandC = v + turb * 0.09;
+      const band = 0.5 + 0.25 * Math.sin(bandC * Math.PI * 18 + Math.sin(bandC * 23) * 1.3) + 0.18 * Math.sin(bandC * Math.PI * 41 + 0.8);
+      const idx = Math.max(0, Math.min(pal.length - 1, Math.floor(band * pal.length)));
+      const cc = pal[idx];
+      const streak = 0.9 + 0.2 * (fbm2(u * 22 + bandC * 18, v * 70, 2) - 0.5) + turb * 0.35;
+      const o = (y * W + x) * 4;
+      img.data[o] = clamp(cc[0] * streak, 0, 255);
+      img.data[o + 1] = clamp(cc[1] * streak, 0, 255);
+      img.data[o + 2] = clamp(cc[2] * streak, 0, 255);
+      img.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const rr = mulberry32(555);
+  for (let i = 0; i < 10; i++) {
+    const x = rr() * W;
+    const y = 70 + rr() * (H - 140);
+    const rx = 14 + rr() * 34;
+    const ry = 4 + rr() * 9;
+    for (const ox of [0, -W, W]) {
       g.save();
       g.translate(x + ox, y);
       g.scale(1, ry / rx);
-      g.translate(-(x + ox), -y);
+      const gr = g.createRadialGradient(0, 0, 1, 0, 0, rx);
+      gr.addColorStop(0, i % 2 ? 'rgba(255,240,210,0.5)' : 'rgba(255,170,210,0.34)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr;
       g.beginPath();
-      g.arc(x + ox, y, rx, 0, Math.PI * 2);
+      g.arc(0, 0, rx, 0, TAU);
       g.fill();
       g.restore();
-    });
+    }
   }
-  // نوار تیرهٔ استوایی
-  g.fillStyle = 'rgba(30,20,70,0.16)';
-  g.fillRect(0, h * 0.48, w, h * 0.06);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
   return tex;
 }
 
-function makeRingShader() {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-    uniforms: { uOpacity: { value: 0.85 } },
-    vertexShader: /* glsl */ `
-      varying vec3 vPos;
-      void main() {
-        vPos = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+function makeGroundTextures() {
+  const S = 512;
+  const cAlbedo = document.createElement('canvas');
+  cAlbedo.width = S;
+  cAlbedo.height = S;
+  const ga = cAlbedo.getContext('2d');
+  const cEmis = document.createElement('canvas');
+  cEmis.width = S;
+  cEmis.height = S;
+  const ge = cEmis.getContext('2d');
+  const rr = mulberry32(4411);
+  // سنگ بستر بنفش-خاکستری
+  ga.fillStyle = '#2e2748';
+  ga.fillRect(0, 0, S, S);
+  for (let i = 0; i < 4200; i++) {
+    const x = rr() * S;
+    const y = rr() * S;
+    const r = 1 + rr() * 7;
+    const v = rr();
+    ga.fillStyle = v > 0.55 ? `rgba(72,62,110,${0.14 + rr() * 0.2})` : `rgba(20,16,38,${0.14 + rr() * 0.22})`;
+    ga.beginPath();
+    ga.arc(x, y, r, 0, TAU);
+    ga.fill();
+  }
+  // شکاف‌ها و رگه‌های نورانی
+  ge.fillStyle = '#000000';
+  ge.fillRect(0, 0, S, S);
+  const drawCrack = (ctx, color, width, glow, seedShift) => {
+    const r2 = mulberry32(9000 + seedShift);
+    for (let k = 0; k < 16; k++) {
+      let x = r2() * S;
+      let y = r2() * S;
+      let ang = r2() * TAU;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = glow ? 12 : 0;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let s = 0; s < 7; s++) {
+        ang += (r2() - 0.5) * 1.1;
+        const len = 16 + r2() * 38;
+        x += Math.cos(ang) * len;
+        y += Math.sin(ang) * len;
+        ctx.lineTo(x, y);
+        if (r2() < 0.45) {
+          const bx = x + Math.cos(ang + 1.2) * (10 + r2() * 20);
+          const by = y + Math.sin(ang + 1.2) * (10 + r2() * 20);
+          ctx.moveTo(x, y);
+          ctx.lineTo(bx, by);
+          ctx.moveTo(x, y);
+        }
       }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uOpacity;
-      varying vec3 vPos;
-      void main() {
-        float r = length(vPos.xy);
-        float bands = 0.42 + 0.26 * sin(r * 0.42) + 0.2 * sin(r * 0.93 + 1.2) + 0.12 * sin(r * 2.1 + 0.4);
-        float alpha = smoothstep(132.0, 140.0, r) * (1.0 - smoothstep(214.0, 226.0, r)) * clamp(bands, 0.12, 1.0);
-        vec3 col = mix(vec3(0.95, 0.8, 0.62), vec3(0.72, 0.55, 0.98), 0.5 + 0.5 * sin(r * 0.31));
-        gl_FragColor = vec4(col, alpha * uOpacity);
-      }
-    `,
-  });
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+  };
+  drawCrack(ga, 'rgba(12,9,24,0.85)', 2.6, '', 7);
+  drawCrack(ge, 'rgba(70,240,220,0.9)', 1.45, '#4ff0e0', 7);
+  drawCrack(ge, 'rgba(200,110,255,0.68)', 1.05, '#c06bff', 23);
+  const albedo = new THREE.CanvasTexture(cAlbedo);
+  albedo.wrapS = albedo.wrapT = THREE.RepeatWrapping;
+  albedo.repeat.set(8, 8);
+  albedo.anisotropy = 8;
+  albedo.colorSpace = THREE.SRGBColorSpace;
+  const emissive = new THREE.CanvasTexture(cEmis);
+  emissive.wrapS = emissive.wrapT = THREE.RepeatWrapping;
+  emissive.repeat.set(8, 8);
+  emissive.anisotropy = 4;
+  emissive.colorSpace = THREE.SRGBColorSpace;
+  return { albedo, emissive };
+}
+
+function makeBumpTexture() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const g = c.getContext('2d');
+  const rr = mulberry32(1234);
+  g.fillStyle = '#808080';
+  g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2600; i++) {
+    const v = Math.round(80 + rr() * 100);
+    g.fillStyle = `rgba(${v},${v},${v},${0.3 + rr() * 0.3})`;
+    g.beginPath();
+    g.arc(rr() * S, rr() * S, 1 + rr() * 5, 0, TAU);
+    g.fill();
+  }
+  const tx = new THREE.CanvasTexture(c);
+  tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+  tx.repeat.set(18, 18);
+  return tx;
 }
 
 /* ============================================================
@@ -151,30 +251,33 @@ function makeRingShader() {
 ============================================================ */
 export function createAliensScene(container, callbacks = {}) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x0b0a20, 0.0072);
+  scene.fog = new THREE.FogExp2(0x0d0a24, 0.0056);
 
-  const camera = new THREE.PerspectiveCamera(54, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 2600);
+  const camera = new THREE.PerspectiveCamera(56, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 2800);
   const renderer = createRenderer(container);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const { composer, bloom } = createComposer(renderer, scene, camera, {
-    strength: 0.6,
-    radius: 0.55,
-    threshold: 0.78,
+  const { composer, bloom, fxPass } = createComposer(renderer, scene, camera, {
+    strength: 0.5,
+    radius: 0.52,
+    threshold: 0.83,
+    vignette: 0.28,
+    grain: 0.022,
+    chroma: 0.001,
   });
 
   /* ---------- بافت‌ها و محیط ---------- */
   const glowTex = makeGlowTexture(128);
   const haloTex = makeHaloTexture(256);
   const env = makeEnvironment(renderer, {
-    top: '#0a1030',
-    horizon: '#8a6ad0',
-    bottom: '#151024',
+    top: '#0a0e34',
+    horizon: '#9a6ad8',
+    bottom: '#1a1230',
     sun: '#ffe2b0',
   });
   const rand0 = mulberry32(202607);
 
-  /* ---------- آسمان ---------- */
+  /* ---------- آسمان و سیارهٔ حلقه‌دار ---------- */
   const skyUniforms = {
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
     uDayK: { value: 1 },
@@ -200,18 +303,17 @@ export function createAliensScene(container, callbacks = {}) {
       void main() {
         vec3 dir = normalize(vDir);
         float h = clamp(dir.y, -0.2, 1.0);
-        vec3 dayZ = vec3(0.04, 0.055, 0.22);
-        vec3 dayH = vec3(0.44, 0.26, 0.52);
-        vec3 nightZ = vec3(0.005, 0.006, 0.022);
-        vec3 nightH = vec3(0.075, 0.045, 0.16);
+        vec3 dayZ = vec3(0.035, 0.06, 0.24);
+        vec3 dayH = vec3(0.46, 0.27, 0.56);
+        vec3 nightZ = vec3(0.004, 0.005, 0.02);
+        vec3 nightH = vec3(0.07, 0.045, 0.16);
         vec3 zc = mix(nightZ, dayZ, uDayK);
         vec3 hc = mix(nightH, dayH, uDayK);
         vec3 col = mix(hc, zc, pow(smoothstep(0.0, 0.85, h), 0.55));
         float sd = max(dot(dir, uSunDir), 0.0);
-        col += vec3(1.0, 0.42, 0.35) * pow(sd, 2.4) * (0.42 * uTwilight) * (1.0 - smoothstep(0.0, 0.55, h));
+        col += vec3(1.0, 0.42, 0.35) * pow(sd, 2.4) * (0.46 * uTwilight) * (1.0 - smoothstep(0.0, 0.55, h));
         col += vec3(1.0, 0.8, 0.55) * pow(sd, 40.0) * (0.6 * uDayK + 0.2);
         col += vec3(0.35, 0.22, 0.55) * exp(-pow(h / 0.08, 2.0)) * (0.25 + 0.3 * uDayK);
-        // درخشش بنفش شبانه نزدیک افق
         col += vec3(0.16, 0.1, 0.32) * exp(-pow((h - 0.04) / 0.12, 2.0)) * (1.0 - uDayK) * 0.7;
         if (dir.y < 0.0) {
           vec3 below = vec3(0.012, 0.012, 0.03) + hc * 0.22 * uDayK;
@@ -221,24 +323,24 @@ export function createAliensScene(container, callbacks = {}) {
       }
     `,
   });
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1200, 40, 24), skyMat);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1400, 40, 24), skyMat);
   skyDome.renderOrder = -10;
   scene.add(skyDome);
 
-  const field = createStarfield({ count: 2400, rMin: 520, rMax: 1000, size: 2.4, opacity: 1, seed: 88 });
+  const field = createStarfield({ count: 2600, rMin: 620, rMax: 1200, size: 2.5, opacity: 1, seed: 88 });
   field.material.fog = false;
   scene.add(field.points);
-  const milky = createMilkyWay({ count: 2400, rMin: 600, rMax: 1030, size: 2.0, opacity: 0.6, seed: 93, tilt: [0.95, 0.6, 0.3] });
+  const milky = createMilkyWay({ count: 2600, rMin: 700, rMax: 1220, size: 2.1, opacity: 0.62, seed: 93, tilt: [0.95, 0.6, 0.3] });
   milky.material.fog = false;
   scene.add(milky.group);
   const nebula = createNebula({
     textures: { halo: haloTex },
     seed: 41,
-    radius: 850,
+    radius: 1000,
     configs: [
-      { color: 0x8a3fd8, scale: 640, opacity: 0.13, pos: [520, 260, 700] },
-      { color: 0x1f9fc8, scale: 560, opacity: 0.1, pos: [-540, 180, 620] },
-      { color: 0xd83f8a, scale: 520, opacity: 0.1, pos: [-200, 420, -680] },
+      { color: 0x8a3fd8, scale: 720, opacity: 0.13, pos: [560, 300, -740] },
+      { color: 0x1f9fc8, scale: 640, opacity: 0.11, pos: [-600, 240, -640] },
+      { color: 0xd83f8a, scale: 560, opacity: 0.09, pos: [-180, 460, 760] },
     ],
   });
   nebula.traverse((o) => {
@@ -246,34 +348,58 @@ export function createAliensScene(container, callbacks = {}) {
   });
   scene.add(nebula);
 
-  // خورشید
   const sunDir = new THREE.Vector3(0, 1, 0);
   const sunDisc = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: glowTex, color: 0xffe6c0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
   );
-  sunDisc.scale.setScalar(150);
+  sunDisc.scale.setScalar(160);
   scene.add(sunDisc);
   const sunCore = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
   );
-  sunCore.scale.setScalar(46);
+  sunCore.scale.setScalar(50);
   scene.add(sunCore);
 
-  // سیارهٔ حلقه‌دار غول‌آسا در آسمان
-  const planetDir = new THREE.Vector3(0.14, 0.115, 0.955).normalize();
+  // سیارهٔ حلقه‌دار غول‌آسا روی افق
+  const planetDir = new THREE.Vector3(0.16, 0.125, 0.95).normalize();
   const planetTex = makeAlienPlanetTexture();
   const planetMat = new THREE.MeshBasicMaterial({ map: planetTex, fog: false });
-  const planet = new THREE.Mesh(new THREE.SphereGeometry(112, 48, 32), planetMat);
-  planet.position.copy(planetDir).multiplyScalar(780);
-  planet.rotation.z = 0.32;
-  planet.rotation.y = 1.2;
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(102, 48, 32), planetMat);
+  planet.position.copy(planetDir).multiplyScalar(840);
+  planet.rotation.z = 0.3;
+  planet.rotation.y = 1.1;
   scene.add(planet);
-  const planetRingMat = makeRingShader();
-  const planetRing = new THREE.Mesh(new THREE.RingGeometry(132, 226, 128, 1), planetRingMat);
+  const planetRingMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uOpacity: { value: 0.82 } },
+    vertexShader: /* glsl */ `
+      varying vec3 vPos;
+      void main() {
+        vPos = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      varying vec3 vPos;
+      void main() {
+        float r = length(vPos.xy);
+        float bands = 0.42 + 0.24 * sin(r * 0.42) + 0.18 * sin(r * 0.93 + 1.2) + 0.12 * sin(r * 2.1 + 0.4);
+        float gap = smoothstep(168.0, 175.0, r) * (1.0 - smoothstep(184.0, 192.0, r));
+        float alpha = smoothstep(120.0, 128.0, r) * (1.0 - smoothstep(206.0, 222.0, r)) * clamp(bands, 0.1, 1.0) * (1.0 - gap * 0.92);
+        vec3 col = mix(vec3(0.96, 0.82, 0.64), vec3(0.7, 0.55, 0.98), 0.5 + 0.5 * sin(r * 0.3));
+        gl_FragColor = vec4(col, alpha * uOpacity);
+      }
+    `,
+  });
+  const planetRing = new THREE.Mesh(new THREE.RingGeometry(120, 222, 128, 1), planetRingMat);
   planetRing.position.copy(planet.position);
-  planetRing.rotation.x = -1.08;
-  planetRing.rotation.y = 0.1;
-  planetRing.rotation.z = 0.3;
+  planetRing.rotation.x = -1.05;
+  planetRing.rotation.y = 0.12;
+  planetRing.rotation.z = 0.32;
   scene.add(planetRing);
   const planetGlow = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: haloTex, color: 0x9a6bff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
@@ -281,38 +407,39 @@ export function createAliensScene(container, callbacks = {}) {
   planetGlow.position.copy(planet.position);
   planetGlow.scale.setScalar(520);
   scene.add(planetGlow);
-  // دو قمر کوچک
-  const moonMatA = new THREE.MeshStandardMaterial({ color: 0xc9d2f2, roughness: 0.95, metalness: 0.02 });
-  const moonA = new THREE.Mesh(new THREE.SphereGeometry(19, 28, 20), moonMatA);
-  moonA.position.set(-0.52, 0.3, 0.8).normalize().multiplyScalar(860);
+  const moonA = new THREE.Mesh(new THREE.SphereGeometry(17, 28, 20), new THREE.MeshStandardMaterial({ color: 0xc9d2f2, roughness: 0.95, metalness: 0.02 }));
+  moonA.position.set(-0.42, 0.26, 0.87).normalize().multiplyScalar(900);
   scene.add(moonA);
-  const moonB = new THREE.Mesh(new THREE.SphereGeometry(10, 20, 14), new THREE.MeshStandardMaterial({ color: 0xe7b9a8, roughness: 0.95 }));
-  moonB.position.set(-0.2, 0.42, 0.88).normalize().multiplyScalar(880);
+  const moonB = new THREE.Mesh(new THREE.SphereGeometry(9, 20, 14), new THREE.MeshStandardMaterial({ color: 0xe7b9a8, roughness: 0.95 }));
+  moonB.position.set(0.42, 0.48, 0.76).normalize().multiplyScalar(920);
   scene.add(moonB);
 
   /* ---------- نورها ---------- */
-  const sunLight = new THREE.DirectionalLight(0xffe8cf, 2.2);
+  const sunLight = new THREE.DirectionalLight(0xffe8cf, 2.35);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.camera.left = -30;
-  sunLight.shadow.camera.right = 30;
-  sunLight.shadow.camera.top = 30;
-  sunLight.shadow.camera.bottom = -30;
+  sunLight.shadow.camera.left = -34;
+  sunLight.shadow.camera.right = 34;
+  sunLight.shadow.camera.top = 34;
+  sunLight.shadow.camera.bottom = -34;
   sunLight.shadow.camera.near = 1;
-  sunLight.shadow.camera.far = 220;
-  sunLight.shadow.bias = -0.0006;
+  sunLight.shadow.camera.far = 240;
+  sunLight.shadow.bias = -0.0005;
   sunLight.shadow.normalBias = 0.03;
   scene.add(sunLight);
   scene.add(sunLight.target);
-  const hemi = new THREE.HemisphereLight(0x9f8fe8, 0x24203a, 0.7);
+  const hemi = new THREE.HemisphereLight(0x9f8fe8, 0x24203a, 0.72);
   scene.add(hemi);
   const moonLight = new THREE.DirectionalLight(0x9a86ff, 0);
   scene.add(moonLight);
   scene.add(moonLight.target);
+  const rimLight = new THREE.DirectionalLight(0x7a5cff, 0.55);
+  rimLight.position.set(-60, 50, -80);
+  scene.add(rimLight);
 
   /* ---------- زمین ---------- */
-  const TERRAIN_SIZE = 300;
-  const SEG = 150;
+  const TERRAIN_SIZE = 330;
+  const SEG = 160;
   const terrainGeo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, SEG, SEG);
   terrainGeo.rotateX(-Math.PI / 2);
   {
@@ -325,75 +452,44 @@ export function createAliensScene(container, callbacks = {}) {
       const y = alienTerrainHeight(x, z);
       pos.setY(i, y);
       const r = Math.hypot(x, z);
-      let shade = 0.4 + 0.07 * Math.sin(x * 0.09 + 1) * Math.cos(z * 0.08) + (rr() - 0.5) * 0.05 + y * 0.01;
-      const teal = smoothstep(0.58, 0.92, 0.5 + 0.5 * Math.sin(x * 0.075 + z * 0.05) * Math.cos(x * 0.04 - z * 0.07));
-      const craterGlow = Math.exp(-Math.pow((r - 78) / 16, 2)) * 0.22;
-      shade = clamp(shade, 0.2, 0.78);
-      const lin = Math.pow(shade, 2.0) * 0.95;
-      let cr = lin * 0.62;
-      let cg = lin * 0.56;
-      let cb = lin * 0.86 + 0.03;
-      cr += teal * 0.06 + craterGlow * 0.42;
-      cg += teal * 0.22 + craterGlow * 0.18;
-      cb += teal * 0.2 + craterGlow * 0.6;
-      colors[i * 3] = Math.min(1, cr);
-      colors[i * 3 + 1] = Math.min(1, cg);
-      colors[i * 3 + 2] = Math.min(1, cb);
+      let shade = 0.52 + 0.08 * Math.sin(x * 0.09 + 1) * Math.cos(z * 0.08) + (rr() - 0.5) * 0.06 + y * 0.009;
+      const teal = smoothstep(0.6, 0.92, 0.5 + 0.5 * Math.sin(x * 0.07 + z * 0.05) * Math.cos(x * 0.04 - z * 0.07));
+      const rim = smoothstep(78, 118, r);
+      shade = clamp(shade, 0.28, 0.85);
+      const lin = Math.pow(shade, 2.0);
+      colors[i * 3] = Math.min(1, lin * 0.68 + teal * 0.04 + rim * 0.1);
+      colors[i * 3 + 1] = Math.min(1, lin * 0.62 + teal * 0.16 + rim * 0.08);
+      colors[i * 3 + 2] = Math.min(1, lin * 0.95 + teal * 0.16 + rim * 0.2);
     }
     terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     terrainGeo.computeVertexNormals();
   }
-  const regolith = (() => {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
-    const g = c.getContext('2d');
-    const rr = mulberry32(321);
-    g.fillStyle = '#d2d2d2';
-    g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 2400; i++) {
-      const x = rr() * 512;
-      const y = rr() * 512;
-      const r = 0.8 + rr() * 4.6;
-      const v = Math.round(160 + rr() * 95);
-      g.fillStyle = `rgba(${v},${v},${v},${0.14 + rr() * 0.24})`;
-      g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
-      g.fill();
-    }
-    for (let i = 0; i < 50; i++) {
-      const x = rr() * 512;
-      const y = rr() * 512;
-      const r = 8 + rr() * 24;
-      g.strokeStyle = `rgba(110,104,140,${0.12 + rr() * 0.12})`;
-      g.lineWidth = 1.3;
-      g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
-      g.stroke();
-      g.fillStyle = 'rgba(70,64,110,0.08)';
-      g.beginPath();
-      g.arc(x, y, r * 0.85, 0, Math.PI * 2);
-      g.fill();
-    }
-    const tx = new THREE.CanvasTexture(c);
-    tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
-    tx.repeat.set(22, 22);
-    tx.anisotropy = 8;
-    tx.colorSpace = THREE.SRGBColorSpace;
-    return tx;
-  })();
+  const groundTex = makeGroundTextures();
+  const bumpTex = makeBumpTexture();
   const terrain = new THREE.Mesh(
     terrainGeo,
-    new THREE.MeshStandardMaterial({ vertexColors: true, map: regolith, bumpMap: regolith, bumpScale: 0.5, roughness: 0.94, metalness: 0.04 })
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      map: groundTex.albedo,
+      emissiveMap: groundTex.emissive,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.52,
+      bumpMap: bumpTex,
+      bumpScale: 0.7,
+      roughness: 0.9,
+      metalness: 0.06,
+      envMap: env,
+      envMapIntensity: 0.22,
+    })
   );
   terrain.receiveShadow = true;
   scene.add(terrain);
 
-  // صخره‌های پراکنده
+  // صخره‌ها
   {
-    const rockGeo = new THREE.IcosahedronGeometry(1, 0);
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x4a4266, roughness: 0.92, metalness: 0.05, flatShading: true });
-    const count = 150;
+    const rockGeo = new THREE.IcosahedronGeometry(1, 1);
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x4a4266, roughness: 0.9, metalness: 0.06, flatShading: true, envMap: env, envMapIntensity: 0.3 });
+    const count = 280;
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, count);
     rocks.castShadow = true;
     rocks.receiveShadow = true;
@@ -405,21 +501,23 @@ export function createAliensScene(container, callbacks = {}) {
     const col = new THREE.Color();
     let placed = 0;
     let guard = 0;
-    while (placed < count && guard < 2000) {
+    while (placed < count && guard < 4000) {
       guard++;
       const a = rand0() * TAU;
-      const r = 11 + Math.sqrt(rand0()) * 64;
+      const r = 10 + Math.sqrt(rand0()) * 86;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const size = 0.28 + Math.pow(rand0(), 2.4) * 1.1;
-      pp.set(x, alienTerrainHeight(x, z) + size * 0.25, z);
+      if (Math.hypot(x, z) < 8) continue;
+      if (HIVES.some((h) => Math.hypot(x - h.x, z - h.z) < 9)) continue;
+      const size = 0.26 + Math.pow(rand0(), 2.4) * 1.35;
+      pp.set(x, alienTerrainHeight(x, z) + size * 0.22, z);
       eul.set(rand0() * TAU, rand0() * TAU, rand0() * TAU);
       q.setFromEuler(eul);
       sc.set(size * (0.8 + rand0() * 0.5), size * (0.55 + rand0() * 0.5), size * (0.8 + rand0() * 0.5));
       m4.compose(pp, q, sc);
       rocks.setMatrixAt(placed, m4);
-      const v = 0.34 + rand0() * 0.22;
-      col.setRGB(v * 1.05, v * 0.92, v * 1.3);
+      const v = 0.32 + rand0() * 0.22;
+      col.setRGB(v * 1.08, v * 0.92, v * 1.32);
       rocks.setColorAt(placed, col);
       placed++;
     }
@@ -429,61 +527,43 @@ export function createAliensScene(container, callbacks = {}) {
     scene.add(rocks);
   }
 
-  // بلورهای بیگانه
+  // بلورهای بیگانه و ستون‌های سنگی
   const crystalMatA = new THREE.MeshStandardMaterial({
-    color: 0x1c7a7c,
-    emissive: 0x2fe6d0,
-    emissiveIntensity: 1.5,
-    roughness: 0.22,
-    metalness: 0.3,
-    envMap: env,
-    envMapIntensity: 0.8,
+    color: 0x1c7a7c, emissive: 0x2fe6d0, emissiveIntensity: 1.4, roughness: 0.22, metalness: 0.3, envMap: env, envMapIntensity: 0.8,
   });
   const crystalMatB = new THREE.MeshStandardMaterial({
-    color: 0x5a2c8c,
-    emissive: 0xc06bff,
-    emissiveIntensity: 1.5,
-    roughness: 0.22,
-    metalness: 0.3,
-    envMap: env,
-    envMapIntensity: 0.8,
+    color: 0x5a2c8c, emissive: 0xc06bff, emissiveIntensity: 1.4, roughness: 0.22, metalness: 0.3, envMap: env, envMapIntensity: 0.8,
   });
   {
     const rrc = mulberry32(7711);
-    const clusters = 22;
+    const clusters = 26;
     for (let i = 0; i < clusters; i++) {
       const a = (i / clusters) * TAU + rrc() * 0.2;
-      const r = 56 + rrc() * 18;
+      const r = 50 + rrc() * 34;
       const cx = Math.cos(a) * r;
       const cz = Math.sin(a) * r;
+      if (HIVES.some((h) => Math.hypot(cx - h.x, cz - h.z) < 10)) continue;
       const gy = alienTerrainHeight(cx, cz);
       const grp = new THREE.Group();
       grp.position.set(cx, gy, cz);
       const n = 2 + Math.floor(rrc() * 3);
       const useB = rrc() > 0.5;
       for (let k = 0; k < n; k++) {
-        const h = 2.6 + rrc() * 4.8;
-        const rad = 0.34 + rrc() * 0.4;
+        const h = 3.2 + rrc() * 7.2;
+        const rad = 0.4 + rrc() * 0.5;
         const shard = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6), useB ? crystalMatB : crystalMatA);
         const ang = rrc() * TAU;
-        const off = rrc() * 1.3;
+        const off = rrc() * 1.4;
         shard.position.set(Math.cos(ang) * off, h * 0.42, Math.sin(ang) * off);
-        shard.rotation.set((rrc() - 0.5) * 0.5, rrc() * TAU, (rrc() - 0.5) * 0.5);
+        shard.rotation.set((rrc() - 0.5) * 0.45, rrc() * TAU, (rrc() - 0.5) * 0.45);
         shard.castShadow = true;
         grp.add(shard);
       }
       const halo = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: glowTex,
-          color: useB ? 0xb06bff : 0x55f0dd,
-          transparent: true,
-          opacity: 0.4,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        })
+        new THREE.SpriteMaterial({ map: glowTex, color: useB ? 0xb06bff : 0x55f0dd, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false })
       );
-      halo.position.y = 2.4;
-      halo.scale.setScalar(7.5);
+      halo.position.y = 2.8;
+      halo.scale.setScalar(8);
       grp.add(halo);
       scene.add(grp);
     }
@@ -492,8 +572,8 @@ export function createAliensScene(container, callbacks = {}) {
   // حصار انرژی و دکل‌های پیرامون میدان
   const fenceMats = [];
   {
-    const pylonCount = 14;
-    const pylonRadius = 76;
+    const pylonCount = 16;
+    const pylonRadius = 89;
     const pylonMat = new THREE.MeshStandardMaterial({ color: 0x2a2848, roughness: 0.45, metalness: 0.75, envMap: env, envMapIntensity: 0.8 });
     const pylonGlowA = new THREE.MeshBasicMaterial({ color: 0xff6ad5 });
     const pylonGlowB = new THREE.MeshBasicMaterial({ color: 0x5cf0ff });
@@ -505,72 +585,49 @@ export function createAliensScene(container, callbacks = {}) {
       const grp = new THREE.Group();
       grp.position.set(x, y, z);
       grp.lookAt(0, y, 0);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.9, 0.7, 6), pylonMat);
-      base.position.y = 0.3;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 0.8, 6), pylonMat);
+      base.position.y = 0.32;
       grp.add(base);
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 1.0, 5.6, 6), pylonMat);
-      pillar.position.y = 3.2;
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.15, 6.4, 6), pylonMat);
+      pillar.position.y = 3.6;
       pillar.castShadow = true;
       grp.add(pillar);
-      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), i % 2 ? pylonGlowA : pylonGlowB);
+      const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.8, 0), i % 2 ? pylonGlowA : pylonGlowB);
       tip.scale.set(1, 1.7, 1);
-      tip.position.y = 6.8;
+      tip.position.y = 7.7;
       grp.add(tip);
       const halo = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: glowTex,
-          color: i % 2 ? 0xff6ad5 : 0x5cf0ff,
-          transparent: true,
-          opacity: 0.65,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        })
+        new THREE.SpriteMaterial({ map: glowTex, color: i % 2 ? 0xff6ad5 : 0x5cf0ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
       );
-      halo.position.y = 6.8;
-      halo.scale.setScalar(6);
+      halo.position.y = 7.7;
+      halo.scale.setScalar(6.5);
       grp.add(halo);
       scene.add(grp);
     }
-    [1.3, 3.7, 6.2].forEach((y) => {
-      const mat = new THREE.MeshBasicMaterial({ color: 0xc06bff, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false });
+    [1.4, 4.2, 7.0].forEach((y) => {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xc06bff, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false });
       fenceMats.push(mat);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(pylonRadius, 0.07, 6, 160), mat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(pylonRadius, 0.08, 6, 160), mat);
       ring.rotation.x = Math.PI / 2;
       ring.position.y = y;
       scene.add(ring);
     });
-    const wallMat = new THREE.MeshBasicMaterial({
-      color: 0x8a4bff,
-      transparent: true,
-      opacity: 0.045,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
+    const wallMat = new THREE.MeshBasicMaterial({ color: 0x8a4bff, transparent: true, opacity: 0.04, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     fenceMats.push(wallMat);
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(pylonRadius, pylonRadius, 7, 72, 1, true), wallMat);
-    wall.position.y = 3.4;
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(pylonRadius, pylonRadius, 8, 72, 1, true), wallMat);
+    wall.position.y = 4;
     scene.add(wall);
   }
 
-  // سکوی فرود در مرکز میدان
+  // سکوی فرود مرکزی
   {
-    const mat = new THREE.MeshBasicMaterial({ color: 0x5fe6ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    [5.0, 5.9].forEach((r, i) => {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + (i ? 0.14 : 0.22), 64), mat);
+    const mat = new THREE.MeshBasicMaterial({ color: 0x5fe6ff, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    [5.4, 6.4].forEach((r, i) => {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + (i ? 0.14 : 0.24), 64), mat);
       ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.07;
+      ring.position.y = 0.12;
       scene.add(ring);
     });
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * TAU;
-      const sp = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: glowTex, color: 0x5fe6ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false })
-      );
-      sp.position.set(Math.cos(a) * 5.5, 0.25, Math.sin(a) * 5.5);
-      sp.scale.setScalar(1.1);
-      scene.add(sp);
-    }
   }
 
   /* ---------- بازیکن: مکانیکال جنگی شناور ---------- */
@@ -578,11 +635,11 @@ export function createAliensScene(container, callbacks = {}) {
   scene.add(player);
   const playerInner = new THREE.Group();
   player.add(playerInner);
-  const pHull = new THREE.MeshStandardMaterial({ color: 0xe6ebf6, roughness: 0.26, metalness: 0.72, envMap: env, envMapIntensity: 1.15 });
-  const pDark = new THREE.MeshStandardMaterial({ color: 0x1b2236, roughness: 0.45, metalness: 0.65, envMap: env, envMapIntensity: 0.8 });
-  const pGold = new THREE.MeshStandardMaterial({ color: 0xd9a43a, roughness: 0.28, metalness: 0.85, envMap: env, envMapIntensity: 1.3 });
-  const pGlow = new THREE.MeshStandardMaterial({ color: 0x7fe8ff, emissive: 0x36c8ff, emissiveIntensity: 1.8, roughness: 0.22 });
-  const pRed = new THREE.MeshStandardMaterial({ color: 0x3a0a10, emissive: 0xff4a5a, emissiveIntensity: 1.2, roughness: 0.4 });
+  const pHull = new THREE.MeshStandardMaterial({ color: 0xe8edf6, roughness: 0.26, metalness: 0.72, envMap: env, envMapIntensity: 1.2 });
+  const pDark = new THREE.MeshStandardMaterial({ color: 0x1b2236, roughness: 0.42, metalness: 0.66, envMap: env, envMapIntensity: 0.85 });
+  const pGold = new THREE.MeshStandardMaterial({ color: 0xbf8d34, roughness: 0.32, metalness: 0.85, envMap: env, envMapIntensity: 1.15 });
+  const pGlow = new THREE.MeshStandardMaterial({ color: 0x7fe8ff, emissive: 0x36c8ff, emissiveIntensity: 1.9, roughness: 0.2 });
+  const pRed = new THREE.MeshStandardMaterial({ color: 0x3a0a10, emissive: 0xff4a5a, emissiveIntensity: 1.3, roughness: 0.4 });
   const pFlameMat = new THREE.MeshBasicMaterial({ color: 0x7fe4ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 
   const pp = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, parent = playerInner, shadow = true) => {
@@ -593,75 +650,162 @@ export function createAliensScene(container, callbacks = {}) {
     parent.add(m);
     return m;
   };
+  const prb = (w, h, d, r = 0.08, seg = 3) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, Math.min(w, h, d) * 0.45));
   // بدنهٔ اصلی
-  pp(new THREE.BoxGeometry(1.7, 0.6, 2.5), pHull, 0, 0, 0);
-  pp(new THREE.BoxGeometry(1.25, 0.38, 1.05), pHull, 0, -0.06, 1.52, 0.32, 0, 0);
-  pp(new THREE.BoxGeometry(1.4, 0.5, 0.7), pDark, 0, 0.04, -1.45);
-  pp(new THREE.BoxGeometry(2.05, 0.26, 2.0), pGold, 0, 0.34, -0.15);
-  pp(new THREE.BoxGeometry(1.1, 0.12, 0.3), pGlow, 0, -0.02, 2.06);
-  // کابین و سر
-  pp(new THREE.BoxGeometry(0.98, 0.56, 0.95), pHull, 0, 0.78, 0.05);
-  pp(new THREE.BoxGeometry(0.76, 0.17, 0.09), pGlow, 0, 0.84, 0.53, 0, 0, 0, playerInner, false);
-  pp(new THREE.BoxGeometry(0.1, 0.36, 0.72), pDark, 0, 1.18, -0.18);
-  pp(new THREE.BoxGeometry(0.14, 0.08, 0.9), pGold, 0, 1.39, -0.2, 0, 0, 0, playerInner, false);
-  pp(new THREE.SphereGeometry(0.07, 8, 8), pRed, 0, 1.5, -0.42, 0, 0, 0, playerInner, false);
-  // توپ‌های شانه‌ای
+  pp(prb(1.75, 0.62, 2.45, 0.16, 4), pHull, 0, 0, 0);
+  pp(prb(1.28, 0.4, 1.1, 0.12), pHull, 0, -0.06, 1.5, 0.3, 0, 0);
+  pp(prb(1.42, 0.5, 0.72, 0.12), pDark, 0, 0.04, -1.42);
+  pp(prb(2.08, 0.24, 1.95, 0.1), pGold, 0, 0.34, -0.12);
+  pp(prb(1.15, 0.1, 0.3, 0.04), pGlow, 0, 0.02, 2.02, 0, 0, 0, playerInner, false);
+  // شانه‌ها و کابین
+  [-1, 1].forEach((sgn) => {
+    pp(prb(0.46, 0.42, 1.18, 0.12), pDark, sgn * 1.05, 0.5, 0.05, 0, 0, sgn * -0.12);
+    pp(prb(0.5, 0.12, 0.86, 0.05), pGold, sgn * 1.08, 0.73, 0.05, 0, 0, sgn * -0.12, playerInner, false);
+  });
+  pp(prb(1.0, 0.58, 0.95, 0.16, 4), pHull, 0, 0.8, 0.08);
+  pp(prb(0.78, 0.18, 0.1, 0.04), pGlow, 0, 0.86, 0.57, 0, 0, 0, playerInner, false);
+  pp(prb(0.12, 0.38, 0.74, 0.04), pDark, 0, 1.22, -0.16);
+  pp(prb(0.16, 0.08, 0.92, 0.03), pGold, 0, 1.44, -0.18, 0, 0, 0, playerInner, false);
+  pp(new THREE.SphereGeometry(0.075, 10, 8), pRed, 0, 1.55, -0.42, 0, 0, 0, playerInner, false);
+  // توپ‌های پلاسما
   const muzzleSprites = [];
   [-1, 1].forEach((sgn) => {
     const g = new THREE.Group();
-    g.position.set(sgn * 0.84, 0.6, 0.12);
+    g.position.set(sgn * 0.86, 0.62, 0.14);
     playerInner.add(g);
-    pp(new THREE.BoxGeometry(0.4, 0.4, 1.5), pDark, 0, 0, 0.3, 0, 0, 0, g);
-    pp(new THREE.CylinderGeometry(0.14, 0.16, 1.15, 10), pHull, 0, 0, 1.35, Math.PI / 2, 0, 0, g);
-    pp(new THREE.TorusGeometry(0.17, 0.045, 6, 14), pGold, 0, 0, 1.86, 0, 0, 0, g, false);
-    pp(new THREE.BoxGeometry(0.46, 0.1, 0.9), pGold, 0, 0.24, 0.35, 0, 0, 0, g, false);
+    pp(prb(0.44, 0.44, 1.5, 0.1), pDark, 0, 0, 0.3, 0, 0, 0, g);
+    pp(new THREE.CylinderGeometry(0.15, 0.17, 1.15, 12), pHull, 0, 0, 1.35, Math.PI / 2, 0, 0, g);
+    pp(new THREE.TorusGeometry(0.18, 0.048, 8, 16), pGold, 0, 0, 1.86, 0, 0, 0, g, false);
+    pp(new THREE.CylinderGeometry(0.09, 0.09, 0.1, 10), pGlow, 0, 0, 1.93, Math.PI / 2, 0, 0, g, false);
     const flash = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: glowTex, color: 0xa8f4ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    flash.position.set(0, 0, 2.15);
-    flash.scale.setScalar(2.0);
+    flash.position.set(0, 0, 2.18);
+    flash.scale.setScalar(2.1);
     g.add(flash);
     muzzleSprites.push(flash);
   });
-  // پادهای شناوری کناری و شعله‌ها
+  // پادهای شناوری و شعله‌ها
   const hoverFlames = [];
   [-1, 1].forEach((sgn) => {
-    pp(new THREE.CylinderGeometry(0.34, 0.4, 2.2, 12), pDark, sgn * 1.08, -0.2, -0.1, Math.PI / 2, 0, 0);
-    pp(new THREE.TorusGeometry(0.37, 0.055, 8, 16), pGold, sgn * 1.08, -0.2, 0.85, 0, 0, 0, playerInner, false);
-    const fl = pp(new THREE.ConeGeometry(0.27, 1.35, 10, 1, true), pFlameMat, sgn * 1.08, -0.42, -1.55, -Math.PI / 2, 0, 0, playerInner, false);
+    pp(new THREE.CylinderGeometry(0.34, 0.42, 2.3, 14), pDark, sgn * 1.1, -0.22, -0.12, Math.PI / 2, 0, 0);
+    pp(new THREE.TorusGeometry(0.38, 0.06, 8, 18), pGold, sgn * 1.1, -0.22, 0.86, 0, 0, 0, playerInner, false);
+    const fl = pp(new THREE.ConeGeometry(0.28, 1.4, 12, 1, true), pFlameMat, sgn * 1.1, -0.42, -1.58, -Math.PI / 2, 0, 0, playerInner, false);
     hoverFlames.push(fl);
     const glow = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: glowTex, color: 0x66dcff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    glow.position.set(sgn * 1.08, -0.35, -1.4);
-    glow.scale.setScalar(1.6);
+    glow.position.set(sgn * 1.1, -0.35, -1.42);
+    glow.scale.setScalar(1.7);
     playerInner.add(glow);
   });
-  // موتورهای پشتی
   [-0.42, 0.42].forEach((x) => {
-    pp(new THREE.CylinderGeometry(0.22, 0.28, 0.7, 10), pDark, x, 0.28, -1.86, Math.PI / 2, 0, 0);
-    pp(new THREE.ConeGeometry(0.24, 1.5, 10, 1, true), pFlameMat, x, 0.28, -2.75, -Math.PI / 2, 0, 0, playerInner, false);
+    pp(new THREE.CylinderGeometry(0.22, 0.28, 0.7, 10), pDark, x, 0.28, -1.84, Math.PI / 2, 0, 0);
+    pp(new THREE.ConeGeometry(0.24, 1.5, 10, 1, true), pFlameMat, x, 0.28, -2.72, -Math.PI / 2, 0, 0, playerInner, false);
   });
-  // سپرهای طلایی کناری و آنتن
-  [-0.99, 0.99].forEach((x) => pp(new THREE.BoxGeometry(0.12, 0.5, 1.4), pGold, x, 0.22, 0.15, 0, 0, 0, playerInner, false));
-  pp(new THREE.CylinderGeometry(0.02, 0.03, 1.5, 6), pDark, -0.62, 1.6, -0.6, 0.2, 0, -0.15, playerInner, false);
-  const playerLight = new THREE.PointLight(0x66d8ff, 9, 15, 1.8);
+  [-1.02, 1.02].forEach((x) => pp(prb(0.12, 0.52, 1.36, 0.04), pGold, x, 0.22, 0.12, 0, 0, 0, playerInner, false));
+  pp(new THREE.CylinderGeometry(0.02, 0.03, 1.55, 6), pDark, -0.62, 1.66, -0.6, 0.2, 0, -0.15, playerInner, false);
+  const playerLight = new THREE.PointLight(0x66d8ff, 6.2, 15, 1.8);
   playerLight.position.set(0, 1.7, 0.4);
   player.add(playerLight);
+  player.scale.setScalar(1.08);
 
   /* ---------- ذرات ---------- */
-  const pPlasma = makeParticleSystem(scene, { count: 170, color: 0x8fe8ff, additive: true, gravity: 1.2, pointScale: 150 });
-  const pGoo = makeParticleSystem(scene, { count: 200, color: 0x9dff4a, additive: true, gravity: 5.5, pointScale: 150 });
-  const pBoom = makeParticleSystem(scene, { count: 200, color: 0xffb15a, additive: true, gravity: 5.0, pointScale: 150 });
-  const pVoid = makeParticleSystem(scene, { count: 170, color: 0xff7ad8, additive: true, gravity: 1.4, pointScale: 150 });
+  const pPlasma = makeParticleSystem(scene, { count: 220, color: 0x8fe8ff, additive: true, gravity: 1.0, pointScale: 150 });
+  const pGoo = makeParticleSystem(scene, { count: 240, color: 0x9dff4a, additive: true, gravity: 5.5, pointScale: 150 });
+  const pBoom = makeParticleSystem(scene, { count: 240, color: 0xffb15a, additive: true, gravity: 5.0, pointScale: 150 });
+  const pVoid = makeParticleSystem(scene, { count: 220, color: 0xff7ad8, additive: true, gravity: 1.4, pointScale: 150 });
 
-  /* ---------- گلوله‌ها ---------- */
-  const pbGeo = new THREE.SphereGeometry(0.17, 8, 6);
+  /* ---------- کندوها ---------- */
+  const hives = [];
+  {
+    const hiveMoundMat = new THREE.MeshStandardMaterial({ color: 0x3a2a5e, roughness: 0.78, metalness: 0.15, flatShading: true, envMap: env, envMapIntensity: 0.4 });
+    const hiveBodyMat = new THREE.MeshStandardMaterial({ color: 0x7a44c8, roughness: 0.4, metalness: 0.35, emissive: 0x6a1cc0, emissiveIntensity: 0.6, envMap: env, envMapIntensity: 0.7 });
+    const hiveTendrilMat = new THREE.MeshStandardMaterial({ color: 0x2a9a94, roughness: 0.45, emissive: 0x16b8ac, emissiveIntensity: 0.4, envMap: env, envMapIntensity: 0.5 });
+    const hiveCoreMat = () => new THREE.MeshStandardMaterial({ color: 0xffb0e8, emissive: 0xff36c0, emissiveIntensity: 2.2, roughness: 0.25 });
+    HIVES.forEach((spec, index) => {
+      const y = alienTerrainHeight(spec.x, spec.z);
+      const grp = new THREE.Group();
+      grp.position.set(spec.x, y, spec.z);
+      const mound = new THREE.Mesh(new THREE.SphereGeometry(4.1, 20, 14), hiveMoundMat);
+      mound.scale.set(1.18, 0.5, 1.18);
+      mound.position.y = 0.5;
+      mound.castShadow = true;
+      mound.receiveShadow = true;
+      grp.add(mound);
+      const bulb = new THREE.Mesh(new THREE.IcosahedronGeometry(2.0, 1), hiveBodyMat);
+      bulb.scale.set(1.05, 0.95, 1.05);
+      bulb.position.y = 2.35;
+      bulb.castShadow = true;
+      grp.add(bulb);
+      const coreMat = hiveCoreMat();
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.86, 18, 14), coreMat);
+      core.position.y = 2.62;
+      core.scale.set(1, 1.25, 1);
+      grp.add(core);
+      const tendrils = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU + 0.25;
+        const h = 3.6 + (i % 2) * 1.2;
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, h, 8), i % 2 ? hiveBodyMat : hiveTendrilMat);
+        cone.position.set(Math.cos(a) * 1.7, 1.9 + h * 0.22, Math.sin(a) * 1.7);
+        cone.rotation.set(Math.sin(a) * 0.42, 0, Math.cos(a) * -0.42);
+        cone.castShadow = true;
+        grp.add(cone);
+        tendrils.push(cone);
+      }
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU + 0.6;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.3, 7), hiveCoreMat());
+        spike.material.emissiveIntensity = 1.6;
+        spike.position.set(Math.cos(a) * 1.1, 3.4, Math.sin(a) * 1.1);
+        spike.rotation.set(Math.sin(a) * -0.35, 0, Math.cos(a) * 0.35);
+        grp.add(spike);
+      }
+      const halo = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: glowTex, color: 0xff4ad0, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      halo.position.y = 2.7;
+      halo.scale.setScalar(13);
+      grp.add(halo);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xff4ad0, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.16, 8, 48), ringMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.5;
+      grp.add(ring);
+      scene.add(grp);
+      hives.push({
+        index,
+        id: spec.id,
+        name: spec.name,
+        x: spec.x,
+        y,
+        z: spec.z,
+        hp: spec.hp,
+        maxHp: spec.hp,
+        radius: 3.5,
+        group: grp,
+        core,
+        bulb,
+        halo,
+        ring,
+        ringMat,
+        coreMat,
+        tendrils,
+        alive: true,
+        hitPunch: 0,
+        spawnCd: 1.4 + index * 0.7,
+        phase: index * 2.1,
+      });
+    });
+  }
+
+  /* ---------- گلوله‌ها و موج‌ها ---------- */
+  const pbGeo = new THREE.SphereGeometry(0.19, 8, 6);
   const pbMat = new THREE.MeshBasicMaterial({ color: 0xc8fbff });
-  const ebGeo = new THREE.SphereGeometry(0.27, 10, 8);
+  const ebGeo = new THREE.SphereGeometry(0.29, 10, 8);
   const acidMat = new THREE.MeshBasicMaterial({ color: 0xb8ff5a });
   const voidMat = new THREE.MeshBasicMaterial({ color: 0xff8ae0 });
-
   function makeBulletPool(n, mat, scaleZ, glowColor, glowSize) {
     const pool = [];
     for (let i = 0; i < n; i++) {
@@ -676,13 +820,13 @@ export function createAliensScene(container, callbacks = {}) {
       grp.add(glow);
       grp.visible = false;
       scene.add(grp);
-      pool.push({ active: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, life: 0, dmg: 0, grp, glow, core });
+      pool.push({ active: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, life: 0, dmg: 0, grp, glow, core, trail: 0 });
     }
     return pool;
   }
-  const pbPool = makeBulletPool(40, pbMat, 2.6, 0x5fe4ff, 1.7);
-  const acidPool = makeBulletPool(70, acidMat, 1, 0xa8ff4a, 2.2);
-  const voidPool = makeBulletPool(44, voidMat, 1, 0xff6ad5, 2.4);
+  const pbPool = makeBulletPool(46, pbMat, 2.8, 0x5fe4ff, 1.85);
+  const acidPool = makeBulletPool(84, acidMat, 1, 0xa8ff4a, 2.3);
+  const voidPool = makeBulletPool(52, voidMat, 1, 0xff6ad5, 2.5);
 
   function fireFromPool(pool, x, y, z, vx, vz, life, dmg) {
     let b = pool.find((q) => !q.active);
@@ -701,16 +845,18 @@ export function createAliensScene(container, callbacks = {}) {
     return b;
   }
 
-  /* ---------- موج انفجار ---------- */
-  const shockGeo = new THREE.RingGeometry(0.9, 1.0, 56);
-  const shockwaves = Array.from({ length: 8 }, () => {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xff9a4a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const mesh = new THREE.Mesh(shockGeo, mat);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.visible = false;
-    scene.add(mesh);
-    return { active: false, mesh, mat, x: 0, z: 0, radius: 4, t: 0, dur: 0.5 };
-  });
+  const shockwaves = [];
+  {
+    const shockGeo = new THREE.RingGeometry(0.9, 1.0, 56);
+    for (let i = 0; i < 10; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xff9a4a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(shockGeo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.visible = false;
+      scene.add(mesh);
+      shockwaves.push({ active: false, mesh, mat, x: 0, z: 0, radius: 4, t: 0, dur: 0.55 });
+    }
+  }
   function spawnShockwave(x, z, radius, colorHex, dur) {
     let s = shockwaves.find((q) => !q.active) || shockwaves[0];
     s.active = true;
@@ -723,14 +869,14 @@ export function createAliensScene(container, callbacks = {}) {
     s.mesh.visible = true;
   }
 
-  /* ---------- مواد مشترک دشمنان ---------- */
-  const matPurple = new THREE.MeshStandardMaterial({ color: 0x7a44c8, roughness: 0.42, metalness: 0.3, emissive: 0x5a1ca8, emissiveIntensity: 0.5, envMap: env, envMapIntensity: 0.6 });
-  const matDark = new THREE.MeshStandardMaterial({ color: 0x2a2440, roughness: 0.66, metalness: 0.25, envMap: env, envMapIntensity: 0.4 });
-  const matTeal = new THREE.MeshStandardMaterial({ color: 0x2aa6a0, roughness: 0.4, metalness: 0.35, emissive: 0x18c8bc, emissiveIntensity: 0.45, envMap: env, envMapIntensity: 0.6 });
-  const matRock = new THREE.MeshStandardMaterial({ color: 0x40385c, roughness: 0.9, metalness: 0.08, flatShading: true });
-  const matMagma = new THREE.MeshStandardMaterial({ color: 0x5a1a06, emissive: 0xff7a2a, emissiveIntensity: 1.8, roughness: 0.4 });
-  const matEyeGreen = new THREE.MeshStandardMaterial({ color: 0xb6ff5a, emissive: 0x8dff2a, emissiveIntensity: 2.2, roughness: 0.3 });
-  const matEyeOrange = new THREE.MeshStandardMaterial({ color: 0xffb15a, emissive: 0xff7a1a, emissiveIntensity: 2.2, roughness: 0.3 });
+  /* ---------- مواد و هندسهٔ دشمنان ---------- */
+  const matPurple = new THREE.MeshStandardMaterial({ color: 0x7a44c8, roughness: 0.4, metalness: 0.32, emissive: 0x5a1ca8, emissiveIntensity: 0.55, envMap: env, envMapIntensity: 0.6 });
+  const matDark = new THREE.MeshStandardMaterial({ color: 0x2a2440, roughness: 0.64, metalness: 0.28, envMap: env, envMapIntensity: 0.45 });
+  const matTeal = new THREE.MeshStandardMaterial({ color: 0x2aa6a0, roughness: 0.38, metalness: 0.36, emissive: 0x18c8bc, emissiveIntensity: 0.5, envMap: env, envMapIntensity: 0.6 });
+  const matRock = new THREE.MeshStandardMaterial({ color: 0x443b62, roughness: 0.88, metalness: 0.1, flatShading: true, envMap: env, envMapIntensity: 0.3 });
+  const matMagma = new THREE.MeshStandardMaterial({ color: 0x5a1a06, emissive: 0xff7a2a, emissiveIntensity: 1.9, roughness: 0.4 });
+  const matEyeGreen = new THREE.MeshStandardMaterial({ color: 0xb6ff5a, emissive: 0x8dff2a, emissiveIntensity: 2.3, roughness: 0.3 });
+  const matEyeOrange = new THREE.MeshStandardMaterial({ color: 0xffb15a, emissive: 0xff7a1a, emissiveIntensity: 2.3, roughness: 0.3 });
   const matEyePink = new THREE.MeshStandardMaterial({ color: 0xff8ad8, emissive: 0xff3fb0, emissiveIntensity: 2.4, roughness: 0.3 });
 
   const enemyRoot = new THREE.Group();
@@ -743,14 +889,12 @@ export function createAliensScene(container, callbacks = {}) {
     parent.add(m);
     return m;
   };
-
   const G = {
     crawlerBody: new THREE.IcosahedronGeometry(0.7, 1),
     crawlerShell: new THREE.SphereGeometry(0.6, 10, 8, 0, TAU, 0, Math.PI * 0.55),
     eyeS: new THREE.SphereGeometry(0.13, 8, 8),
     coneS: new THREE.ConeGeometry(0.11, 0.5, 6),
     coneM: new THREE.ConeGeometry(0.2, 0.9, 7),
-    coneL: new THREE.ConeGeometry(0.3, 1.7, 8),
     leg: new THREE.BoxGeometry(0.16, 0.14, 0.95),
     spitterDome: new THREE.SphereGeometry(0.62, 16, 12),
     tentacle: new THREE.ConeGeometry(0.08, 1.0, 6),
@@ -767,7 +911,6 @@ export function createAliensScene(container, callbacks = {}) {
     coreS: new THREE.SphereGeometry(0.46, 14, 10),
   };
 
-  /* ---------- کارخانه‌های دشمن ---------- */
   function buildCrawler() {
     const root = new THREE.Group();
     const inner = new THREE.Group();
@@ -781,13 +924,13 @@ export function createAliensScene(container, callbacks = {}) {
     em(G.eyeS, matEyeGreen, inner, 0.27, 0.16, 0.68, 0, 0, 0, false);
     em(G.coneS, matDark, inner, -0.24, -0.14, 1.0, 1.35, 0, 0.3);
     em(G.coneS, matDark, inner, 0.24, -0.14, 1.0, 1.35, 0, -0.3);
-    [-0.32, 0, 0.32].forEach((z, i) => em(G.coneS, matMagma, inner, 0, 0.52, z - 0.1, 0.1, 0, 0, false).scale.setScalar(0.7 - i * 0.12));
+    [-0.32, 0, 0.32].forEach((z, i) => em(G.coneS, matMagma, inner, 0, 0.52, z - 0.1, 0.1, 0, 0, false).scale.setScalar(0.72 - i * 0.12));
+    em(G.coreS, matMagma, inner, 0, 0.34, -0.45, 0, 0, 0, false).scale.setScalar(0.42);
     const legs = [];
     [[-1, 0.42], [1, 0.42], [-1, -0.42], [1, -0.42]].forEach(([sx, z], i) => {
       const pivot = new THREE.Group();
       pivot.position.set(sx * 0.6, -0.05, z);
-      const leg = em(G.leg, matDark, pivot, sx * 0.34, -0.18, 0, 0, 0, sx * -0.75);
-      void leg;
+      em(G.leg, matDark, pivot, sx * 0.34, -0.18, 0, 0, 0, sx * -0.75);
       inner.add(pivot);
       legs.push({ pivot, phase: i * 1.7 });
     });
@@ -802,8 +945,9 @@ export function createAliensScene(container, callbacks = {}) {
     dome.scale.set(1.05, 0.88, 1.05);
     em(G.coneM, matPurple, inner, 0, 0.72, 0, 0, 0, 0);
     em(G.eyeS, matEyeGreen, inner, 0, 0.02, 0.56, 0, 0, 0, false).scale.setScalar(1.85);
-    const ring = em(G.torus, matMagma, inner, 0, -0.12, 0, 1.25, 0, 0.15, false);
-    ring.scale.set(1.05, 1.05, 1.05);
+    em(G.torus, matMagma, inner, 0, -0.12, 0, 1.25, 0, 0.15, false);
+    const core = em(G.coreS, matEyeGreen, inner, 0, 0.22, -0.1, 0, 0, 0, false);
+    core.scale.setScalar(0.75);
     const tentacles = [];
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * TAU;
@@ -812,14 +956,14 @@ export function createAliensScene(container, callbacks = {}) {
       tentacles.push(tb);
     }
     const halo = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: glowTex, color: 0x4ff0e0, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.SpriteMaterial({ map: glowTex, color: 0x4ff0e0, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     halo.scale.setScalar(4.2);
     inner.add(halo);
     return { root, inner, tentacles, glowSprite: halo, glowBase: 4.2 };
   }
 
-  function buildBrute(isBoss) {
+  function buildBrute() {
     const root = new THREE.Group();
     const inner = new THREE.Group();
     inner.position.y = 1.3;
@@ -836,8 +980,7 @@ export function createAliensScene(container, callbacks = {}) {
       em(G.bruteLeg, matDark, inner, sx * 0.6, -0.9, 0.1, 0, 0, 0);
     });
     em(new THREE.BoxGeometry(0.5, 0.16, 0.1), matMagma, inner, 0, -0.22, 1.24, 0, 0, 0, false);
-    const core = em(G.coreS, matMagma, inner, 0, 0.1, 0.98, 0, 0, 0, false);
-    core.scale.setScalar(isBoss ? 1.1 : 0.7);
+    em(G.coreS, matMagma, inner, 0, 0.1, 0.98, 0, 0, 0, false).scale.setScalar(0.82);
     return { root, inner };
   }
 
@@ -850,6 +993,7 @@ export function createAliensScene(container, callbacks = {}) {
     em(G.queenBody, matTeal, inner, 0, -0.55, 0.1, 0, 0, 0).scale.set(0.78, 0.62, 0.78);
     em(G.queenEye, matEyePink, inner, 0, 0.1, 1.16, 0, 0, 0, false);
     em(G.queenEye, matDark, inner, 0, 0.1, 1.26, 0, 0, 0, false).scale.setScalar(0.36);
+    em(G.coreS, matEyePink, inner, 0, 0.35, -0.2, 0, 0, 0, false).scale.setScalar(1.5);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * TAU;
       em(G.coneM, matMagma, inner, Math.cos(a) * 0.95, 1.05, Math.sin(a) * 0.95, Math.sin(a) * -0.55, 0, Math.cos(a) * 0.55, false).scale.set(1.25, 1.25, 1.25);
@@ -862,11 +1006,11 @@ export function createAliensScene(container, callbacks = {}) {
       tentacles.push(tb);
     }
     const halo = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: glowTex, color: 0xff5ad0, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.SpriteMaterial({ map: glowTex, color: 0xff5ad0, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    halo.scale.setScalar(9);
+    halo.scale.setScalar(9.5);
     inner.add(halo);
-    return { root, inner, tentacles, glowSprite: halo, glowBase: 9 };
+    return { root, inner, tentacles, glowSprite: halo, glowBase: 9.5 };
   }
 
   function buildOverlord() {
@@ -886,21 +1030,20 @@ export function createAliensScene(container, callbacks = {}) {
       em(G.eyeS, matEyeOrange, inner, sx * 0.78, 0.05, 1.25, 0, 0, 0, false).scale.setScalar(0.95);
       em(G.bruteLeg, matDark, inner, sx * 0.72, -1.15, 0.1, 0, 0, 0);
     });
-    const core = em(G.coreS, matMagma, inner, 0, 0.1, 1.42, 0, 0, 0, false);
-    core.scale.setScalar(1.25);
+    em(G.coreS, matMagma, inner, 0, 0.1, 1.42, 0, 0, 0, false).scale.setScalar(1.25);
     em(new THREE.BoxGeometry(0.72, 0.2, 0.12), matMagma, inner, 0, -0.42, 1.48, 0, 0, 0, false);
     const halo = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: glowTex, color: 0xff6a4a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.SpriteMaterial({ map: glowTex, color: 0xff6a4a, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    halo.scale.setScalar(11);
+    halo.scale.setScalar(11.5);
     inner.add(halo);
-    return { root, inner, glowSprite: halo, glowBase: 11 };
+    return { root, inner, glowSprite: halo, glowBase: 11.5 };
   }
 
   /* ---------- وضعیت بازی ---------- */
   const state = {
     time: 0,
-    dayTime: 0.16,
+    dayTime: 0.14,
     dayK: 1,
     running: false,
     dead: false,
@@ -932,17 +1075,16 @@ export function createAliensScene(container, callbacks = {}) {
     comboTimer: 0,
     maxChain: 1,
     kills: 0,
-    waveIndex: -1,
-    waveState: 'idle',
-    waveCfg: null,
-    queue: [],
-    cursor: 0,
-    spawnTimer: 0,
-    clearTimer: 0,
-    roarTimer: 0,
+    overcharge: 0,
+    hivesDestroyed: 0,
+    hivesTotal: hives.length,
+    queenSpawned: false,
+    queenDefeated: false,
+    overlordSpawned: false,
+    overlordDefeated: false,
+    overlordDelay: 0,
+    raidTimer: 2.6,
     god: false,
-    devFast: false,
-    aimPoint: new THREE.Vector3(),
   };
   const input = { mx: 0, my: 0, fire: false };
   let mouseFire = false;
@@ -954,21 +1096,19 @@ export function createAliensScene(container, callbacks = {}) {
   const pickups = [];
   let deathSent = false;
   let victorySent = false;
-  let bossRoarPlayed = false;
   let lastHitSound = -1;
 
-  // دوربین
   const cam = {
-    pos: new THREE.Vector3(0, 16, -18),
-    look: new THREE.Vector3(0, 1.4, 4.6),
+    pos: new THREE.Vector3(0, 7.6, -11),
+    look: new THREE.Vector3(0, 1.8, 4),
     shake: 0,
   };
   const tmpV = new THREE.Vector3();
   const tmpV2 = new THREE.Vector3();
   const raycaster = new THREE.Raycaster();
   const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const fogDay = new THREE.Color('#3a2a66');
-  const fogNight = new THREE.Color('#090818');
+  const fogDay = new THREE.Color('#3e2c70');
+  const fogNight = new THREE.Color('#080716');
   const fogCol = new THREE.Color();
   const sunColDay = new THREE.Color('#ffe8cf');
   const sunColWarm = new THREE.Color('#ff9a6a');
@@ -977,8 +1117,14 @@ export function createAliensScene(container, callbacks = {}) {
   const hemiGndDay = new THREE.Color('#3c3458');
   const hemiGndNight = new THREE.Color('#120f24');
 
-  /* ---------- کار با دشمنان ---------- */
-  function nearestEnemy(px, pz, maxDist) {
+  /* ---------- توابع کمکی دشمنان ---------- */
+  function aliveEnemyCount() {
+    let n = 0;
+    for (let i = 0; i < enemies.length; i++) if (!enemies[i].dead) n++;
+    return n;
+  }
+
+  function nearestEnemy(px, pz, maxDist, includeHives = false) {
     let best = null;
     let bd = maxDist * maxDist;
     for (let i = 0; i < enemies.length; i++) {
@@ -987,45 +1133,58 @@ export function createAliensScene(container, callbacks = {}) {
       const d = (e.x - px) * (e.x - px) + (e.z - pz) * (e.z - pz);
       if (d < bd) {
         bd = d;
-        best = e;
+        best = { kind: 'enemy', e, x: e.x, z: e.z, radius: e.radius, dist: Math.sqrt(d) };
+      }
+    }
+    if (includeHives) {
+      for (let i = 0; i < hives.length; i++) {
+        const h = hives[i];
+        if (!h.alive) continue;
+        const d = (h.x - px) * (h.x - px) + (h.z - pz) * (h.z - pz);
+        if (d < bd) {
+          bd = d;
+          best = { kind: 'hive', h, x: h.x, z: h.z, radius: h.radius, dist: Math.sqrt(d) };
+        }
       }
     }
     return best;
   }
 
-  function enemyBaseStats(type, boss, wave) {
-    const w = wave;
-    if (type === 'crawler') return { hp: 30 + w * 3, speed: 4.9 + w * 0.11, radius: 1.1, damage: 8, hoverH: 0, score: 100, baseScale: 1.22 + Math.min(0.26, w * 0.018) };
-    if (type === 'spitter') return { hp: 24 + w * 2.5, speed: 3.3 + w * 0.05, radius: 1.05, damage: 8, hoverH: 2.5, score: 150, baseScale: 1.22 };
-    if (type === 'brute') {
-      if (boss) return { hp: 460 + w * 10, speed: 2.8, radius: 2.4, damage: 22, hoverH: 0, score: 400, baseScale: 1.52 };
-      return { hp: 170 + w * 7, speed: 2.75, radius: 1.9, damage: 14, hoverH: 0, score: 400, baseScale: 1.12 };
+  function enemyBaseStats(type, tier) {
+    if (type === 'crawler') return { hp: 34 + tier * 8, speed: 5.0 + tier * 0.14, radius: 1.1, damage: 8, hoverH: 0, score: 100, baseScale: 1.22 + Math.min(0.26, tier * 0.05) };
+    if (type === 'spitter') return { hp: 28 + tier * 7, speed: 3.4 + tier * 0.06, radius: 1.05, damage: 8, hoverH: 2.6, score: 150, baseScale: 1.22 };
+    if (type === 'brute') return { hp: 210 + tier * 25, speed: 2.8, radius: 1.9, damage: 14, hoverH: 0, score: 350, baseScale: 1.12 };
+    if (type === 'queen') return { hp: BOSSES.queen.hp, speed: 3.3, radius: 2.15, damage: 12, hoverH: 4.8, score: 1000, baseScale: 1.15 };
+    return { hp: BOSSES.overlord.hp, speed: 3.0, radius: 2.7, damage: 16, hoverH: 0, score: 1800, baseScale: 1.3 };
+  }
+
+  function pickSpawnPoint(minPlayerDist = 24) {
+    let x = 0;
+    let z = 0;
+    for (let tries = 0; tries < 16; tries++) {
+      const a = Math.random() * TAU;
+      const r = 58 + Math.random() * 20;
+      x = Math.cos(a) * r;
+      z = Math.sin(a) * r;
+      if (Math.hypot(x - state.px, z - state.pz) > minPlayerDist) break;
     }
-    if (type === 'queen') return { hp: 800, speed: 3.2, radius: 2.1, damage: 12, hoverH: 4.8, score: 900, baseScale: 1.12 };
-    return { hp: 1200, speed: 2.9, radius: 2.7, damage: 16, hoverH: 0, score: 1600, baseScale: 1.3 };
+    return { x, z };
   }
 
   function spawnEnemy(type, { boss = false, name = '', x: fx, z: fz } = {}) {
-    const cfg = WAVES[Math.max(0, state.waveIndex)] || WAVES[0];
-    void cfg;
-    const wave = Math.max(0, state.waveIndex);
-    const st = enemyBaseStats(type, boss, wave);
+    const tier = state.hivesDestroyed;
+    const st = enemyBaseStats(type, tier);
     let x = fx;
     let z = fz;
     if (typeof x !== 'number' || typeof z !== 'number') {
-      let tries = 0;
-      do {
-        const a = Math.random() * TAU;
-        const r = 54 + Math.random() * 15;
-        x = Math.cos(a) * r;
-        z = Math.sin(a) * r;
-        tries++;
-      } while (Math.hypot(x - state.px, z - state.pz) < 20 && tries < 14);
+      const p = pickSpawnPoint(24);
+      x = p.x;
+      z = p.z;
     }
     let built;
     if (type === 'crawler') built = buildCrawler();
     else if (type === 'spitter') built = buildSpitter();
-    else if (type === 'brute') built = buildBrute(boss);
+    else if (type === 'brute') built = buildBrute();
     else if (type === 'queen') built = buildQueen();
     else built = buildOverlord();
     const root = built.root;
@@ -1035,7 +1194,7 @@ export function createAliensScene(container, callbacks = {}) {
     const e = {
       type,
       boss: !!boss,
-      name: name || (boss ? 'غول بیگانگان' : ''),
+      name: name || '',
       root,
       inner: built.inner,
       legs: built.legs || [],
@@ -1055,11 +1214,11 @@ export function createAliensScene(container, callbacks = {}) {
       yaw: Math.atan2(state.px - x, state.pz - z),
       spawnT: 0,
       hitPunch: 0,
-      atkCd: 0.6,
-      shootCd: 0.8 + Math.random() * 0.8,
-      burstCd: 1.6 + Math.random() * 1.0,
+      atkCd: 0.7,
+      shootCd: 0.9 + Math.random() * 0.8,
+      burstCd: 1.8 + Math.random() * 1.0,
       summonCd: 4.5,
-      chargeCd: 3.5,
+      chargeCd: 3.6,
       chargeState: null,
       chargeT: 0,
       chargeDirX: 0,
@@ -1069,24 +1228,59 @@ export function createAliensScene(container, callbacks = {}) {
       dead: false,
     };
     enemies.push(e);
-    // جلوهٔ ظهور
-    pVoid.burst({ x, y: alienTerrainHeight(x, z) + 1.2, z, n: boss ? 40 : 16, speed: boss ? 8 : 5, life: 0.7, size: 1.0, grow: 0.9, up: 2.2, spread: 1.2, drag: 1.2 });
+    pVoid.burst({ x, y: alienTerrainHeight(x, z) + 1.2, z, n: boss ? 46 : 16, speed: boss ? 8 : 5, life: 0.7, size: 1.0, grow: 0.9, up: 2.2, spread: 1.2, drag: 1.2 });
     return e;
   }
 
+  function spawnQueen() {
+    if (state.queenSpawned) return;
+    state.queenSpawned = true;
+    spawnEnemy('queen', { boss: true, name: BOSSES.queen.name, x: 0, z: -66 });
+    sounds.bossRoar();
+    cam.shake = Math.max(cam.shake, 0.45);
+    if (callbacks.onBossSpawn) callbacks.onBossSpawn({ kind: 'queen', name: BOSSES.queen.name });
+  }
+
+  function spawnOverlord() {
+    if (state.overlordSpawned) return;
+    state.overlordSpawned = true;
+    spawnEnemy('overlord', { boss: true, name: BOSSES.overlord.name, x: 0, z: 68 });
+    sounds.bossRoar();
+    cam.shake = Math.max(cam.shake, 0.55);
+    if (callbacks.onBossSpawn) callbacks.onBossSpawn({ kind: 'overlord', name: BOSSES.overlord.name });
+  }
+
   function dropPickup(x, z, type) {
+    const color = type === 'health' ? 0x6effa8 : type === 'overcharge' ? 0x6fe8ff : 0xffd166;
     const grp = new THREE.Group();
-    const mat = new THREE.MeshBasicMaterial({ color: type === 'health' ? 0x6effa8 : 0xffd166 });
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), mat);
-    gem.scale.set(0.8, 1.35, 0.8);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), new THREE.MeshBasicMaterial({ color }));
+    gem.scale.set(0.8, 1.4, 0.8);
     grp.add(gem);
     const glow = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: glowTex, color: type === 'health' ? 0x5cffa0 : 0xffc75a, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    glow.scale.setScalar(2.4);
+    glow.scale.setScalar(2.6);
     grp.add(glow);
     scene.add(grp);
-    pickups.push({ x, z, type, life: 16, grp, gem, phase: Math.random() * 6.28 });
+    pickups.push({ x, z, type, life: 18, grp, gem, phase: Math.random() * 6.28 });
+  }
+
+  function bumpChain() {
+    if (state.comboTimer > 0) state.chain = Math.min(MAX_CHAIN, state.chain + 1);
+    else state.chain = 1;
+    state.comboTimer = 4.6;
+    if (state.chain > state.maxChain) state.maxChain = state.chain;
+  }
+
+  function victoryPayload() {
+    return {
+      score: state.score,
+      kills: state.kills,
+      maxChain: state.maxChain,
+      hp: state.hp,
+      time: state.time,
+      hivesDestroyed: state.hivesDestroyed,
+    };
   }
 
   function killEnemy(e) {
@@ -1095,34 +1289,42 @@ export function createAliensScene(container, callbacks = {}) {
     enemyRoot.remove(e.root);
     const gy = alienTerrainHeight(e.x, e.z);
     const cy = gy + (e.hoverH || 0) + (e.boss ? 1.9 : 1.1);
-    const n = e.boss ? 70 : e.type === 'brute' ? 32 : 20;
-    pBoom.burst({ x: e.x, y: cy, z: e.z, n, speed: e.boss ? 13 : 8, life: 0.95, size: 1.15, grow: 1.0, up: 2.6, spread: 1.3, drag: 1.1 });
+    const n = e.boss ? 80 : e.type === 'brute' ? 34 : 20;
+    pBoom.burst({ x: e.x, y: cy, z: e.z, n, speed: e.boss ? 14 : 8, life: 0.95, size: 1.15, grow: 1.0, up: 2.6, spread: 1.3, drag: 1.1 });
     pGoo.burst({ x: e.x, y: cy, z: e.z, n: Math.round(n * 0.6), speed: e.boss ? 10 : 6.5, life: 0.8, size: 1.0, grow: 0.8, up: 2.4, spread: 1.2, drag: 0.9 });
-    cam.shake = Math.max(cam.shake, e.boss ? 0.65 : 0.18);
+    cam.shake = Math.max(cam.shake, e.boss ? 0.7 : 0.2);
     state.kills += 1;
-    if (state.comboTimer > 0) state.chain = Math.min(8, state.chain + 1);
-    else state.chain = 1;
-    state.comboTimer = 4.6;
-    if (state.chain > state.maxChain) state.maxChain = state.chain;
+    bumpChain();
     const gained = e.score * state.chain;
     state.score += gained;
     if (e.boss) {
       sounds.bossDie();
-      for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * TAU + 0.4;
-        dropPickup(e.x + Math.cos(a) * 2.2, e.z + Math.sin(a) * 2.2, 'health');
-      }
       for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * TAU + 1.1;
-        dropPickup(e.x + Math.cos(a) * 3.0, e.z + Math.sin(a) * 3.0, 'score');
+        const a = (i / 4) * TAU + 0.4;
+        dropPickup(e.x + Math.cos(a) * 2.4, e.z + Math.sin(a) * 2.4, i < 2 ? 'health' : 'score');
       }
+      dropPickup(e.x, e.z, 'overcharge');
     } else {
       sounds.enemyDie();
       const r = Math.random();
       if (r < 0.14) dropPickup(e.x, e.z, 'health');
-      else if (r < 0.27) dropPickup(e.x, e.z, 'score');
+      else if (r < 0.25) dropPickup(e.x, e.z, 'score');
+      else if (r < 0.29) dropPickup(e.x, e.z, 'overcharge');
     }
-    if (callbacks.onKill) callbacks.onKill({ gained, chain: state.chain, type: e.type, boss: e.boss, x: e.x, z: e.z, name: e.name });
+    if (e.type === 'queen') {
+      state.queenDefeated = true;
+      if (state.hivesDestroyed >= state.hivesTotal) state.overlordDelay = 1.4;
+    }
+    if (e.type === 'overlord') {
+      state.overlordDefeated = true;
+      state.won = true;
+      if (!victorySent) {
+        victorySent = true;
+        sounds.missionWin();
+        if (callbacks.onVictory) callbacks.onVictory(victoryPayload());
+      }
+    }
+    if (callbacks.onKill) callbacks.onKill({ gained, chain: state.chain, type: e.type, boss: e.boss, name: e.name });
   }
 
   function damageEnemy(e, dmg) {
@@ -1136,13 +1338,69 @@ export function createAliensScene(container, callbacks = {}) {
     if (e.hp <= 0) killEnemy(e);
   }
 
+  function damageHive(h, dmg) {
+    if (!h.alive) return;
+    h.hp -= dmg;
+    h.hitPunch = 1;
+    if (state.time - lastHitSound > 0.055) {
+      lastHitSound = state.time;
+      sounds.enemyHit();
+    }
+    if (h.hp <= 0) destroyHive(h);
+  }
+
+  function destroyHive(h) {
+    if (!h.alive) return;
+    h.alive = false;
+    h.core.visible = false;
+    h.halo.visible = false;
+    h.ring.visible = false;
+    h.tendrils.forEach((t) => {
+      t.scale.y *= 0.62;
+      t.rotation.z += 0.4;
+    });
+    h.bulb.visible = false;
+    const gy = h.y;
+    pBoom.burst({ x: h.x, y: gy + 2.6, z: h.z, n: 80, speed: 14, life: 1.1, size: 1.25, grow: 1.1, up: 3.4, spread: 1.3, drag: 1 });
+    pVoid.burst({ x: h.x, y: gy + 2.4, z: h.z, n: 60, speed: 11, life: 1.0, size: 1.15, grow: 1.0, up: 3, spread: 1.3, drag: 1 });
+    spawnShockwave(h.x, h.z, 13, 0xff5ad0, 0.8);
+    cam.shake = Math.max(cam.shake, 0.75);
+    sounds.bossDie();
+    state.hivesDestroyed += 1;
+    state.kills += 1;
+    state.chain = Math.min(MAX_CHAIN, state.chain + 2);
+    state.comboTimer = Math.max(state.comboTimer, 6);
+    if (state.chain > state.maxChain) state.maxChain = state.chain;
+    const gained = 800 * state.chain;
+    state.score += gained;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * TAU + 0.3;
+      dropPickup(h.x + Math.cos(a) * 3.6, h.z + Math.sin(a) * 3.6, i === 0 ? 'health' : i === 1 ? 'score' : 'overcharge');
+    }
+    dropPickup(h.x - 2.2, h.z + 2.6, 'health');
+    if (callbacks.onHiveDestroyed) {
+      callbacks.onHiveDestroyed({
+        index: h.index,
+        name: h.name,
+        bonus: gained,
+        remaining: hives.filter((q) => q.alive).length,
+      });
+    }
+    if (state.hivesDestroyed >= 2 && !state.queenSpawned) {
+      state.queenSpawnDelay = 1.5;
+    }
+    if (state.hivesDestroyed >= state.hivesTotal && state.queenDefeated && !state.overlordSpawned) {
+      state.overlordDelay = 1.4;
+    }
+  }
+
   /* ---------- شلیک بازیکن ---------- */
   function fireEnemyBullet(e, ux, uz, speed, dmg, isVoid) {
     const gy = e.groundY ?? alienTerrainHeight(e.x, e.z);
     const oy = e.hoverH ? gy + e.hoverH : gy + (e.type === 'brute' ? 2.2 : 1.0);
     const ox = e.x + ux * e.radius * 0.8;
     const oz = e.z + uz * e.radius * 0.8;
-    fireFromPool(isVoid ? voidPool : acidPool, ox, oy, oz, ux * speed, uz * speed, 4.2, dmg);
+    fireFromPool(isVoid ? voidPool : acidPool, ox, oy, oz, ux * speed, uz * speed, 4.4, dmg);
   }
 
   function radialBurst(e, n, speed, dmg) {
@@ -1156,13 +1414,13 @@ export function createAliensScene(container, callbacks = {}) {
   }
 
   function summonMinions(e, types) {
-    if (enemies.filter((q) => !q.dead).length >= 20) return;
+    if (aliveEnemyCount() >= 22) return;
     types.forEach((t, i) => {
-      if (enemies.length >= 24) return;
+      if (enemies.length >= 28) return;
       const a = Math.random() * TAU;
       const r = 4.5 + i * 1.4;
-      const sx = clamp(e.x + Math.cos(a) * r, -68, 68);
-      const sz = clamp(e.z + Math.sin(a) * r, -68, 68);
+      const sx = clamp(e.x + Math.cos(a) * r, -78, 78);
+      const sz = clamp(e.z + Math.sin(a) * r, -78, 78);
       const m = spawnEnemy(t, { x: sx, z: sz });
       m.atkCd = 1.0;
     });
@@ -1172,54 +1430,73 @@ export function createAliensScene(container, callbacks = {}) {
 
   function computeAim() {
     const s = state;
-    if (!autoAim) {
-      if (pointerActive) {
-        raycaster.setFromCamera(pointerNdc, camera);
-        aimPlane.constant = -(s.py + 1.35);
-        const hit = raycaster.ray.intersectPlane(aimPlane, tmpV);
-        if (hit) {
-          let dx = hit.x - s.px;
-          let dz = hit.z - s.pz;
-          const d = Math.hypot(dx, dz);
-          if (d > 0.4) {
-            const cl = Math.min(d, 55);
-            s.aimX = s.px + (dx / d) * cl;
-            s.aimZ = s.pz + (dz / d) * cl;
-            s.aimDist = cl;
-            // کمک نشانه‌گیری: اگر نشانه نزدیک دشمن است، روی او قفل شو
-            let best = null;
-            let bestScore = 0.34;
-            for (let i = 0; i < enemies.length; i++) {
-              const e = enemies[i];
-              if (e.dead || e.spawnT < 0.35) continue;
-              const ex = e.x - s.px;
-              const ez = e.z - s.pz;
-              const ed = Math.hypot(ex, ez);
-              if (ed > 42) continue;
-              const dot = (ex * dx + ez * dz) / (ed * d);
-              const ang = Math.acos(clamp(dot, -1, 1));
-              const tol = Math.max(0.2, Math.atan2(e.radius + 1.1, Math.max(3, ed)));
-              if (ang < Math.min(tol, 0.36) && ang < bestScore) {
-                bestScore = ang;
-                best = e;
-              }
+    if (!autoAim && pointerActive) {
+      raycaster.setFromCamera(pointerNdc, camera);
+      aimPlane.constant = -(s.py + 1.45);
+      const hit = raycaster.ray.intersectPlane(aimPlane, tmpV);
+      if (hit) {
+        const dx = hit.x - s.px;
+        const dz = hit.z - s.pz;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.4) {
+          const cl = Math.min(d, 56);
+          s.aimX = s.px + (dx / d) * cl;
+          s.aimZ = s.pz + (dz / d) * cl;
+          s.aimDist = cl;
+          // کمک نشانه‌گیری روی دشمنان و کندوها
+          let best = null;
+          let bestAng = 0.36;
+          let bx = 0;
+          let bz = 0;
+          for (let i = 0; i < enemies.length; i++) {
+            const e = enemies[i];
+            if (e.dead || e.spawnT < 0.35) continue;
+            const ex = e.x - s.px;
+            const ez = e.z - s.pz;
+            const ed = Math.hypot(ex, ez);
+            if (ed > 42) continue;
+            const dot = (ex * dx + ez * dz) / (ed * d);
+            const ang = Math.acos(clamp(dot, -1, 1));
+            const tol = Math.max(0.2, Math.atan2(e.radius + 1.1, Math.max(3, ed)));
+            if (ang < Math.min(tol, 0.36) && ang < bestAng) {
+              bestAng = ang;
+              best = 'enemy';
+              bx = e.x;
+              bz = e.z;
             }
-            if (best) {
-              s.aimX = best.x;
-              s.aimZ = best.z;
-            }
-            s.aimYaw = Math.atan2(s.aimX - s.px, s.aimZ - s.pz);
-            return;
           }
+          for (let i = 0; i < hives.length; i++) {
+            const h = hives[i];
+            if (!h.alive) continue;
+            const hx = h.x - s.px;
+            const hz = h.z - s.pz;
+            const hd = Math.hypot(hx, hz);
+            if (hd > 48) continue;
+            const dot = (hx * dx + hz * dz) / (hd * d);
+            const ang = Math.acos(clamp(dot, -1, 1));
+            const tol = Math.max(0.22, Math.atan2(h.radius + 1.2, Math.max(3, hd)));
+            if (ang < Math.min(tol, 0.36) && ang < bestAng) {
+              bestAng = ang;
+              best = 'hive';
+              bx = h.x;
+              bz = h.z;
+            }
+          }
+          if (best) {
+            s.aimX = bx;
+            s.aimZ = bz;
+          }
+          s.aimYaw = Math.atan2(s.aimX - s.px, s.aimZ - s.pz);
+          return;
         }
       }
     }
-    const near = nearestEnemy(s.px, s.pz, 46);
+    const near = nearestEnemy(s.px, s.pz, 46, true);
     if (near) {
       s.aimX = near.x;
       s.aimZ = near.z;
       s.aimYaw = Math.atan2(near.x - s.px, near.z - s.pz);
-      s.aimDist = Math.hypot(near.x - s.px, near.z - s.pz);
+      s.aimDist = near.dist;
     } else {
       s.aimYaw = s.yaw;
       s.aimDist = 8;
@@ -1242,15 +1519,20 @@ export function createAliensScene(container, callbacks = {}) {
     s.cannonIdx += 1;
     const rx = dz;
     const rz = -dx;
-    const bx = s.px + dx * 2.0 + rx * side * 0.84;
-    const bz = s.pz + dz * 2.0 + rz * side * 0.84;
-    const by = s.py + 1.62;
-    fireFromPool(pbPool, bx, by, bz, dx * BULLET_SPEED, dz * BULLET_SPEED, 1.3, BULLET_DMG);
+    const bx = s.px + dx * 2.1 + rx * side * 0.96;
+    const bz = s.pz + dz * 2.1 + rz * side * 0.96;
+    const by = s.py + 1.72;
+    const boosted = s.overcharge > 0;
+    fireFromPool(pbPool, bx, by, bz, dx * BULLET_SPEED, dz * BULLET_SPEED, 1.25, boosted ? 17 : 15);
     s.recoil = 1;
     const flash = muzzleSprites[side < 0 ? 0 : 1];
     flash.material.opacity = 0.95;
-    flash.scale.setScalar(1.7 + Math.random() * 0.7);
-    pPlasma.spawn({ x: bx, y: by, z: bz, vx: dx * 6 + (Math.random() - 0.5) * 2, vy: 0.8, vz: dz * 6 + (Math.random() - 0.5) * 2, life: 0.16, size: 0.9, grow: 0.8 });
+    flash.scale.setScalar(1.8 + Math.random() * 0.7);
+    pPlasma.spawn({
+      x: bx, y: by, z: bz,
+      vx: dx * 6 + (Math.random() - 0.5) * 2, vy: 0.8, vz: dz * 6 + (Math.random() - 0.5) * 2,
+      life: 0.16, size: 0.9, grow: 0.8,
+    });
     sounds.laser();
     cam.shake = Math.min(0.14, cam.shake + 0.03);
   }
@@ -1261,7 +1543,7 @@ export function createAliensScene(container, callbacks = {}) {
     if (s.invuln > 0 || s.dashTimer > 0) return false;
     s.hp = Math.max(0, s.hp - dmg);
     s.invuln = 0.78;
-    cam.shake = Math.max(cam.shake, 0.42);
+    cam.shake = Math.max(cam.shake, 0.45);
     let kx = s.px - sx;
     let kz = s.pz - sz;
     const kl = Math.hypot(kx, kz) || 1;
@@ -1275,112 +1557,16 @@ export function createAliensScene(container, callbacks = {}) {
     if (s.hp <= 0 && !deathSent) {
       deathSent = true;
       s.dead = true;
-      s.fireCd = 0;
       mouseFire = false;
-      pBoom.burst({ x: s.px, y: s.py + 1.4, z: s.pz, n: 90, speed: 14, life: 1.2, size: 1.3, grow: 1.1, up: 3.4, spread: 1.3, drag: 1 });
-      pVoid.burst({ x: s.px, y: s.py + 1.4, z: s.pz, n: 50, speed: 10, life: 1.0, size: 1.1, grow: 1.0, up: 2.6, spread: 1.3, drag: 1 });
-      cam.shake = 0.8;
+      pBoom.burst({ x: s.px, y: s.py + 1.4, z: s.pz, n: 95, speed: 14, life: 1.2, size: 1.3, grow: 1.1, up: 3.4, spread: 1.3, drag: 1 });
+      pVoid.burst({ x: s.px, y: s.py + 1.4, z: s.pz, n: 55, speed: 10, life: 1.0, size: 1.1, grow: 1.0, up: 2.6, spread: 1.3, drag: 1 });
+      cam.shake = 0.85;
       sounds.shieldDown();
       if (callbacks.onDeath) {
-        callbacks.onDeath({
-          score: s.score,
-          kills: s.kills,
-          maxChain: s.maxChain,
-          waveIndex: s.waveIndex,
-          time: s.time,
-          chain: s.chain,
-        });
+        callbacks.onDeath({ ...victoryPayload(), reason: 'death' });
       }
     }
     return true;
-  }
-
-  /* ---------- موج‌ها ---------- */
-  function buildQueue(waveCfg) {
-    const bosses = [];
-    const regular = [];
-    waveCfg.spawns.forEach((sp) => {
-      for (let i = 0; i < sp.count; i++) {
-        const item = { type: sp.type, boss: !!sp.boss, name: sp.name || '' };
-        if (sp.boss) bosses.push(item);
-        else regular.push(item);
-      }
-    });
-    // ترتیب: غول‌ها اول، سپس بقیه
-    const out = [...bosses, ...regular];
-    return out;
-  }
-
-  function beginWave(i) {
-    const s = state;
-    s.waveIndex = i;
-    s.waveCfg = WAVES[i];
-    s.queue = buildQueue(WAVES[i]);
-    s.cursor = 0;
-    s.waveState = 'spawning';
-    s.spawnTimer = 0.85;
-    s.clearTimer = 0;
-    bossRoarPlayed = false;
-    sounds.waveStart();
-    if (callbacks.onWaveStart) callbacks.onWaveStart({ index: i, total: WAVES.length, wave: WAVES[i] });
-  }
-
-  function updateWave(dt) {
-    const s = state;
-    const cfg = s.waveCfg;
-    if (!cfg) return;
-    if (s.waveState === 'spawning') {
-      s.spawnTimer -= dt;
-      if (s.roarTimer > 0) {
-        s.roarTimer -= dt;
-        if (s.roarTimer <= 0 && !bossRoarPlayed) {
-          bossRoarPlayed = true;
-          sounds.bossRoar();
-        }
-      }
-      if (s.cursor < s.queue.length && enemies.length < cfg.maxAlive && s.spawnTimer <= 0) {
-        const item = s.queue[s.cursor++];
-        spawnEnemy(item.type, { boss: item.boss, name: item.name });
-        if (item.boss) {
-          s.spawnTimer = 1.15;
-          s.roarTimer = 0.5;
-          cam.shake = Math.max(cam.shake, 0.3);
-        } else {
-          s.spawnTimer = cfg.spawnGap * (0.8 + Math.random() * 0.5);
-        }
-      }
-      if (s.cursor >= s.queue.length && enemies.length === 0) {
-        const last = s.waveIndex >= WAVES.length - 1;
-        const bonus = 120 + (s.waveIndex + 1) * 40;
-        s.score += bonus;
-        if (callbacks.onWaveClear) callbacks.onWaveClear({ index: s.waveIndex, bonus, last });
-        if (last) {
-          s.waveState = 'won';
-          s.won = true;
-          if (!victorySent) {
-            victorySent = true;
-            sounds.missionWin();
-            if (callbacks.onVictory) {
-              callbacks.onVictory({
-                score: s.score,
-                kills: s.kills,
-                maxChain: s.maxChain,
-                hp: s.hp,
-                time: s.time,
-                waveIndex: s.waveIndex,
-              });
-            }
-          }
-        } else {
-          s.waveState = 'cleared';
-          s.clearTimer = s.devFast ? 0.16 : 2.8;
-          sounds.stageClear();
-        }
-      }
-    } else if (s.waveState === 'cleared') {
-      s.clearTimer -= dt;
-      if (s.clearTimer <= 0) beginWave(s.waveIndex + 1);
-    }
   }
 
   /* ---------- به‌روزرسانی بازیکن ---------- */
@@ -1388,6 +1574,7 @@ export function createAliensScene(container, callbacks = {}) {
     const s = state;
     s.invuln = Math.max(0, s.invuln - dt);
     s.dashCd = Math.max(0, s.dashCd - dt);
+    if (s.overcharge > 0) s.overcharge = Math.max(0, s.overcharge - dt);
     computeAim();
     s.yaw = angleLerp(s.yaw, s.aimYaw, 1 - Math.exp(-18 * dt));
 
@@ -1402,17 +1589,17 @@ export function createAliensScene(container, callbacks = {}) {
 
     if (s.dashTimer > 0) {
       s.dashTimer -= dt;
-      s.vx = s.dashDx * 34;
-      s.vz = s.dashDz * 34;
-      if (Math.random() < 0.9) {
+      s.vx = s.dashDx * 36;
+      s.vz = s.dashDz * 36;
+      if (Math.random() < 0.92) {
         pPlasma.spawn({
-          x: s.px + (Math.random() - 0.5) * 1.2,
-          y: s.py + 0.9 + Math.random() * 1.2,
-          z: s.pz + (Math.random() - 0.5) * 1.2,
+          x: s.px + (Math.random() - 0.5) * 1.3,
+          y: s.py + 0.9 + Math.random() * 1.3,
+          z: s.pz + (Math.random() - 0.5) * 1.3,
           vx: -s.dashDx * 5 + (Math.random() - 0.5) * 2,
           vy: 0.4 + Math.random(),
           vz: -s.dashDz * 5 + (Math.random() - 0.5) * 2,
-          life: 0.34,
+          life: 0.36,
           size: 1.0,
           grow: 0.8,
         });
@@ -1427,48 +1614,60 @@ export function createAliensScene(container, callbacks = {}) {
     }
     s.px += s.vx * dt;
     s.pz += s.vz * dt;
+    // برخورد نرم با کندوها
+    for (let i = 0; i < hives.length; i++) {
+      const h = hives[i];
+      if (!h.alive) continue;
+      const dx = s.px - h.x;
+      const dz = s.pz - h.z;
+      const d = Math.hypot(dx, dz);
+      const minD = h.radius + 1.3;
+      if (d < minD && d > 0.001) {
+        s.px = h.x + (dx / d) * minD;
+        s.pz = h.z + (dz / d) * minD;
+      }
+    }
     const pr = Math.hypot(s.px, s.pz);
-    if (pr > ARENA_R - 1.5) {
-      const k = (ARENA_R - 1.5) / pr;
+    if (pr > ARENA_R) {
+      const k = ARENA_R / pr;
       s.px *= k;
       s.pz *= k;
     }
     s.py = alienTerrainHeight(s.px, s.pz);
 
     // مدل بازیکن
-    const bob = Math.sin(s.time * 3.1) * 0.06;
-    player.position.set(s.px, s.py + 1.25 + bob, s.pz);
+    const bob = Math.sin(s.time * 3.1) * 0.07;
+    player.position.set(s.px, s.py + 1.3 + bob, s.pz);
     player.rotation.y = s.yaw;
     const fx = Math.sin(s.yaw);
     const fz = Math.cos(s.yaw);
     const lateral = mvx * fz - mvz * fx;
-    player.rotation.z = damp(player.rotation.z, -lateral * 0.14, 8, dt);
-    player.rotation.x = damp(player.rotation.x, (moving ? -0.03 : 0) + (s.dashTimer > 0 ? 0.1 : 0), 8, dt);
+    player.rotation.z = damp(player.rotation.z, -lateral * 0.15, 8, dt);
+    player.rotation.x = damp(player.rotation.x, (moving ? -0.035 : 0) + (s.dashTimer > 0 ? 0.11 : 0), 8, dt);
     s.recoil = damp(s.recoil, 0, 12, dt);
     playerInner.position.z = -s.recoil * 0.22;
     playerInner.rotation.x = -s.recoil * 0.03;
-    hoverFlames.forEach((fl, i) => {
-      const k = 0.85 + Math.random() * 0.3 + (s.dashTimer > 0 ? 0.7 : 0);
+    hoverFlames.forEach((fl) => {
+      const k = 0.85 + Math.random() * 0.3 + (s.dashTimer > 0 ? 0.75 : 0);
       fl.scale.set(1, k, 1);
       fl.material.opacity = 0.75 + Math.random() * 0.2;
-      void i;
     });
     muzzleSprites.forEach((sp) => {
       sp.material.opacity = damp(sp.material.opacity, 0, 22, dt);
     });
-    // چشمک‌زدن هنگام مصونیت
     const blink = s.invuln > 0 && s.dashTimer <= 0 && Math.floor(s.time * 22) % 2 === 0;
     playerInner.visible = !blink;
-    playerLight.intensity = 8 + Math.sin(s.time * 4) * 1.5;
+    playerLight.intensity = 5.6 + Math.sin(s.time * 4) * 1.1 + (s.overcharge > 0 ? 3 : 0);
 
     // شلیک
+    const rate = s.overcharge > 0 ? 0.072 : 0.135;
     s.fireCd -= dt;
     const wantFire = (input.fire || mouseFire) && !s.dead;
     if (wantFire) {
       let guard = 0;
-      while (s.fireCd <= 0 && guard < 3) {
+      while (s.fireCd <= 0 && guard < 4) {
         shoot();
-        s.fireCd += FIRE_RATE;
+        s.fireCd += rate;
         guard++;
       }
     }
@@ -1480,12 +1679,66 @@ export function createAliensScene(container, callbacks = {}) {
     }
   }
 
+  /* ---------- به‌روزرسانی کندوها و رویدادها ---------- */
+  function updateHivesAndFlow(dt) {
+    const s = state;
+    const t = s.time;
+    const tier = s.hivesDestroyed;
+    const hiveCap = 11 + tier * 3;
+    const alive = aliveEnemyCount();
+    if (s.queenSpawnDelay > 0) {
+      s.queenSpawnDelay -= dt;
+      if (s.queenSpawnDelay <= 0 && !s.queenSpawned) spawnQueen();
+    }
+    if (s.overlordDelay > 0) {
+      s.overlordDelay -= dt;
+      if (s.overlordDelay <= 0 && !s.overlordSpawned && s.hivesDestroyed >= s.hivesTotal && s.queenDefeated) spawnOverlord();
+    }
+    // حمله‌های دوره‌ای گروه‌های گشتی
+    s.raidTimer -= dt;
+    if (s.raidTimer <= 0 && !s.won) {
+      s.raidTimer = 6.8 - Math.min(2.6, tier * 0.6) + Math.random() * 2;
+      if (alive < 17) {
+        const p = pickSpawnPoint(30);
+        const n = 2 + tier;
+        for (let i = 0; i < n; i++) {
+          const type = i === 0 ? 'spitter' : 'crawler';
+          const e = spawnEnemy(type, { x: p.x + (Math.random() - 0.5) * 8, z: p.z + (Math.random() - 0.5) * 8 });
+          e.atkCd = 1.1;
+        }
+      }
+    }
+    for (let i = 0; i < hives.length; i++) {
+      const h = hives[i];
+      if (!h.alive) continue;
+      h.hitPunch = damp(h.hitPunch, 0, 10, dt);
+      const pulse = 1 + Math.sin(t * 2.4 + h.phase) * 0.08;
+      h.core.scale.set(pulse, 1.25 * pulse, pulse);
+      h.coreMat.emissiveIntensity = 2.0 + Math.sin(t * 3 + h.phase) * 0.5;
+      h.halo.scale.setScalar(12 + Math.sin(t * 2 + h.phase) * 1.5 + h.hitPunch * 3);
+      h.ring.scale.setScalar(1 + Math.sin(t * 1.8 + h.phase) * 0.05 + h.hitPunch * 0.06);
+      h.ringMat.opacity = 0.34 + Math.sin(t * 2.2 + h.phase) * 0.1;
+      h.group.scale.setScalar(1 + h.hitPunch * 0.04);
+      h.spawnCd -= dt;
+      if (h.spawnCd <= 0 && alive < hiveCap && !s.dead) {
+        h.spawnCd = 3.6 - tier * 0.35 + Math.random() * 1.3;
+        const a = Math.random() * TAU;
+        const sx = h.x + Math.cos(a) * (h.radius + 1.8);
+        const sz = h.z + Math.sin(a) * (h.radius + 1.8);
+        const type = Math.random() < 0.68 ? 'crawler' : 'spitter';
+        spawnEnemy(type, { x: sx, z: sz });
+      }
+    }
+    // سایه‌های زمانی (buff)
+    if (s.queenSpawnDelay === undefined) s.queenSpawnDelay = 0;
+  }
+
   /* ---------- به‌روزرسانی دشمنان ---------- */
   function updateEnemies(dt) {
     const s = state;
     const t = s.time;
-    const activeEnemies = enemies.length;
-    for (let i = activeEnemies - 1; i >= 0; i--) {
+    const count = enemies.length;
+    for (let i = count - 1; i >= 0; i--) {
       const e = enemies[i];
       if (e.dead) {
         enemies.splice(i, 1);
@@ -1495,7 +1748,7 @@ export function createAliensScene(container, callbacks = {}) {
       const grow = e.spawnT < 1 ? 0.12 + 0.88 * (1 - Math.pow(1 - e.spawnT, 3)) : 1;
       e.hitPunch = damp(e.hitPunch, 0, 12, dt);
       e.root.scale.setScalar(e.baseScale * grow * (1 + e.hitPunch * 0.075));
-      const active = e.spawnT > 0.5 && !s.dead;
+      const active = e.spawnT > 0.5 && !s.dead && !s.won;
       const dx = s.px - e.x;
       const dz = s.pz - e.z;
       const dist = Math.hypot(dx, dz) || 1;
@@ -1533,7 +1786,7 @@ export function createAliensScene(container, callbacks = {}) {
             moveX = -uz * e.speed * 0.85 * dir;
             moveZ = ux * e.speed * 0.85 * dir;
           }
-          if (e.shootCd <= 0 && dist < 46) {
+          if (e.shootCd <= 0 && dist < 48) {
             e.shootCd = 2.3 + (e.phase % 1) * 0.6;
             fireEnemyBullet(e, ux, uz, 15.5, e.damage, false);
             sounds.alienShoot();
@@ -1545,16 +1798,16 @@ export function createAliensScene(container, callbacks = {}) {
             e.slamT -= dt;
             e.inner.scale.setScalar(1 + Math.sin((0.55 - e.slamT) * 26) * 0.045);
             if (e.slamT <= 0) {
-              const rad = e.boss ? 5.4 : 4.2;
-              spawnShockwave(e.x, e.z, rad, e.boss ? 0xff7a2a : 0xffa04a, 0.55);
-              cam.shake = Math.max(cam.shake, e.boss ? 0.5 : 0.3);
+              const rad = 4.4;
+              spawnShockwave(e.x, e.z, rad, 0xffa04a, 0.55);
+              cam.shake = Math.max(cam.shake, 0.32);
               sounds.land();
               pBoom.burst({ x: e.x, y: (e.groundY ?? 0) + 0.6, z: e.z, n: 26, speed: 9, life: 0.7, size: 1.05, grow: 0.85, up: 2, spread: 0.6, drag: 1 });
               if (dist < rad + 0.9) hitPlayer(e.damage, e.x, e.z);
               e.inner.scale.setScalar(1);
             }
           } else if (dist < e.radius + 2.1 && e.atkCd <= 0) {
-            e.atkCd = e.boss ? 2.5 : 2.2;
+            e.atkCd = 2.2;
             e.slamT = 0.55;
           } else if (dist > e.radius + 0.7) {
             moveX = ux * e.speed;
@@ -1564,7 +1817,7 @@ export function createAliensScene(container, callbacks = {}) {
           if (dist < 11) {
             moveX = -ux * e.speed;
             moveZ = -uz * e.speed;
-          } else if (dist > 20) {
+          } else if (dist > 21) {
             moveX = ux * e.speed;
             moveZ = uz * e.speed;
           } else {
@@ -1573,12 +1826,12 @@ export function createAliensScene(container, callbacks = {}) {
             moveZ = ux * e.speed * 0.65 * dir;
           }
           if (e.burstCd <= 0) {
-            e.burstCd = 3.4;
+            e.burstCd = 3.3;
             radialBurst(e, 12, 12.5, 8);
             sounds.alienShoot();
           }
           if (e.summonCd <= 0) {
-            e.summonCd = 8.5;
+            e.summonCd = 8.2;
             summonMinions(e, ['crawler', 'crawler']);
           }
           if (dist < e.radius + 2.2 && e.atkCd <= 0) {
@@ -1602,17 +1855,13 @@ export function createAliensScene(container, callbacks = {}) {
             moveX = e.chargeDirX * 24;
             moveZ = e.chargeDirZ * 24;
             faceYaw = Math.atan2(e.chargeDirX, e.chargeDirZ);
-            if (Math.random() < 0.8) {
+            if (Math.random() < 0.85) {
               pBoom.spawn({
-                x: e.x + (Math.random() - 0.5) * 2,
-                y: (e.groundY ?? 0) + 1 + Math.random() * 2,
-                z: e.z + (Math.random() - 0.5) * 2,
-                vx: (Math.random() - 0.5) * 2,
-                vy: 0.8,
-                vz: (Math.random() - 0.5) * 2,
-                life: 0.35,
-                size: 1.1,
-                grow: 0.9,
+                x: e.x + (Math.random() - 0.5) * 2.2,
+                y: (e.groundY ?? 0) + 1 + Math.random() * 2.2,
+                z: e.z + (Math.random() - 0.5) * 2.2,
+                vx: (Math.random() - 0.5) * 2, vy: 0.8, vz: (Math.random() - 0.5) * 2,
+                life: 0.36, size: 1.1, grow: 0.9,
               });
             }
             if (dist < e.radius + 1.7 && e.atkCd <= 0) {
@@ -1620,7 +1869,7 @@ export function createAliensScene(container, callbacks = {}) {
             }
             if (e.chargeT <= 0) {
               e.chargeState = null;
-              e.chargeCd = 5.2;
+              e.chargeCd = 5.0;
               e.inner.rotation.z = 0;
             }
           } else {
@@ -1630,12 +1879,12 @@ export function createAliensScene(container, callbacks = {}) {
               moveZ = uz * e.speed;
             }
             if (e.burstCd <= 0) {
-              e.burstCd = 4.4;
+              e.burstCd = 4.3;
               radialBurst(e, 14, 11.5, 10);
               sounds.alienShoot();
             }
             if (e.chargeCd <= 0 && dist > 7) {
-              e.chargeCd = 6.0;
+              e.chargeCd = 5.8;
               e.chargeState = 'windup';
               e.chargeT = 0.75;
               sounds.bossRoar();
@@ -1652,7 +1901,6 @@ export function createAliensScene(container, callbacks = {}) {
         }
       }
 
-      // فاصله‌گذاری از دیگر دشمنان
       for (let j = 0; j < enemies.length; j++) {
         if (j === i) continue;
         const o = enemies[j];
@@ -1679,7 +1927,7 @@ export function createAliensScene(container, callbacks = {}) {
       const gy = alienTerrainHeight(e.x, e.z);
       e.groundY = gy;
       let ry = gy;
-      if (e.hoverH) ry = gy + e.hoverH + Math.sin(t * 2.1 + e.phase) * 0.3;
+      if (e.hoverH) ry = gy + e.hoverH + Math.sin(t * 2.1 + e.phase) * 0.32;
       e.root.position.set(e.x, ry, e.z);
       e.root.rotation.y = e.yaw;
       if (e.type === 'queen') e.root.rotation.z = Math.sin(t * 1.3 + e.phase) * 0.05;
@@ -1687,27 +1935,21 @@ export function createAliensScene(container, callbacks = {}) {
         const k = 1 + Math.sin(t * 3 + e.phase) * 0.12;
         e.glowSprite.scale.setScalar(e.glowBase * k);
       }
-      // ذرات آزاردهنده دور غول‌ها
-      if (e.boss && Math.random() < 0.35) {
+      if (e.boss && Math.random() < 0.4) {
         pVoid.spawn({
           x: e.x + (Math.random() - 0.5) * e.radius * 2,
           y: gy + (e.hoverH || 1.6) + Math.random() * 1.5,
           z: e.z + (Math.random() - 0.5) * e.radius * 2,
-          vx: 0,
-          vy: 0.8 + Math.random(),
-          vz: 0,
-          life: 0.6,
-          size: 0.9,
-          grow: 0.5,
+          vx: 0, vy: 0.8 + Math.random(), vz: 0,
+          life: 0.6, size: 0.9, grow: 0.5,
         });
       }
     }
   }
 
-  /* ---------- به‌روزرسانی گلوله‌ها و برداشت‌ها ---------- */
+  /* ---------- گلوله‌ها، برداشت‌ها و موج‌ها ---------- */
   function updateBullets(dt) {
     const s = state;
-    // گلوله‌های بازیکن
     for (let i = 0; i < pbPool.length; i++) {
       const b = pbPool[i];
       if (!b.active) continue;
@@ -1720,12 +1962,16 @@ export function createAliensScene(container, callbacks = {}) {
       b.x += b.vx * dt;
       b.z += b.vz * dt;
       b.grp.position.set(b.x, b.y, b.z);
-      if (b.x * b.x + b.z * b.z > 84 * 84) {
+      // دنبالهٔ کوتاه پلاسما
+      if (Math.random() < 0.3) {
+        pPlasma.spawn({ x: b.x, y: b.y, z: b.z, vx: -b.vx * 0.06, vy: 0.2, vz: -b.vz * 0.06, life: 0.18, size: 0.7, grow: 0.5 });
+      }
+      if (b.x * b.x + b.z * b.z > 92 * 92) {
         b.active = false;
         b.grp.visible = false;
         continue;
       }
-      // برخورد با دشمن‌ها
+      let hit = false;
       for (let j = 0; j < enemies.length; j++) {
         const e = enemies[j];
         if (e.dead || e.spawnT < 0.3) continue;
@@ -1733,18 +1979,34 @@ export function createAliensScene(container, callbacks = {}) {
         const dz = e.z - b.z;
         const hr = e.radius + 0.55;
         if (dx * dx + dz * dz < hr * hr) {
-          b.active = false;
-          b.grp.visible = false;
-          const ey = (e.groundY ?? 0) + (e.hoverH || 1.1);
           pGoo.burst({ x: b.x, y: b.y, z: b.z, n: 7, speed: 5.5, life: 0.4, size: 0.85, grow: 0.7, up: 0.6, spread: 1.2, drag: 1 });
           pPlasma.burst({ x: b.x, y: b.y, z: b.z, n: 4, speed: 4.5, life: 0.28, size: 0.85, grow: 0.6, up: 0.4, spread: 1.2, drag: 1 });
-          void ey;
           damageEnemy(e, b.dmg);
+          hit = true;
           break;
         }
       }
+      if (!hit) {
+        for (let j = 0; j < hives.length; j++) {
+          const h = hives[j];
+          if (!h.alive) continue;
+          const dx = h.x - b.x;
+          const dz = h.z - b.z;
+          const hr = h.radius + 0.6;
+          if (dx * dx + dz * dz < hr * hr) {
+            pGoo.burst({ x: b.x, y: b.y, z: b.z, n: 8, speed: 6, life: 0.45, size: 0.9, grow: 0.7, up: 0.8, spread: 1.2, drag: 1 });
+            pVoid.burst({ x: b.x, y: b.y, z: b.z, n: 5, speed: 5, life: 0.35, size: 0.9, grow: 0.6, up: 0.6, spread: 1.2, drag: 1 });
+            damageHive(h, b.dmg);
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (hit) {
+        b.active = false;
+        b.grp.visible = false;
+      }
     }
-    // گلوله‌های دشمن
     const updateEb = (pool) => {
       for (let i = 0; i < pool.length; i++) {
         const b = pool[i];
@@ -1759,7 +2021,7 @@ export function createAliensScene(container, callbacks = {}) {
         b.z += b.vz * dt;
         b.grp.position.set(b.x, b.y, b.z);
         b.glow.material.opacity = 0.75 + Math.sin(s.time * 16 + i) * 0.15;
-        if (b.x * b.x + b.z * b.z > 90 * 90) {
+        if (b.x * b.x + b.z * b.z > 98 * 98) {
           b.active = false;
           b.grp.visible = false;
           continue;
@@ -1767,7 +2029,7 @@ export function createAliensScene(container, callbacks = {}) {
         if (!s.dead) {
           const dx = b.x - s.px;
           const dz = b.z - s.pz;
-          if (dx * dx + dz * dz < 1.3 * 1.3) {
+          if (dx * dx + dz * dz < 1.35 * 1.35) {
             if (s.invuln <= 0 && s.dashTimer <= 0) {
               if (hitPlayer(b.dmg, b.x - b.vx * 0.05, b.z - b.vz * 0.05)) {
                 b.active = false;
@@ -1793,29 +2055,33 @@ export function createAliensScene(container, callbacks = {}) {
         continue;
       }
       const gy = alienTerrainHeight(p.x, p.z);
-      p.grp.position.set(p.x, gy + 1.15 + Math.sin(s.time * 2.6 + p.phase) * 0.18, p.z);
+      p.grp.position.set(p.x, gy + 1.2 + Math.sin(s.time * 2.6 + p.phase) * 0.2, p.z);
       p.gem.rotation.y += dt * 2.2;
       const dx = s.px - p.x;
       const dz = s.pz - p.z;
       const d = Math.hypot(dx, dz);
-      if (!s.dead) {
-        if (d < 5.2) {
-          p.x += (dx / Math.max(0.2, d)) * 11 * dt;
-          p.z += (dz / Math.max(0.2, d)) * 11 * dt;
+      if (!s.dead && !s.won) {
+        if (d < 5.6) {
+          p.x += (dx / Math.max(0.2, d)) * 12 * dt;
+          p.z += (dz / Math.max(0.2, d)) * 12 * dt;
         }
         if (d < 1.7) {
           if (p.type === 'health') {
             s.hp = Math.min(s.maxHp, s.hp + 16);
             sounds.heal();
             pGoo.burst({ x: p.x, y: gy + 1.2, z: p.z, n: 12, speed: 5, life: 0.6, size: 0.9, grow: 0.8, up: 1.6, spread: 1.2, drag: 1 });
+          } else if (p.type === 'overcharge') {
+            s.overcharge = Math.min(14, s.overcharge + 9);
+            sounds.starSparkle();
+            pPlasma.burst({ x: p.x, y: gy + 1.2, z: p.z, n: 16, speed: 6, life: 0.6, size: 0.95, grow: 0.8, up: 1.6, spread: 1.2, drag: 1 });
           } else {
             const gained = 150 * s.chain;
             s.score += gained;
             sounds.pickup();
             pPlasma.burst({ x: p.x, y: gy + 1.2, z: p.z, n: 10, speed: 5, life: 0.5, size: 0.9, grow: 0.8, up: 1.4, spread: 1.2, drag: 1 });
-            if (callbacks.onPickup) callbacks.onPickup({ type: 'score', gained, x: p.x, z: p.z });
+            if (callbacks.onPickup) callbacks.onPickup({ type: 'score', gained });
           }
-          if (p.type === 'health' && callbacks.onPickup) callbacks.onPickup({ type: 'health', hp: s.hp });
+          if (p.type !== 'score' && callbacks.onPickup) callbacks.onPickup({ type: p.type, hp: s.hp });
           scene.remove(p.grp);
           pickups.splice(i, 1);
         }
@@ -1831,7 +2097,7 @@ export function createAliensScene(container, callbacks = {}) {
       const k = clamp(w.t / w.dur, 0, 1);
       const scale = w.radius * (1 - Math.pow(1 - k, 2.4));
       w.mesh.scale.setScalar(Math.max(0.01, scale));
-      w.mesh.position.set(w.x, alienTerrainHeight(w.x, w.z) + 0.4, w.z);
+      w.mesh.position.set(w.x, alienTerrainHeight(w.x, w.z) + 0.45, w.z);
       w.mat.opacity = (1 - k) * 0.85;
       if (k >= 1) {
         w.active = false;
@@ -1856,7 +2122,7 @@ export function createAliensScene(container, callbacks = {}) {
     skyUniforms.uDayK.value = dayK;
     skyUniforms.uTwilight.value = twilight;
 
-    sunDisc.position.copy(sunDir).multiplyScalar(920);
+    sunDisc.position.copy(sunDir).multiplyScalar(1000);
     sunCore.position.copy(sunDisc.position);
     const sunVis = smoothstep(-0.14, 0.04, elev);
     sunDisc.material.opacity = sunVis * 0.92;
@@ -1869,15 +2135,15 @@ export function createAliensScene(container, callbacks = {}) {
     field.points.visible = dayK < 0.99;
     milky.group.visible = dayK < 0.99;
 
-    sunLight.position.set(s.px + sunDir.x * 90, s.py + sunDir.y * 90 + 8, s.pz + sunDir.z * 90);
+    sunLight.position.set(s.px + sunDir.x * 95, s.py + sunDir.y * 95 + 8, s.pz + sunDir.z * 95);
     sunLight.target.position.set(s.px, s.py, s.pz);
-    sunLight.intensity = 0.04 + 2.25 * dayK;
+    sunLight.intensity = 0.04 + 2.4 * dayK;
     sunLight.color.copy(sunColDay).lerp(sunColWarm, (1 - smoothstep(0, 0.45, elev)) * 0.85);
     sunLight.visible = dayK > 0.01;
 
-    moonLight.position.set(s.px + planetDir.x * 85, s.py + 40, s.pz + planetDir.z * 85);
+    moonLight.position.set(s.px + planetDir.x * 90, s.py + 40, s.pz + planetDir.z * 90);
     moonLight.target.position.set(s.px, s.py, s.pz);
-    moonLight.intensity = 0.15 + dark * 0.85;
+    moonLight.intensity = 0.15 + dark * 0.9;
 
     hemi.intensity = 0.2 + 0.26 * dayK;
     hemi.color.copy(hemiSkyNight).lerp(hemiSkyDay, dayK);
@@ -1887,25 +2153,26 @@ export function createAliensScene(container, callbacks = {}) {
     if (scene.fog) scene.fog.color.copy(fogCol);
 
     planetGlow.material.opacity = 0.22 + dark * 0.2;
-    planetRingMat.uniforms.uOpacity.value = 0.72 + dark * 0.24;
+    planetRingMat.uniforms.uOpacity.value = 0.68 + dark * 0.24;
     crystalMatA.emissiveIntensity = 1.25 + dark * 1.5;
     crystalMatB.emissiveIntensity = 1.25 + dark * 1.6;
+    terrain.material.emissiveIntensity = 0.42 + dark * 0.62;
     fenceMats.forEach((m, i) => {
-      m.opacity = (i === fenceMats.length - 1 ? 0.035 : 0.24) + dark * 0.16 + Math.sin(s.time * 2.2 + i) * 0.04;
+      m.opacity = (i === fenceMats.length - 1 ? 0.035 : 0.22) + dark * 0.15 + Math.sin(s.time * 2.2 + i) * 0.035;
     });
-    bloom.strength = 0.56 + dark * 0.16;
-    renderer.toneMappingExposure = 0.98 + dark * 0.1;
+    bloom.strength = 0.48 + dark * 0.16;
+    renderer.toneMappingExposure = 0.98 + dark * 0.09;
   }
 
   /* ---------- دوربین ---------- */
   function updateCamera(dt) {
     const s = state;
     const wide = camera.aspect < 0.85;
-    const back = wide ? 25.0 : 19.0;
-    const up = wide ? 10.5 : 7.6;
-    const ahead = 9.5;
+    const back = wide ? 17.2 : 13.0;
+    const up = wide ? 10.8 : 7.6;
+    const ahead = wide ? 5.8 : 6.8;
     tmpV.set(s.px, s.py + up, s.pz - back);
-    tmpV2.set(s.px, s.py + (wide ? 2.2 : 2.3), s.pz + ahead);
+    tmpV2.set(s.px, s.py + 2.0, s.pz + ahead);
     const k = 1 - Math.exp(-9 * dt);
     cam.pos.x += (tmpV.x - cam.pos.x) * k;
     cam.pos.y += (tmpV.y - cam.pos.y) * k;
@@ -1921,12 +2188,12 @@ export function createAliensScene(container, callbacks = {}) {
       cam.shake = damp(cam.shake, 0, 6.5, dt);
     }
     camera.lookAt(cam.look);
-    const targetFov = s.dashTimer > 0 ? 61 : 54;
+    const targetFov = s.dashTimer > 0 ? 63 : (wide ? 58 : 56);
     camera.fov = damp(camera.fov, targetFov, 8, dt);
     camera.updateProjectionMatrix();
   }
 
-  /* ---------- ورودی نشانه‌گیری ---------- */
+  /* ---------- ورودی اشاره‌گر ---------- */
   const dom = renderer.domElement;
   dom.style.touchAction = 'none';
   function updatePointerFromEvent(e) {
@@ -1945,7 +2212,7 @@ export function createAliensScene(container, callbacks = {}) {
     if (e.button !== 0) return;
     updatePointerFromEvent(e);
     pointerActive = true;
-    if (state.running && !state.dead) mouseFire = true;
+    if (state.running && !state.dead && !state.won) mouseFire = true;
   }
   function onPointerUp(e) {
     if (e.pointerType === 'touch') return;
@@ -1960,9 +2227,8 @@ export function createAliensScene(container, callbacks = {}) {
   window.addEventListener('pointercancel', onPointerUp);
   dom.addEventListener('contextmenu', onContextMenu);
 
-  /* ---------- API عمومی ---------- */
+  /* ---------- ریست ---------- */
   function resetAll() {
-    // حذف دشمنان
     enemies.forEach((e) => enemyRoot.remove(e.root));
     enemies.length = 0;
     pbPool.forEach((b) => { b.active = false; b.grp.visible = false; });
@@ -1975,12 +2241,27 @@ export function createAliensScene(container, callbacks = {}) {
     pGoo.clear();
     pBoom.clear();
     pVoid.clear();
+    // بازسازی کندوها
+    hives.forEach((h) => {
+      h.alive = true;
+      h.hp = h.maxHp;
+      h.hitPunch = 0;
+      h.core.visible = true;
+      h.bulb.visible = true;
+      h.halo.visible = true;
+      h.ring.visible = true;
+      h.spawnCd = 1.6 + h.index * 0.8;
+      h.group.scale.setScalar(1);
+      h.tendrils.forEach((t) => {
+        t.scale.y = 1;
+        t.rotation.z = 0;
+      });
+    });
     deathSent = false;
     victorySent = false;
-    bossRoarPlayed = false;
     const s = state;
     s.time = 0;
-    s.dayTime = 0.16;
+    s.dayTime = 0.14;
     s.dead = false;
     s.won = false;
     s.px = 0;
@@ -1994,7 +2275,6 @@ export function createAliensScene(container, callbacks = {}) {
     s.aimYaw = 0;
     s.aimX = 0;
     s.aimZ = 10;
-    s.aimDist = 10;
     s.hp = s.maxHp;
     s.invuln = 0;
     s.dashTimer = 0;
@@ -2007,28 +2287,36 @@ export function createAliensScene(container, callbacks = {}) {
     s.comboTimer = 0;
     s.maxChain = 1;
     s.kills = 0;
-    s.waveIndex = -1;
-    s.waveState = 'idle';
-    s.waveCfg = null;
-    s.queue = [];
-    s.cursor = 0;
-    s.spawnTimer = 0;
-    s.clearTimer = 0;
-    s.roarTimer = 0;
+    s.overcharge = 0;
+    s.hivesDestroyed = 0;
+    s.queenSpawned = false;
+    s.queenDefeated = false;
+    s.overlordSpawned = false;
+    s.overlordDefeated = false;
+    s.overlordDelay = 0;
+    s.queenSpawnDelay = 0;
+    s.raidTimer = 2.8;
     s.god = false;
-    s.devFast = false;
     input.mx = 0;
     input.my = 0;
     input.fire = false;
     mouseFire = false;
     pointerActive = false;
-    cam.pos.set(0, s.py + 7.6, -19.0);
-    cam.look.set(0, s.py + 2.3, 9.5);
+    cam.pos.set(0, s.py + 7.6, -13.0);
+    cam.look.set(0, s.py + 2.0, 6.8);
     cam.shake = 0;
-    player.position.set(0, s.py + 1.25, 0);
+    player.position.set(0, s.py + 1.3, 0);
     player.rotation.set(0, 0, 0);
     playerInner.visible = true;
     updateDayNight(0.001);
+    // نگهبانان غول‌سنگی هر کندو
+    hives.forEach((h) => {
+      const gx = clamp(h.x + (h.index === 0 ? 6 : h.index === 1 ? -6 : 3), -76, 76);
+      const gz = clamp(h.z + (h.index === 2 ? -8 : 7), -76, 76);
+      const g = spawnEnemy('brute', { x: gx, z: gz });
+      g.spawnT = 0.6;
+      g.atkCd = 1.4;
+    });
   }
 
   /* ---------- حلقهٔ انیمیشن ---------- */
@@ -2038,13 +2326,36 @@ export function createAliensScene(container, callbacks = {}) {
   let hudClock = 0;
 
   function bossInfo() {
+    let queen = null;
+    let overlord = null;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
       if (e.boss && !e.dead && e.spawnT > 0.15) {
-        return { name: e.name || 'غول بیگانگان', hp: Math.max(0, Math.ceil(e.hp)), maxHp: Math.ceil(e.maxHp), ratio: clamp(e.hp / e.maxHp, 0, 1), type: e.type };
+        const info = { name: e.name || 'غول بیگانگان', hp: Math.max(0, Math.ceil(e.hp)), maxHp: Math.ceil(e.maxHp), ratio: clamp(e.hp / e.maxHp, 0, 1), type: e.type };
+        if (e.type === 'overlord') overlord = info;
+        else queen = info;
       }
     }
-    return null;
+    return overlord || queen;
+  }
+
+  function buildRadar() {
+    const range = 74;
+    const out = { range, hives: [], enemies: [] };
+    for (let i = 0; i < hives.length; i++) {
+      const h = hives[i];
+      if (!h.alive) continue;
+      out.hives.push({ dx: (h.x - state.px) / range, dz: (h.z - state.pz) / range, hp: clamp(h.hp / h.maxHp, 0, 1) });
+    }
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (e.dead) continue;
+      const dx = (e.x - state.px) / range;
+      const dz = (e.z - state.pz) / range;
+      if (Math.abs(dx) > 1.08 || Math.abs(dz) > 1.08) continue;
+      out.enemies.push({ dx, dz, k: e.boss ? 'boss' : e.type });
+    }
+    return out;
   }
 
   function buildSnapshot() {
@@ -2055,14 +2366,7 @@ export function createAliensScene(container, callbacks = {}) {
       score: s.score,
       chain: s.chain,
       comboTimer: Math.max(0, s.comboTimer),
-      waveIndex: s.waveIndex,
-      waveTotal: WAVES.length,
-      waveTitle: s.waveCfg ? s.waveCfg.title : '',
-      waveHint: s.waveCfg ? s.waveCfg.hint : '',
-      waveState: s.waveState,
-      alive: enemies.length,
-      remaining: Math.max(0, s.queue.length - s.cursor) + enemies.length,
-      boss: bossInfo(),
+      overcharge: s.overcharge,
       dashCd: s.dashCd,
       dashRatio: clamp(1 - s.dashCd / 1.8, 0, 1),
       kills: s.kills,
@@ -2072,6 +2376,19 @@ export function createAliensScene(container, callbacks = {}) {
       dead: s.dead,
       won: s.won,
       maxChain: s.maxChain,
+      hivesDestroyed: s.hivesDestroyed,
+      hivesTotal: s.hivesTotal,
+      hives: hives.map((h) => ({
+        name: h.name,
+        alive: h.alive,
+        ratio: clamp(h.hp / h.maxHp, 0, 1),
+        dist: Math.round(Math.hypot(h.x - s.px, h.z - s.pz)),
+      })),
+      boss: bossInfo(),
+      alive: aliveEnemyCount(),
+      radar: buildRadar(),
+      queenDefeated: s.queenDefeated,
+      overlordSpawned: s.overlordSpawned,
     };
   }
 
@@ -2086,18 +2403,16 @@ export function createAliensScene(container, callbacks = {}) {
       else {
         state.invuln = Math.max(0, state.invuln - dt);
         for (const sp of muzzleSprites) sp.material.opacity = damp(sp.material.opacity, 0, 22, dt);
-        playerInner.visible = Math.floor(state.time * 8) % 2 === 0 ? false : true;
+        playerInner.visible = Math.floor(state.time * 8) % 2 === 0;
       }
-      if (!state.won) updateWave(dt);
+      if (!state.won) updateHivesAndFlow(dt);
       updateEnemies(dt);
       updateBullets(dt);
       updatePickups(dt);
       updateDayNight(dt);
       if (callbacks.onTick) callbacks.onTick(dt);
     } else {
-      // ذرات و جلوه‌ها آرام تمام شوند
       for (const sp of muzzleSprites) sp.material.opacity = 0;
-      updateDayNightVisualOnly(dt);
     }
     pPlasma.update(dt);
     pGoo.update(dt);
@@ -2107,23 +2422,17 @@ export function createAliensScene(container, callbacks = {}) {
     updateCamera(dt);
     field.material.uniforms.uTime.value = state.time;
     milky.material.uniforms.uTime.value = state.time;
-
+    if (fxPass) fxPass.uniforms.uTime.value = state.time;
     if (state.running) {
       updateEngine(clamp(Math.hypot(state.vx, state.vz) / PLAYER_SPEED, 0, 1), state.dashTimer > 0 ? 1 : 0);
     }
-
     hudClock += dt;
     if (hudClock > 0.08) {
       hudClock = 0;
       if (callbacks.onSnapshot) callbacks.onSnapshot(buildSnapshot());
     }
-
     composer.render();
     raf = requestAnimationFrame(animate);
-  }
-
-  function updateDayNightVisualOnly() {
-    // بدون جلو بردن زمان اصلی، فقط نور و ذرات ثابت بمانند
   }
 
   function onResize() {
@@ -2148,7 +2457,6 @@ export function createAliensScene(container, callbacks = {}) {
       resetAll();
       state.running = true;
       startEngine({ base: 42, range: 42, gain: 0.018 });
-      beginWave(0);
       if (callbacks.onSnapshot) callbacks.onSnapshot(buildSnapshot());
     },
     setRunning(v) {
@@ -2168,9 +2476,16 @@ export function createAliensScene(container, callbacks = {}) {
     setFire(v) {
       input.fire = !!v;
     },
+    setAutoAim(v) {
+      autoAim = !!v;
+    },
+    setDayTime(t) {
+      state.dayTime = ((t % 1) + 1) % 1;
+      updateDayNight(0.0001);
+    },
     requestDash() {
       const s = state;
-      if (!s.running || s.dead || s.dashCd > 0) return false;
+      if (!s.running || s.dead || s.won || s.dashCd > 0) return false;
       let dx = input.mx;
       let dz = input.my;
       const len = Math.hypot(dx, dz);
@@ -2190,26 +2505,26 @@ export function createAliensScene(container, callbacks = {}) {
       pPlasma.burst({ x: s.px, y: s.py + 1.2, z: s.pz, n: 16, speed: 7, life: 0.42, size: 0.95, grow: 0.8, up: 0.8, spread: 1.1, drag: 1.2 });
       return true;
     },
-    setAutoAim(v) {
-      autoAim = !!v;
+    // ابزار آزمون خودکار (فقط DEV)
+    devGod(v = true) {
+      state.god = !!v;
+      return state.god;
     },
-    setDayTime(t) {
-      state.dayTime = ((t % 1) + 1) % 1;
-      updateDayNight(0.0001);
+    devDestroyHive() {
+      const h = hives.find((q) => q.alive);
+      if (!h) return null;
+      h.hp = 1;
+      damageHive(h, 999);
+      return { destroyed: h.name, hivesDestroyed: state.hivesDestroyed };
     },
-    // ابزار آزمون خودکار (در رابط کاربری استفاده نمی‌شود)
-    devSkipWave() {
-      state.devFast = true;
-      state.god = true;
-      state.queue.length = 0;
-      state.cursor = 0;
+    devKillEnemies() {
       for (const e of [...enemies]) {
         if (!e.dead) {
           e.hp = 1;
-          killEnemy(e);
+          damageEnemy(e, 9999);
         }
       }
-      return { waveIndex: state.waveIndex, waveState: state.waveState };
+      return { alive: aliveEnemyCount() };
     },
     devEnemyPositions() {
       const w = container.clientWidth || 1;
@@ -2232,7 +2547,7 @@ export function createAliensScene(container, callbacks = {}) {
       return out;
     },
     getState() {
-      return { ...buildSnapshot(), px: state.px, pz: state.pz, py: state.py, yaw: state.yaw, aimYaw: state.aimYaw };
+      return { ...buildSnapshot(), px: state.px, pz: state.pz, py: state.py, yaw: state.yaw, aimYaw: state.aimYaw, aimX: state.aimX, aimZ: state.aimZ };
     },
     dispose() {
       disposed = true;

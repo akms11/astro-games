@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mulberry32, gaussian } from '../utils/noise.js';
 
 export { THREE };
@@ -73,7 +74,57 @@ export function createRenderer(container, { alpha = true, preserveDrawingBuffer 
   return renderer;
 }
 
-export function createComposer(renderer, scene, camera, { strength = 0.8, radius = 0.55, threshold = 0.55 } = {}) {
+const FINISH_SHADER = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 },
+    uVignette: { value: 0.32 },
+    uGrain: { value: 0.028 },
+    uChroma: { value: 0.0011 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    uniform float uVignette;
+    uniform float uGrain;
+    uniform float uChroma;
+    varying vec2 vUv;
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    }
+    void main() {
+      vec2 q = vUv - 0.5;
+      float r2 = dot(q, q);
+      // انحراف رنگی بسیار ملایم در لبه‌ها
+      vec2 off = q * (uChroma * (0.35 + r2 * 2.6));
+      vec3 col;
+      col.r = texture2D(tDiffuse, vUv + off).r;
+      col.g = texture2D(tDiffuse, vUv).g;
+      col.b = texture2D(tDiffuse, vUv - off).b;
+      // وینیت سینمایی
+      float vig = smoothstep(0.86, 0.16, r2);
+      col *= mix(1.0, vig, uVignette);
+      // دانهٔ فیلم ظریف
+      float g = (hash(gl_FragCoord.xy + fract(uTime) * 173.0) - 0.5) * uGrain;
+      col += g * (0.35 + 0.65 * (1.0 - smoothstep(0.0, 0.7, dot(col, vec3(0.333)))));
+      gl_FragColor = vec4(max(col, 0.0), 1.0);
+    }
+  `,
+};
+
+export function createComposer(
+  renderer,
+  scene,
+  camera,
+  { strength = 0.8, radius = 0.55, threshold = 0.55, vignette = 0, grain = 0, chroma = 0 } = {}
+) {
   const size = renderer.getSize(new THREE.Vector2());
   const composer = new EffectComposer(renderer);
   composer.setPixelRatio(renderer.getPixelRatio());
@@ -82,7 +133,15 @@ export function createComposer(renderer, scene, camera, { strength = 0.8, radius
   const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), strength, radius, threshold);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
-  return { composer, bloom };
+  let fxPass = null;
+  if (vignette || grain || chroma) {
+    fxPass = new ShaderPass(FINISH_SHADER);
+    fxPass.uniforms.uVignette.value = vignette;
+    fxPass.uniforms.uGrain.value = grain;
+    fxPass.uniforms.uChroma.value = chroma;
+    composer.addPass(fxPass);
+  }
+  return { composer, bloom, fxPass };
 }
 
 export function disposeScene(scene) {

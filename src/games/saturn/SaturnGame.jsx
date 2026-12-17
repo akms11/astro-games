@@ -8,13 +8,13 @@ import {
   Crosshair,
   Flame,
   Gauge,
+  Heart,
   Info,
   Navigation,
   Orbit,
   Rocket,
   RotateCcw,
   Shield,
-  ShieldAlert,
   Sparkles,
   Star,
   Sun,
@@ -38,24 +38,8 @@ import {
   TopBar,
 } from '../../components/ui.jsx';
 
-const MODES = {
-  short: {
-    id: 'short',
-    name: 'گشت کوتاه',
-    goal: 1800,
-    laps: '≈ ۲ دور دور کیوان',
-    desc: 'یک پرواز سریع دور کیوان؛ مناسب آشنایی با دروازه‌ها و ضریب امتیاز.',
-  },
-  long: {
-    id: 'long',
-    name: 'گشت کامل',
-    goal: 3600,
-    laps: '≈ ۴ دور دور کیوان',
-    desc: 'سفر طولانی‌تر؛ روز و شب کیوان را چند بار تجربه می‌کنی و رکورد بزرگ‌تری می‌زنی.',
-  },
-};
-const MODE_LIST = Object.values(MODES);
 const MAX_CHAIN = 8;
+const clampNum = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function OrbitDial({ phase }) {
   const a = phase * Math.PI * 2;
@@ -88,77 +72,56 @@ function saturnPhaseLabel(p) {
 /* ============================================================
    مودال شروع
 ============================================================ */
-function SaturnStartModal({ startMode, setStartMode, onStart, onExit }) {
+function SaturnStartModal({ onStart, onExit }) {
+  const best = getBest('saturn', 'endless');
   return (
     <Modal label="شروع بازی بال‌های کیوان" hideClose wide>
       <div className="modal-icon"><Orbit size={24} /></div>
       <h2 className="modal-title">بال‌های کیوان</h2>
       <p className="modal-sub">
-        سکان سفینهٔ فضایی را در دست بگیر و در مداری دور کیوان پرواز کن: از میان دروازه‌های نورانی رد شو،
-        غبار ستاره‌ای را جمع کن و از شهاب‌سنگ‌ها جا خالی بده. هر دروازه‌ای که رد کنی ضریب امتیازت یکی بالا می‌رود
-        و با هر برخورد یا دروازهٔ از دست رفته صفر می‌شود. هنگام چرخش دور کیوان، از روزِ روشن به شبِ سایهٔ سیاره می‌رسی!
+        پروازی <b>بی‌پایان و آزاد</b> در حلقه‌های کیوان! سفینه را هر جا که بخواهی ببر: از بالای حلقه‌های یخی و شکاف کاسینی
+        بگذر، تا نزدیکی سیاره پایین برو یا در آسمان اوج بگیر و از کنار قمرها و اجرام مهم — از میماس و انسلادوس تا تیتان،
+        کاوشگر کاسینی و دنباله‌دارها — رد شو. غبار ستاره‌ای را جمع کن، از میان حلقه‌های نورانی بگذر و رکورد جاودانه بزن!
       </p>
 
       <div className="st-brief">
         <div className="rv-brief__item">
-          <span className="rv-brief__icon cyan"><Target size={17} /></span>
-          <div><strong>دروازه‌های نورانی</strong><small>از مرکز حلقه رد شو: ۱۰۰ امتیاز × ضریب؛ هر دروازه ضریب را تا ×۸ بالا می‌برد</small></div>
+          <span className="rv-brief__icon cyan"><Navigation size={17} /></span>
+          <div><strong>پرواز آزاد و بی‌پایان</strong><small>A/D حرکت به چپ و راست در پهنهٔ حلقه‌ها، W/S اوجگرفتن و پایین‌آمدن؛ مسیر هیچ پایانی ندارد</small></div>
         </div>
         <div className="rv-brief__item">
           <span className="rv-brief__icon gold"><Sparkles size={17} /></span>
-          <div><strong>غبار ستاره‌ای</strong><small>مهره‌های طلایی پیش از هر دروازه‌اند؛ هر کدام ۲۰ امتیاز × ضریب دارند</small></div>
+          <div><strong>غبار ستاره‌ای و حلقه‌های نورانی</strong><small>هر غبار ۲۵ امتیاز × ضریب و هر حلقه ۲۵۰ امتیاز × ضریب دارد؛ ضریب با گذرهای پیاپی تا ×۸ بالا می‌رود</small></div>
         </div>
         <div className="rv-brief__item">
-          <span className="rv-brief__icon violet"><Shield size={17} /></span>
-          <div><strong>سه سپر انرژی</strong><small>با شهاب‌سنگ‌ها برخورد نکن؛ با تمام‌شدن سپرها مأموریت پایان می‌یابد</small></div>
+          <span className="rv-brief__icon violet"><Orbit size={17} /></span>
+          <div><strong>گذر از کنار اجرام مهم</strong><small>از کنار قمرها، کاوشگرها و دنباله‌دارها رد شو؛ گذر نزدیک امتیاز چندبرابر و کارت علمی می‌دهد</small></div>
         </div>
-      </div>
-
-      <p className="m-diff-lbl">طول مأموریت را انتخاب کن:</p>
-      <div className="mode-grid st-mode-grid">
-        {MODE_LIST.map((m) => {
-          const best = getBest('saturn', m.id);
-          return (
-            <button
-              key={m.id}
-              type="button"
-              className={`mode-card ${startMode === m.id ? 'selected' : ''}`}
-              onClick={() => { sounds.click(); setStartMode(m.id); }}
-              aria-pressed={startMode === m.id}
-            >
-              <div className="mode-card__top">
-                <span className="mode-card__title"><Orbit size={15} /> {m.name}</span>
-                <span className="mode-card__check"><CheckCircle2 size={13} /></span>
-              </div>
-              <span className="mode-card__desc">{m.desc}</span>
-              <div className="mode-card__meta">
-                <span className="chip">{m.laps}</span>
-                {best > 0 && <span className="chip gold"><Trophy size={11} /> رکورد: {toFa(best)}</span>}
-              </div>
-            </button>
-          );
-        })}
       </div>
 
       <ul className="tip-list s-start-tips">
         <li>
           <Navigation size={15} />
-          <span><strong>کیبورد:</strong> کلیدهای W A S D یا جهت‌نماها برای فرمان چپ/راست و بالا/پایین • Shift برای بوست</span>
+          <span><strong>کیبورد:</strong> W / S اوج و فرود • A / D چپ و راست • Shift بوست • <b>کشیدن ماوس روی صحنه</b> دوربین را آزادانه می‌چرخاند، چرخ ماوس زوم می‌کند.</span>
         </li>
         <li>
           <Gauge size={15} />
-          <span><strong>موبایل:</strong> اهرمک مجازی گوشهٔ پایین-چپ برای فرمان و دکمهٔ «بوست» گوشهٔ پایین-راست.</span>
+          <span><strong>موبایل:</strong> اهرمک مجازی گوشهٔ پایین-چپ برای حرکت، دکمهٔ «بوست» پایین-راست و کشیدن انگشت روی صحنه برای چرخاندن دوربین.</span>
         </li>
         <li>
-          <Sun size={15} />
-          <span><strong>روز و شب:</strong> وقتی پشت کیوان می‌رسی وارد سایهٔ سیاره می‌شوی؛ شبِ مداری با ستاره‌ها و شعله‌های سفینه!</span>
+          <Shield size={15} />
+          <span><strong>سه سپر:</strong> از شهاب‌سنگ‌ها جا خالی بده؛ با تمام‌شدن سپرها سفر به پایان می‌رسد.</span>
         </li>
       </ul>
 
+      {best > 0 && (
+        <div className="rv-start-best"><Trophy size={14} /> بهترین رکورد شما: <b>{toFa(best)}</b></div>
+      )}
+
       <div className="modal-actions">
-        <button type="button" className="btn btn-primary btn-lg" onClick={() => onStart(startMode)}>
+        <button type="button" className="btn btn-primary btn-lg" onClick={onStart}>
           <Rocket size={18} />
-          شروع پرواز
+          شروع پرواز بی‌پایان
         </button>
         {onExit && (
           <button type="button" className="btn btn-ghost" onClick={onExit}>
@@ -179,28 +142,29 @@ function SaturnHelpModal({ onClose }) {
       <div className="modal-icon"><BookOpen size={24} /></div>
       <h2 className="modal-title">راهنمای بال‌های کیوان</h2>
       <p className="modal-sub">
-        سفینهٔ شما در مداری بالای حلقه‌های کیوان پرواز می‌کند. مسیر مداری شما را دور کیوان می‌برد و
-        دروازه‌ها، غبار ستاره‌ای و شهاب‌سنگ‌ها در طول مسیر چیده شده‌اند.
+        سفینه در مداری بی‌پایان دور کیوان پرواز می‌کند و تو می‌توانی در سراسر پهنهٔ حلقه‌ها آزادانه جابه‌جا شوی:
+        از روی حلقه‌های یخی و شکاف کاسینی بگذری، تا نزدیکی سیاره پایین بروی یا در ارتفاع اوج بگیری.
       </p>
 
       <div className="s-help-grid">
         <div>
           <h4 className="modal-section-title"><Target size={14} /> امتیاز و ضریب</h4>
           <ul className="tip-list s-help-list">
-            <li><span><strong>دروازه:</strong> عبور از داخل حلقه (نه از لبه‌ها) ۱۰۰ امتیاز ضربدر ضریب فعلی می‌دهد و ضریب را یکی بالا می‌برد (تا ×۸).</span></li>
-            <li><span><strong>دروازهٔ از دست رفته:</strong> ضریب به ×۱ برمی‌گردد اما سپری کم نمی‌شود.</span></li>
-            <li><span><strong>غبار ستاره‌ای:</strong> هر مهره ۲۰ امتیاز × ضریب فعلی دارد؛ مسیر مهره‌ها به سمت مرکز دروازهٔ بعدی خم می‌شود.</span></li>
-            <li><span><strong>شهاب‌سنگ:</strong> برخورد، یک سپر کم می‌کند و ضریب را صفر می‌کند. سه سپر داری.</span></li>
-            <li><span><strong>جایزهٔ پایان:</strong> با رسیدن به پایان مسیر، به ازای هر سپر باقی‌مانده ۱۵۰ امتیاز می‌گیری.</span></li>
+            <li><span><strong>غبار ستاره‌ای:</strong> هر مهره ۲۵ امتیاز × ضریب فعلی می‌دهد و کمی انرژی بوست را پر می‌کند.</span></li>
+            <li><span><strong>حلقهٔ نورانی:</strong> از میان حلقه رد شو: ۲۵۰ امتیاز × ضریب، یک پله ضریب بیشتر و انرژی تازه.</span></li>
+            <li><span><strong>گذر از کنار جرم مهم:</strong> با نزدیک‌شدن به قمرها، کاوشگرها و دنباله‌دارها ۳۵۰ امتیاز × ضریب و با گذر بسیار نزدیک ۷۰۰ امتیاز × ضریب می‌گیری و کارت علمی‌اش را می‌بینی.</span></li>
+            <li><span><strong>ضریب پیوسته:</strong> هر گذر موفق در کمتر از ۴ ثانیه، ضریب را یکی بالا می‌برد (تا ×۸)؛ برخورد با شهاب‌سنگ ضریب را صفر می‌کند.</span></li>
+            <li><span><strong>شهاب‌سنگ:</strong> برخورد یک سپر کم می‌کند. سه سپر داری و سفر تا بی‌نهایت ادامه دارد.</span></li>
           </ul>
         </div>
         <div>
           <h4 className="modal-section-title"><Navigation size={14} /> کنترل‌ها</h4>
           <ul className="tip-list s-help-list">
-            <li><span><strong>حرکت:</strong> W / ↑ بالا، S / ↓ پایین، A / ← چپ، D / → راست (یا اهرمک لمسی).</span></li>
-            <li><span><strong>بوست:</strong> Shift (یا دکمهٔ بوست) سرعت را از ۳۴ به ۵۵ می‌رساند و انرژی را مصرف می‌کند؛ با گذر زمان و عبور از دروازه‌ها دوباره پر می‌شود.</span></li>
-            <li><span><strong>سفینه:</strong> به‌طور خودکار به سمت جلو پرواز می‌کند؛ فقط باید میان دروازه‌ها و شهاب‌سنگ‌ها مسیر را تنظیم کنی.</span></li>
-            <li><span><strong>موبایل:</strong> اهرمک را در هر جهت بکش؛ رهایش که کنی سفینه به مسیر مستقیم برمی‌گردد.</span></li>
+            <li><span><strong>حرکت:</strong> A / D یا ← / → برای حرکت به سمت داخل/بیرون و چپ/راست؛ W / S یا ↑ / ↓ برای اوجگرفتن و پایین‌آمدن.</span></li>
+            <li><span><strong>دوربین آزاد:</strong> روی صحنه بکش تا دوربین را ۳۶۰ درجه بچرخانی و کیوان و حلقه‌ها را از هر زاویه ببینی؛ چرخ ماوس زوم می‌کند.</span></li>
+            <li><span><strong>بوست:</strong> Shift (یا دکمهٔ بوست) سرعت را از ۳۶ به ۶۴ می‌رساند و انرژی مصرف می‌کند؛ با زمان و جمع‌کردن غبار و حلقه‌ها پر می‌شود.</span></li>
+            <li><span><strong>موبایل:</strong> اهرمک لمسی پایین-چپ، دکمهٔ بوست پایین-راست و کشیدن انگشت روی صحنه برای چرخاندن دوربین.</span></li>
+            <li><span><strong>در پیش رو:</strong> نشانگر وسط صحنه به نزدیک‌ترین جرم مهم یا حلقهٔ نورانی اشاره می‌کند؛ فاصله‌اش را روی آن می‌بینی.</span></li>
           </ul>
         </div>
       </div>
@@ -211,7 +175,7 @@ function SaturnHelpModal({ onClose }) {
         اما وقتی سفینه در مدارش پشت کیوان قرار می‌گیرد، سیاره جلوی نور خورشید را می‌گیرد و سفینه وارد
         <strong> سایهٔ کیوان</strong> می‌شود؛ همان چیزی که در بازی «شب کیوان» می‌بینیم. در این لحظه چراغ‌های سفینه و
         شعلهٔ موتورها تنها منبع نورند و ستاره‌ها درخشان‌تر دیده می‌شوند. حلقه‌های کیوان هم از میلیاردها تکه یخ و سنگ
-        به ضخامت تنها چند ده متر ساخته شده‌اند و قطرشان به حدود ۲۸۰ هزار کیلومتر می‌رسد.
+        به ضخامت تنها چند ده متر ساخته شده‌اند و قطرشان به حدود ۲۸۰ هزار کیلومتر می‌رسد؛ شکاف کاسینی بزرگ‌ترین فاصله میان حلقه‌های اصلی است.
       </p>
       <div className="modal-actions modal-actions--center">
         <button type="button" className="btn btn-primary" onClick={onClose}>متوجه شدم</button>
@@ -223,23 +187,21 @@ function SaturnHelpModal({ onClose }) {
 /* ============================================================
    مودال پایان
 ============================================================ */
-function SaturnEndModal({ stats, mode, onRestart, onChangeMode, onExit }) {
-  const { score, shieldsLost, missed, gatesPassed, gatesTotal, orbsTaken, orbsTotal, bestChain, elapsed, bonus, isRecord, best, stars, reason } = stats;
-  const rank = stars === 3 ? 'خلبانِ افسانه‌ای حلقه‌ها' : stars === 2 ? 'سکان‌دارِ ماهر کیوان' : 'خلبانِ تازه‌کار مدار';
+function SaturnEndModal({ stats, onRestart, onExit }) {
+  const { score, stars, isRecord, best, elapsed, distance, landmarks, gates, orbs, maxChain } = stats;
+  const rank = stars === 3 ? 'کاوشگرِ افسانه‌ای حلقه‌ها' : stars === 2 ? 'خلبانِ کهنه‌کار کیوان' : 'مسافرِ تازه‌کار مدار';
   const message =
-    reason !== 'goal'
-      ? 'سپرهای سفینه تمام شد و مأموریت ناتمام ماند؛ با کمی تمرین روی جا خالی‌دادن از شهاب‌سنگ‌ها دوباره پرواز کن!'
-      : stars === 3
-        ? 'بی‌آسیب از میان همهٔ دروازه‌ها گذشتی و ضریب را بالا نگه داشتی؛ یک خلبان واقعی مداری!'
-        : stars === 2
-          ? 'پرواز خوبی بود! با کمی دقت بیشتر در جا خالی‌دادن و گرفتن دروازه‌ها، سه‌ستاره می‌شوی.'
-          : 'به پایان مسیر رسیدی؛ یک بار دیگر با تمرکز روی دروازه‌ها و غبار ستاره‌ای رکورد بهتری بزن!';
+    stars === 3
+      ? 'پروازی بی‌نقص در دل حلقه‌ها و میان قمرهای کیوان! سپرهایت را نگه داشتی و رکوردی درخشان به جا گذاشتی.'
+      : stars === 2
+        ? 'سفر زیبایی بود! برای سه‌ستاره‌شدن باید غبارها و حلقه‌های بیشتری را درو کنی و ضریب را بالا نگه داری.'
+        : 'اولین گشتت در حلقه‌های کیوان بود؛ بار دیگر با دقت بیشتر از کنار قمرها بگذر و غبار بیشتری جمع کن!';
   return (
     <>
       <Modal label="نتیجه پرواز" hideClose wide>
         <div className="result-head">
           <div className="modal-icon" style={{ marginBottom: 4 }}><Trophy size={24} /></div>
-          {isRecord && <span className="record-badge"><Award size={14} /> رکورد جدید در {MODES[mode].name}!</span>}
+          {isRecord && <span className="record-badge"><Award size={14} /> رکورد جدید در سفر بی‌پایان!</span>}
           <StarRating value={stars} size={42} />
           <h2 className="result-rank">{rank}</h2>
           <p className="result-text">{message}</p>
@@ -251,26 +213,25 @@ function SaturnEndModal({ stats, mode, onRestart, onChangeMode, onExit }) {
             <span className="stat-box__lbl">امتیاز کل</span>
           </div>
           <div className="stat-box">
-            <span className="stat-box__num cyan">{toFa(gatesPassed)} از {toFa(gatesTotal)}</span>
-            <span className="stat-box__lbl">دروازه‌های عبوری</span>
+            <span className="stat-box__num cyan">{toFa(Math.round(distance))} م</span>
+            <span className="stat-box__lbl">مسافت طی‌شده</span>
           </div>
           <div className="stat-box">
-            <span className="stat-box__num green">×{toFa(bestChain)}</span>
+            <span className="stat-box__num gold">{toFa(landmarks)}</span>
+            <span className="stat-box__lbl">جرم مهم در گذر</span>
+          </div>
+          <div className="stat-box">
+            <span className="stat-box__num green">×{toFa(maxChain)}</span>
             <span className="stat-box__lbl">بیشترین ضریب</span>
-          </div>
-          <div className="stat-box">
-            <span className="stat-box__num coral">{formatClock(elapsed)}</span>
-            <span className="stat-box__lbl">زمان پرواز</span>
           </div>
         </div>
 
         <div className="m-recap">
           <div className="m-recap__best" style={{ justifyContent: 'center' }}>
-            <span className="chip gold"><Trophy size={12} /> بهترین رکورد {MODES[mode].name}: <b>{toFa(Math.max(best, score))}</b></span>
-            <span className="chip cyan"><Sparkles size={12} /> غبار ستاره‌ای: <b>{toFa(orbsTaken)}/{toFa(orbsTotal)}</b></span>
-            <span className="chip"><Shield size={12} /> سپر از دست رفته: <b>{toFa(shieldsLost)}</b></span>
-            <span className="chip"><Target size={12} /> دروازهٔ از دست رفته: <b>{toFa(missed)}</b></span>
-            {bonus > 0 && <span className="chip ok"><CheckCircle2 size={12} /> جایزهٔ سپرهای باقی‌مانده: <b>+{toFa(bonus)}</b></span>}
+            <span className="chip gold"><Trophy size={12} /> بهترین رکورد سفر بی‌پایان: <b>{toFa(Math.max(best, score))}</b></span>
+            <span className="chip cyan"><Sparkles size={12} /> غبار ستاره‌ای: <b>{toFa(orbs)}</b></span>
+            <span className="chip"><Target size={12} /> حلقه‌های نورانی: <b>{toFa(gates)}</b></span>
+            <span className="chip"><Clock size={12} /> زمان سفر: <b>{formatClock(elapsed)}</b></span>
           </div>
         </div>
 
@@ -279,7 +240,6 @@ function SaturnEndModal({ stats, mode, onRestart, onChangeMode, onExit }) {
             <RotateCcw size={17} />
             پرواز دوباره
           </button>
-          <button type="button" className="btn btn-ghost" onClick={onChangeMode}>تغییر طول گشت</button>
           {onExit && <button type="button" className="btn btn-ghost" onClick={onExit}>بازگشت به رصدخانه</button>}
         </div>
       </Modal>
@@ -368,49 +328,43 @@ export default function SaturnGame({ onExit }) {
   const [sceneReady, setSceneReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
   const [phase, setPhase] = useState('start'); // start | playing | ended
-  const [mode, setMode] = useState('short');
-  const [startMode, setStartMode] = useState('short');
-  const [score, setScore] = useState(0);
+  const [snap, setSnap] = useState({
+    speed: 36,
+    energy: 1,
+    boosting: false,
+    dayK: 1,
+    dayPhase: 0,
+    shields: 3,
+    chain: 1,
+    comboTimer: 0,
+    score: 0,
+    distance: 0,
+    orbsTaken: 0,
+    gatesPassed: 0,
+    landmarksPassed: 0,
+    maxChain: 1,
+    invuln: 0,
+    target: null,
+  });
   const [scorePopups, setScorePopups] = useState([]);
   const [elapsed, setElapsed] = useState(0);
-  const [hitTick, setHitTick] = useState(0);
+  const [landmarkCard, setLandmarkCard] = useState(null);
   const [endStats, setEndStats] = useState(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [muted, setMutedState] = useState(() => getMutedPref());
   const [toast, setToast] = useState(null);
   const [touchUI, setTouchUI] = useState(false);
-  const [snap, setSnap] = useState({
-    speed: 34,
-    energy: 1,
-    boosting: false,
-    dayK: 1,
-    dayPhase: 0,
-    progress: 0,
-    gatesPassed: 0,
-    gatesTotal: 0,
-    gatesMissed: 0,
-    orbsTaken: 0,
-    orbsTotal: 0,
-    shields: 3,
-    chain: 1,
-    invuln: 0,
-    nextGate: null,
-  });
 
-  const scoreRef = useRef(0);
-  const shieldsRef = useRef(3);
-  const bestChainRef = useRef(1);
-  const elapsedRef = useRef(0);
-  const endedRef = useRef(false);
-  const phaseRef = useRef(phase);
-  phaseRef.current = phase;
   const snapRef = useRef(snap);
   snapRef.current = snap;
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const elapsedRef = useRef(0);
+  const endedRef = useRef(false);
   const popupIdRef = useRef(0);
   const popupTimers = useRef([]);
   const toastTimerRef = useRef(null);
+  const lmTimerRef = useRef(null);
   const controlsRef = useRef({ left: false, right: false, up: false, down: false, boost: false, jx: 0, jy: 0 });
 
   const showToast = useCallback((message, type = 'info', dur = 2200) => {
@@ -450,92 +404,75 @@ export default function SaturnGame({ onExit }) {
   const addPopup = useCallback((text, tone = 'gold') => {
     const id = ++popupIdRef.current;
     setScorePopups((p) => [...p.slice(-4), { id, text, tone }]);
-    const tm = setTimeout(() => setScorePopups((p) => p.filter((q) => q.id !== id)), 950);
+    const tm = setTimeout(() => setScorePopups((p) => p.filter((q) => q.id !== id)), 1050);
     popupTimers.current.push(tm);
   }, []);
 
   const endMission = useCallback(
-    (reason) => {
+    (reason, payload) => {
       if (endedRef.current) return;
       endedRef.current = true;
-      const m = modeRef.current;
-      const bonus = reason === 'goal' ? shieldsRef.current * 150 : 0;
-      const finalScore = scoreRef.current + bonus;
-      const gatesPassed = snapRef.current.gatesPassed;
-      const gatesTotal = Math.max(1, snapRef.current.gatesTotal);
-      const missed = snapRef.current.gatesMissed || 0;
-      const shieldsLost = 3 - shieldsRef.current;
-      const stars =
-        reason !== 'goal' ? 1 : shieldsLost === 0 && missed <= 2 ? 3 : shieldsLost <= 1 || missed <= Math.ceil(gatesTotal * 0.3) ? 2 : 1;
-      const { best, isRecord } = submitBest('saturn', m, finalScore);
+      const cur = snapRef.current;
+      const score = Math.max(0, Math.round(payload?.score ?? cur.score));
+      const distance = payload?.s ?? cur.distance;
+      const stars = score >= 12000 ? 3 : score >= 6000 ? 2 : 1;
+      const { best, isRecord } = submitBest('saturn', 'endless', score);
       apiRef.current?.setRunning(false);
       apiRef.current?.stopEngine();
       apiRef.current?.setInput({ lateral: 0, vertical: 0, boost: false });
       controlsRef.current = { left: false, right: false, up: false, down: false, boost: false, jx: 0, jy: 0 };
       setEndStats({
-        score: finalScore,
-        gatesPassed,
-        gatesTotal,
-        orbsTaken: snapRef.current.orbsTaken,
-        orbsTotal: snapRef.current.orbsTotal,
-        bestChain: bestChainRef.current,
-        shieldsLost,
-        missed,
-        elapsed: Math.max(1, Math.round(elapsedRef.current)),
-        bonus,
-        isRecord,
-        best,
+        score,
         stars,
+        best,
+        isRecord,
+        distance,
+        landmarks: cur.landmarksPassed,
+        gates: cur.gatesPassed,
+        orbs: cur.orbsTaken,
+        maxChain: cur.maxChain,
+        elapsed: Math.max(1, Math.round(elapsedRef.current)),
         reason,
       });
       setPhase('ended');
-      if (reason === 'goal') sounds.missionWin();
-      else sounds.wrong();
-      if (isRecord) setTimeout(() => sounds.record(), 850);
+      clearTimeout(lmTimerRef.current);
+      setLandmarkCard(null);
+      sounds.wrong();
+      if (isRecord) setTimeout(() => sounds.record(), 900);
     },
     []
   );
 
   cbRef.current = {
-    onGate: ({ passed, chain, gained }) => {
-      if (passed) {
-        scoreRef.current += gained;
-        setScore(scoreRef.current);
-        if (chain > bestChainRef.current) bestChainRef.current = chain;
-        addPopup(`+${toFa(gained)}  ×${toFa(chain)}`, 'gold');
-        if (chain >= 4) sounds.starSparkle();
-      } else {
-        addPopup('دروازه از دست رفت!', 'bad');
-        showToast('از میان حلقه رد نشدی؛ ضریب امتیاز صفر شد', 'error', 1800);
-      }
-    },
     onOrb: ({ gained, chain }) => {
-      scoreRef.current += gained;
-      setScore(scoreRef.current);
       addPopup(`+${toFa(gained)}${chain > 1 ? ` ×${toFa(chain)}` : ''}`, 'cyan');
     },
+    onGate: ({ passed, chain, gained }) => {
+      if (passed) {
+        addPopup(`+${toFa(gained)}  ×${toFa(chain)}`, 'gold');
+        if (chain >= 4) sounds.starSparkle();
+      }
+    },
+    onLandmark: ({ name, sub, fact, bonus, near }) => {
+      addPopup(`${near ? 'گذر نزدیک' : 'گذر'} +${toFa(bonus)}`, 'gold');
+      sounds.starSparkle();
+      setLandmarkCard({ name, sub, fact, bonus, near });
+      clearTimeout(lmTimerRef.current);
+      lmTimerRef.current = setTimeout(() => setLandmarkCard(null), 7500);
+    },
     onHit: ({ shieldsLeft }) => {
-      shieldsRef.current = shieldsLeft;
-      setHitTick((t) => t + 1);
-      showToast('برخورد با شهاب‌سنگ! یک سپر کم شد', 'error', 2000);
+      showToast(`برخورد با شهاب‌سنگ! ${toFa(shieldsLeft)} سپر باقی مانده`, 'error', 2000);
     },
-    onDestroyed: () => {
+    onDestroyed: (payload) => {
       setTimeout(() => {
-        if (phaseRef.current === 'playing') endMission('destroyed');
-      }, 450);
-    },
-    onGoal: () => {
-      setTimeout(() => {
-        if (phaseRef.current === 'playing') endMission('goal');
-      }, 500);
+        if (phaseRef.current === 'playing') endMission('destroyed', payload);
+      }, 650);
     },
     onTick: (dt) => {
       elapsedRef.current += dt;
       setElapsed((prev) => (Math.floor(prev) !== Math.floor(elapsedRef.current) ? elapsedRef.current : prev));
     },
     onSnapshot: (s) => {
-      if (s.shields > shieldsRef.current) shieldsRef.current = s.shields;
-      if (s.chain > bestChainRef.current) bestChainRef.current = s.chain;
       setSnap(s);
     },
   };
@@ -547,11 +484,11 @@ export default function SaturnGame({ onExit }) {
     let sceneApi = null;
     try {
       sceneApi = createSaturnScene(container, {
-        onGate: (d) => cbRef.current.onGate(d),
         onOrb: (d) => cbRef.current.onOrb(d),
+        onGate: (d) => cbRef.current.onGate(d),
+        onLandmark: (d) => cbRef.current.onLandmark(d),
         onHit: (d) => cbRef.current.onHit(d),
-        onDestroyed: () => cbRef.current.onDestroyed(),
-        onGoal: () => cbRef.current.onGoal(),
+        onDestroyed: (d) => cbRef.current.onDestroyed(d),
         onTick: (dt) => cbRef.current.onTick(dt),
         onSnapshot: (s) => cbRef.current.onSnapshot(s),
       });
@@ -573,44 +510,36 @@ export default function SaturnGame({ onExit }) {
   useEffect(
     () => () => {
       clearTimeout(toastTimerRef.current);
+      clearTimeout(lmTimerRef.current);
       popupTimers.current.forEach((t) => clearTimeout(t));
     },
     []
   );
 
-  /* ---------- شروع مأموریت ---------- */
-  const startMission = useCallback(
-    (chosenMode) => {
-      sounds.unlock();
-      const m = chosenMode || startMode;
-      setMode(m);
-      scoreRef.current = 0;
-      shieldsRef.current = 3;
-      bestChainRef.current = 1;
-      elapsedRef.current = 0;
-      endedRef.current = false;
-      controlsRef.current = { left: false, right: false, up: false, down: false, boost: false, jx: 0, jy: 0 };
-      setScore(0);
-      setElapsed(0);
-      setHitTick(0);
-      setScorePopups([]);
-      setEndStats(null);
-      setPhase('playing');
-      setSnap((p) => ({ ...p, shields: 3, chain: 1, progress: 0 }));
-      const api = apiRef.current;
-      if (api) {
-        api.setInput({ lateral: 0, vertical: 0, boost: false });
-        api.startMission({ goal: MODES[m].goal, seed: Math.floor(Math.random() * 90000) + 17 });
-      }
-      showToast('پرواز آغاز شد — از میان دروازه‌های نورانی رد شو!', 'info', 2500);
-    },
-    [startMode, showToast]
-  );
+  /* ---------- شروع پرواز ---------- */
+  const startMission = useCallback(() => {
+    sounds.unlock();
+    elapsedRef.current = 0;
+    endedRef.current = false;
+    controlsRef.current = { left: false, right: false, up: false, down: false, boost: false, jx: 0, jy: 0 };
+    setElapsed(0);
+    setScorePopups([]);
+    setEndStats(null);
+    setLandmarkCard(null);
+    clearTimeout(lmTimerRef.current);
+    setPhase('playing');
+    const api = apiRef.current;
+    if (api) {
+      api.setInput({ lateral: 0, vertical: 0, boost: false });
+      api.startMission({ seed: Math.floor(Math.random() * 90000) + 17 });
+    }
+    showToast('سفر بی‌پایان آغاز شد — به سوی قمرها و حلقه‌های کیوان!', 'info', 2600);
+  }, [showToast]);
 
   /* ---------- کیبورد ---------- */
   useEffect(() => {
     if (phase !== 'playing') return undefined;
-    const map = (code) => {
+    const keyOf = (code) => {
       if (code === 'KeyA' || code === 'ArrowLeft') return 'left';
       if (code === 'KeyD' || code === 'ArrowRight') return 'right';
       if (code === 'KeyW' || code === 'ArrowUp') return 'up';
@@ -619,7 +548,7 @@ export default function SaturnGame({ onExit }) {
       return null;
     };
     const down = (e) => {
-      const k = map(e.code);
+      const k = keyOf(e.code);
       if (!k) return;
       e.preventDefault();
       if (!controlsRef.current[k]) {
@@ -628,7 +557,7 @@ export default function SaturnGame({ onExit }) {
       }
     };
     const up = (e) => {
-      const k = map(e.code);
+      const k = keyOf(e.code);
       if (!k) return;
       if (controlsRef.current[k]) {
         controlsRef.current[k] = false;
@@ -650,46 +579,26 @@ export default function SaturnGame({ onExit }) {
     }
   }, [phase]);
 
-  const onJoystick = useCallback(
-    (nx, ny) => {
+  const setKeyHold = useCallback(
+    (key, val) => {
       if (phaseRef.current !== 'playing') return;
-      controlsRef.current.jx = nx;
-      controlsRef.current.jy = ny;
+      controlsRef.current[key] = val;
       applyInput();
     },
     [applyInput]
   );
 
-  const setBoost = useCallback(
-    (v) => {
-      if (phaseRef.current !== 'playing') return;
-      controlsRef.current.boost = v;
+  const onJoyChange = useCallback(
+    (x, y) => {
+      controlsRef.current.jx = x;
+      controlsRef.current.jy = y;
       applyInput();
     },
     [applyInput]
   );
 
-  const handleReset = useCallback(() => {
-    if (phase !== 'playing') return;
-    sounds.whoosh();
-    startMission(mode);
-  }, [phase, mode, startMission]);
-
-  const handleChangeMode = useCallback(() => {
-    setEndStats(null);
-    setPhase('start');
-  }, []);
-
-  const handleHelp = useCallback(() => {
-    sounds.click();
-    setHelpOpen(true);
-  }, []);
-
-  /* ---------- نمایش ---------- */
-  const shieldsLeft = snap.shields;
   const chain = snap.chain;
-  const lowTime = false;
-  void lowTime;
+  const target = snap.target;
 
   return (
     <div className="app-root saturn-root">
@@ -699,13 +608,13 @@ export default function SaturnGame({ onExit }) {
         onExit={onExit}
         actions={
           <>
-            <IconButton label="شروع مجدد پرواز" onClick={handleReset} className="hide-xs" disabled={phase !== 'playing'}>
+            <IconButton label="شروع مجدد پرواز" onClick={startMission} className="hide-xs" disabled={phase !== 'playing'}>
               <RotateCcw size={16} />
             </IconButton>
             <IconButton label={muted ? 'روشن‌کردن صدا' : 'قطع صدا'} onClick={toggleMute}>
               {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
             </IconButton>
-            <IconButton label="راهنمای بازی" onClick={handleHelp}>
+            <IconButton label="راهنمای بازی" onClick={() => { sounds.click(); setHelpOpen(true); }}>
               <CircleHelp size={17} />
             </IconButton>
           </>
@@ -713,16 +622,10 @@ export default function SaturnGame({ onExit }) {
       >
         {phase === 'playing' && (
           <>
-            <StatChip tone="gold" icon={<Star size={13} />} label="امتیاز" value={toFa(score)} />
-            <StatChip tone={chain > 1 ? 'gold' : ''} icon={<Flame size={13} />} label="ضریب" value={`×${toFa(chain)}`} />
-            <StatChip
-              tone={shieldsLeft <= 1 ? 'bad' : 'ok'}
-              icon={shieldsLeft <= 1 ? <ShieldAlert size={13} /> : <Shield size={13} />}
-              label="سپر"
-              value={toFa(shieldsLeft)}
-            />
-            <StatChip tone="cyan" icon={<Target size={13} />} label="دروازه" value={`${toFa(snap.gatesPassed)}/${toFa(snap.gatesTotal)}`} />
-            <StatChip icon={<Clock size={13} />} value={formatClock(Math.floor(elapsed))} />
+            <StatChip tone="gold" icon={<Star size={13} />} label="امتیاز" value={toFa(snap.score)} />
+            <StatChip tone={snap.shields <= 1 ? 'bad' : ''} icon={<Shield size={13} />} label="سپر" value={toFa(snap.shields)} />
+            {chain > 1 && <StatChip tone="gold" icon={<Flame size={13} />} label="ضریب" value={`×${toFa(chain)}`} />}
+            <StatChip tone="cyan" icon={<Navigation size={13} />} label="مسافت" value={`${toFa(Math.round(snap.distance))} م`} />
             <span className={`chip st-sky-chip ${snap.dayK > 0.5 ? 'gold' : 'violet'}`} title="چرخهٔ روز و شب مداری">
               <OrbitDial phase={snap.dayPhase} />
               <span>{saturnPhaseLabel(snap.dayPhase)}</span>
@@ -744,38 +647,27 @@ export default function SaturnGame({ onExit }) {
           {!sceneReady && !webglError && (
             <div className="z-scene-loading">
               <div className="orbit-loader" />
-              <span>در حال آماده‌سازی حلقه‌های کیوان…</span>
+              <span>در حال نزدیک‌شدن به حلقه‌های کیوان…</span>
             </div>
           )}
         </div>
 
-        {/* نوار پیشرفت مسیر */}
-        {phase === 'playing' && (
-          <div className="st-progress panel">
-            <span className="st-progress__lbl">مسیر</span>
-            <div className="st-progress__bar">
-              <span className="st-progress__fill" style={{ width: `${Math.round(snap.progress * 100)}%` }} />
-              <i className="st-progress__ship" style={{ left: `${Math.round(snap.progress * 100)}%` }} aria-hidden="true">
-                <Navigation size={12} />
-              </i>
-              <i className="st-progress__flag" aria-hidden="true"><Orbit size={12} /></i>
-            </div>
-            <b>{toFa(Math.round(snap.progress * 100))}٪</b>
-          </div>
-        )}
-
-        {/* نشانگر دروازهٔ بعدی */}
-        {phase === 'playing' && snap.nextGate && (
+        {/* نشانگر جرم/حلقهٔ بعدی */}
+        {phase === 'playing' && target && (
           <div
             className="st-next"
             style={{
-              transform: `translate(-50%, -50%) translate(${clampNum(snap.nextGate.dx * 7.5, -120, 120)}px, ${clampNum(-snap.nextGate.dy * 7.5, -90, 90)}px)`,
-              opacity: snap.nextGate.dist < 14 ? 0.45 : 0.92,
+              transform: `translate(-50%, -50%) translate(${clampNum(target.dx * 6.2, -130, 130)}px, ${clampNum(-target.dy * 6.2, -95, 95)}px)`,
+              opacity: target.dist < 24 ? 0.45 : 0.94,
             }}
             aria-hidden="true"
           >
-            <Crosshair size={19} />
-            <span>{toFa(Math.max(0, Math.round(snap.nextGate.dist)))} م</span>
+            <Crosshair size={20} />
+            <span>
+              {target.kind === 'landmark' ? target.name : target.kind === 'gate' ? 'حلقهٔ نورانی' : 'غبار ستاره‌ای'}
+              {' • '}
+              {toFa(Math.max(0, Math.round(target.dist)))} م
+            </span>
           </div>
         )}
 
@@ -783,17 +675,38 @@ export default function SaturnGame({ onExit }) {
         {phase === 'playing' && scorePopups.length > 0 && (
           <div className="st-pops" aria-hidden="true">
             {scorePopups.map((p) => (
-              <span key={p.id} className={`rv-pop st-pop st-pop--${p.tone}`}>{p.text}</span>
+              <span key={p.id} className={`st-pop st-pop--${p.tone}`}>{p.text}</span>
             ))}
           </div>
         )}
 
-        {/* فلاش قرمز برخورد */}
-        {phase === 'playing' && hitTick > 0 && <div key={hitTick} className="st-hitflash" aria-hidden="true" />}
+        {/* کارت جرم مهم در گذر */}
+        {phase === 'playing' && landmarkCard && (
+          <div className="st-lm panel" role="status">
+            <button
+              type="button"
+              className="st-lm__close"
+              aria-label="بستن کارت جرم مهم"
+              onClick={() => {
+                clearTimeout(lmTimerRef.current);
+                setLandmarkCard(null);
+              }}
+            >
+              ×
+            </button>
+            <div className="st-lm__kicker">
+              <Orbit size={13} /> {landmarkCard.near ? 'گذر بسیار نزدیک از کنار' : 'گذر از کنار'}
+              <span className="st-lm__bonus">+{toFa(landmarkCard.bonus)}</span>
+            </div>
+            <h3 className="st-lm__title">{landmarkCard.name}</h3>
+            <div className="st-lm__sub">{landmarkCard.sub}</div>
+            <p className="st-lm__fact">{landmarkCard.fact}</p>
+          </div>
+        )}
 
-        {/* سرعت و انرژی بوست */}
+        {/* سرعت‌سنج و انرژی بوست */}
         {phase === 'playing' && (
-          <div className="rv-speedo st-speedo panel">
+          <div className="rv-speedo panel">
             <div className="rv-speedo__row">
               <span className="rv-speedo__num">{toFa(Math.round(snap.speed * 36))}</span>
               <span className="rv-speedo__unit">km/h</span>
@@ -807,66 +720,53 @@ export default function SaturnGame({ onExit }) {
 
         {/* راهنمای کیبورد */}
         {phase === 'playing' && !touchUI && (
-          <div className="rv-keys">
-            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> فرمان</span>
+          <div className="rv-keys st-keys">
+            <span><kbd>W</kbd><kbd>S</kbd> اوج/فرود</span>
+            <span><kbd>A</kbd><kbd>D</kbd> چپ/راست</span>
+            <span><kbd>کشیدن ماوس</kbd> دوربین آزاد</span>
             <span><kbd>Shift</kbd> بوست</span>
-            <span><Target size={12} /> از میان حلقه‌ها رد شو</span>
           </div>
         )}
 
-        {/* کنترل‌های لمسی */}
+        {/* اهرمک مجازی */}
         {phase === 'playing' && touchUI && (
           <>
-            <Joystick onChange={onJoystick} />
+            <Joystick onChange={onJoyChange} />
             <button
               type="button"
               className="st-boostbtn"
               aria-label="بوست"
               onPointerDown={(e) => {
                 e.preventDefault();
-                try {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                } catch {
-                  /* بی‌صدا */
-                }
                 e.currentTarget.classList.add('is-down');
-                setBoost(true);
+                setKeyHold('boost', true);
               }}
               onPointerUp={(e) => {
                 e.currentTarget.classList.remove('is-down');
-                setBoost(false);
+                setKeyHold('boost', false);
               }}
               onPointerCancel={(e) => {
                 e.currentTarget.classList.remove('is-down');
-                setBoost(false);
+                setKeyHold('boost', false);
+              }}
+              onLostPointerCapture={(e) => {
+                e.currentTarget.classList.remove('is-down');
+                setKeyHold('boost', false);
               }}
               onContextMenu={(e) => e.preventDefault()}
             >
-              <Zap size={22} />
+              <Zap size={20} />
               <span>بوست</span>
             </button>
           </>
         )}
       </div>
 
-      {phase === 'start' && (
-        <SaturnStartModal startMode={startMode} setStartMode={setStartMode} onStart={startMission} onExit={onExit} />
-      )}
-      {phase === 'ended' && endStats && (
-        <SaturnEndModal
-          stats={endStats}
-          mode={mode}
-          onRestart={() => startMission(mode)}
-          onChangeMode={handleChangeMode}
-          onExit={onExit}
-        />
-      )}
+      {/* مودال‌ها */}
+      {phase === 'start' && <SaturnStartModal onStart={startMission} onExit={onExit} />}
+      {phase === 'ended' && endStats && <SaturnEndModal stats={endStats} onRestart={startMission} onExit={onExit} />}
       {helpOpen && <SaturnHelpModal onClose={() => setHelpOpen(false)} />}
       {toast && <Toast key={toast.id} toast={toast} />}
     </div>
   );
-}
-
-function clampNum(v, a, b) {
-  return Math.max(a, Math.min(b, v));
 }

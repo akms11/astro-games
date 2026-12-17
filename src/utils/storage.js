@@ -80,7 +80,7 @@ export function addDiscovered(gameId, id) {
 
 /* ---------- آمار رصدخانه برای صفحه اصلی ---------- */
 
-const ROVER_MISSIONS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10'];
+const ROVER_MISSIONS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12'];
 
 export function getAllBest() {
   return {
@@ -91,8 +91,9 @@ export function getAllBest() {
       hard: getBest('meteor', 'hard'),
     },
     rover: Math.max(...ROVER_MISSIONS.map((m) => getBest('rover', m.id))),
-    saturn: Math.max(getBest('saturn', 'short'), getBest('saturn', 'long')),
+    saturn: Math.max(getBest('saturn', 'endless'), getBest('saturn', 'short'), getBest('saturn', 'long')),
     aliens: getBest('aliens', 'default'),
+    blackhole: getBest('blackhole', 'default'),
     solar: getBest('solar', 'quiz'),
     moon: getBest('moon', 'quiz'),
     constellation: Math.max(
