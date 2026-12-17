@@ -1,0 +1,1222 @@
+/* ============================================================
+   بازی ۶: ماه‌نورد — رانندگی سوم‌شخص روی ماه با چرخهٔ شب و روز
+   ============================================================ */
+
+.rover-root {
+  background: #03050d;
+}
+.rover-root .toast {
+  top: auto;
+  bottom: 92px;
+}
+
+.rover-scene {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.rover-container {
+  background: #05070f;
+  cursor: grab;
+}
+.rover-container:active {
+  cursor: grabbing;
+}
+
+/* ---------- چیپ آسمان ---------- */
+
+.rv-sky-chip {
+  padding: 2px 9px 2px 5px;
+  gap: 5px;
+  font-weight: 600;
+}
+.rv-sky-chip.violet {
+  border-color: rgba(167, 139, 250, 0.36);
+  color: #d3c5ff;
+}
+.rv-dial {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+/* ---------- راهنمای نزدیک‌ترین کریستال ---------- */
+
+.rv-guide {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px 5px 6px;
+  border-radius: var(--r-pill);
+  background: rgba(8, 13, 32, 0.78);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-1);
+  font-size: 12px;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: fadeIn 0.3s ease both;
+}
+.rv-guide b {
+  color: var(--cyan);
+  font-size: 13px;
+}
+.rv-guide__arrow {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--cyan-soft);
+  border: 1px solid rgba(111, 214, 255, 0.36);
+  color: var(--cyan);
+  transition: transform 0.12s linear;
+  flex-shrink: 0;
+}
+.rv-guide__arrow svg {
+  transform: rotate(-45deg);
+}
+
+/* ---------- جهش امتیاز ---------- */
+
+.rv-pops {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+.rv-pop {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 32px);
+  line-height: 1.2;
+  color: #9fe8ff;
+  text-shadow: 0 0 18px rgba(111, 214, 255, 0.65), 0 2px 8px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+  animation: rvPop 0.95s var(--ease-out) both;
+}
+.rv-pop.is-combo {
+  color: var(--gold);
+  text-shadow: 0 0 20px rgba(255, 200, 90, 0.75), 0 2px 8px rgba(0, 0, 0, 0.7);
+  font-size: clamp(26px, 3.6vw, 38px);
+}
+@keyframes rvPop {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.7);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1.1);
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(-12px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-46px) scale(0.94);
+  }
+}
+
+/* ---------- سرعت‌سنج و بوست ---------- */
+
+.rv-speedo {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: 152px;
+  padding: 7px 12px 6px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: rgba(8, 13, 32, 0.78);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+}
+.rv-speedo__row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.rv-speedo__num {
+  font-family: var(--font-display);
+  font-size: 27px;
+  line-height: 1.15;
+  color: #fff;
+  min-width: 52px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.rv-speedo__unit {
+  font-size: 10px;
+  color: var(--ink-faint);
+  direction: ltr;
+}
+.rv-boost {
+  width: 100%;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(150, 178, 255, 0.16);
+  overflow: hidden;
+}
+.rv-boost__fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #3fb8ea, #8fe6ff);
+  transition: width 0.15s linear;
+}
+.rv-boost__fill[data-boosting='1'] {
+  background: linear-gradient(90deg, #ffb347, #ffe08a);
+  box-shadow: 0 0 12px rgba(255, 190, 80, 0.75);
+}
+.rv-speedo__lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9.5px;
+  color: var(--ink-faint);
+}
+.rv-speedo__lbl svg {
+  color: var(--cyan);
+}
+
+/* ---------- راهنمای کیبورد ---------- */
+
+.rv-keys {
+  position: absolute;
+  bottom: 20px;
+  inset-inline-start: 18px;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  background: rgba(6, 10, 24, 0.62);
+  border: 1px solid rgba(150, 178, 255, 0.1);
+  color: var(--ink-faint);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.rv-keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rv-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: rgba(150, 178, 255, 0.12);
+  border: 1px solid rgba(150, 178, 255, 0.22);
+  color: var(--ink-dim);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1;
+}
+
+/* ---------- کنترل‌های لمسی ---------- */
+
+.rv-touch {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  z-index: 14;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.rv-touch--left {
+  left: 12px;
+}
+.rv-touch--right {
+  right: 12px;
+}
+.rv-touch__col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+.rv-tbtn {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(10, 16, 38, 0.66);
+  border: 1.5px solid rgba(150, 178, 255, 0.34);
+  color: var(--ink);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+  transition: transform 0.08s, background 0.12s, border-color 0.12s;
+}
+.rv-tbtn--steer {
+  width: 64px;
+  height: 64px;
+  color: var(--cyan);
+}
+.rv-tbtn--steer.is-down {
+  transform: scale(0.93);
+  background: rgba(111, 214, 255, 0.26);
+  border-color: rgba(111, 214, 255, 0.78);
+}
+.rv-tbtn--boost {
+  width: 52px;
+  height: 52px;
+  color: var(--gold);
+  border-color: rgba(255, 209, 102, 0.42);
+  font-size: 9.5px;
+}
+.rv-tbtn--boost.is-down {
+  transform: scale(0.93);
+  background: rgba(255, 209, 102, 0.28);
+  border-color: rgba(255, 209, 102, 0.85);
+}
+.rv-tbtn--jump {
+  width: 52px;
+  height: 52px;
+  color: #d3c5ff;
+  border-color: rgba(167, 139, 250, 0.42);
+  font-size: 9.5px;
+}
+.rv-tbtn--jump:active {
+  transform: scale(0.93);
+  background: rgba(167, 139, 250, 0.26);
+  border-color: rgba(167, 139, 250, 0.8);
+}
+.rv-tbtn--gas {
+  width: 84px;
+  height: 84px;
+  background: rgba(255, 209, 102, 0.18);
+  border-color: rgba(255, 209, 102, 0.62);
+  border-width: 2px;
+  color: #fff;
+  font-size: 12px;
+}
+.rv-tbtn--gas.is-down {
+  transform: scale(0.94);
+  background: rgba(255, 209, 102, 0.4);
+  border-color: #ffd166;
+}
+.rv-gas-arrow {
+  font-size: 19px;
+  line-height: 1;
+  color: var(--gold);
+}
+
+/* ---------- مودال شروع ---------- */
+
+.rv-brief {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.rv-brief__item {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 10px 11px;
+  border-radius: 14px;
+  background: rgba(10, 16, 40, 0.55);
+  border: 1px solid rgba(150, 178, 255, 0.12);
+}
+.rv-brief__item strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink);
+  line-height: 1.6;
+}
+.rv-brief__item small {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-faint);
+  line-height: 1.7;
+}
+.rv-brief__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.rv-brief__icon.cyan {
+  background: var(--cyan-soft);
+  color: var(--cyan);
+  border: 1px solid rgba(111, 214, 255, 0.3);
+}
+.rv-brief__icon.gold {
+  background: var(--gold-soft);
+  color: var(--gold);
+  border: 1px solid rgba(255, 209, 102, 0.3);
+}
+.rv-brief__icon.violet {
+  background: rgba(167, 139, 250, 0.14);
+  color: var(--violet);
+  border: 1px solid rgba(167, 139, 250, 0.3);
+}
+.rv-controls-tips {
+  margin-top: 12px;
+}
+.rv-start-best {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+.rv-start-best svg {
+  color: var(--gold);
+}
+.rv-start-best b {
+  color: var(--gold);
+}
+.rv-end-stats {
+  margin-top: 16px;
+}
+
+/* ---------- واکنش‌گرا ---------- */
+
+@media (max-width: 1080px) {
+  .rv-keys {
+    display: none;
+  }
+  .rv-brief {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
+  .rover-root .toast {
+    top: auto;
+    bottom: 150px;
+  }
+  .rv-guide {
+    top: 8px;
+    font-size: 11px;
+    padding: 4px 11px 4px 5px;
+  }
+  .rv-guide b {
+    font-size: 12px;
+  }
+  .rv-pops {
+    top: 56px;
+  }
+  .rv-speedo {
+    bottom: 12px;
+    width: 98px;
+    padding: 5px 8px 4px;
+    border-radius: 13px;
+    gap: 2px;
+  }
+  .rv-speedo__num {
+    font-size: 21px;
+    min-width: 40px;
+  }
+  .rv-speedo__unit {
+    font-size: 8.5px;
+  }
+  .rv-speedo__lbl {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .rv-touch {
+    gap: 6px;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  }
+  .rv-touch--left {
+    left: 10px;
+  }
+  .rv-touch--right {
+    right: 10px;
+  }
+  .rv-tbtn--steer {
+    width: 54px;
+    height: 54px;
+  }
+  .rv-tbtn--boost,
+  .rv-tbtn--jump {
+    width: 44px;
+    height: 44px;
+    font-size: 8.5px;
+  }
+  .rv-tbtn--gas {
+    width: 70px;
+    height: 70px;
+    font-size: 11px;
+  }
+  .rv-gas-arrow {
+    font-size: 16px;
+  }
+  .rv-speedo {
+    width: 84px;
+    padding: 4px 6px;
+  }
+  .rv-speedo__num {
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 560px) {
+  .rv-sky-chip > span:last-child,
+  .st-sky-chip > span:last-child {
+    display: none;
+  }
+}
+
+/* ============================================================
+   ۲٫۲٫۰: برچسب دهانه‌ها، اهداف مأموریت، کارت دهانه و انتخاب مأموریت
+   ============================================================ */
+
+.rv-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rv-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 6px;
+  border-radius: var(--r-pill);
+  background: rgba(6, 10, 24, 0.62);
+  border: 1px solid rgba(150, 178, 255, 0.22);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: var(--ink-dim);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+  transition: opacity 0.2s;
+}
+.rv-label::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -11px;
+  width: 1px;
+  height: 10px;
+  background: linear-gradient(180deg, rgba(150, 178, 255, 0.5), rgba(150, 178, 255, 0));
+}
+.rv-label__pin {
+  display: grid;
+  place-items: center;
+  color: var(--cyan);
+}
+.rv-label__text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.rv-label__text b {
+  font-size: 12px;
+  color: #fff;
+  font-weight: 700;
+}
+.rv-label__text small {
+  font-size: 9px;
+  color: var(--ink-faint);
+  direction: ltr;
+  font-weight: 500;
+}
+.rv-label__dist {
+  font-size: 9.5px;
+  color: var(--ink-faint);
+  padding-inline-start: 4px;
+  border-inline-start: 1px solid rgba(150, 178, 255, 0.18);
+}
+.rv-label.is-near {
+  border-color: rgba(111, 214, 255, 0.5);
+  background: rgba(8, 18, 42, 0.8);
+}
+.rv-label.is-target {
+  border-color: rgba(255, 209, 102, 0.62);
+  background: rgba(34, 24, 8, 0.78);
+  color: #ffe2a4;
+  box-shadow: 0 0 18px rgba(255, 190, 80, 0.28), 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+.rv-label.is-target .rv-label__pin,
+.rv-label.is-target .rv-label__text b {
+  color: var(--gold);
+}
+.rv-label.is-target::after {
+  background: linear-gradient(180deg, rgba(255, 209, 102, 0.7), rgba(255, 209, 102, 0));
+}
+.rv-label.is-sampled {
+  border-color: rgba(79, 224, 168, 0.5);
+  background: rgba(8, 30, 24, 0.78);
+  color: #b9f5dc;
+  box-shadow: none;
+}
+.rv-label.is-sampled .rv-label__pin,
+.rv-label.is-sampled .rv-label__text b {
+  color: var(--green);
+}
+.rv-label.is-active {
+  z-index: 2;
+  box-shadow: 0 0 0 1px rgba(111, 214, 255, 0.3), 0 0 22px rgba(111, 214, 255, 0.3);
+}
+
+/* ---------- اهداف مأموریت ---------- */
+
+.rv-objectives {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  z-index: 9;
+  width: 258px;
+  padding: 9px 11px 8px;
+  border-radius: 16px;
+  background: rgba(8, 13, 32, 0.74);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+  animation: fadeIn 0.35s ease both;
+}
+.rv-objectives__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+.rv-objectives__head span {
+  color: #fff;
+}
+.rv-objectives ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.rv-objectives li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-dim);
+  font-size: 11px;
+}
+.rv-objectives li > svg {
+  flex-shrink: 0;
+  color: var(--gold);
+  opacity: 0.85;
+}
+.rv-objectives li.is-done {
+  color: #a9f0d3;
+}
+.rv-objectives li.is-done > svg {
+  color: var(--green);
+}
+.rv-objectives__name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.45;
+}
+.rv-objectives__name b {
+  font-size: 12px;
+  color: #fff;
+  font-weight: 700;
+}
+.rv-objectives__name small {
+  font-size: 9px;
+  color: var(--ink-faint);
+  direction: ltr;
+  text-align: right;
+  font-weight: 500;
+}
+.rv-objectives__dist {
+  font-size: 9.5px;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.rv-objectives li.is-done .rv-objectives__dist {
+  color: var(--green);
+}
+.rv-objectives__foot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(150, 178, 255, 0.12);
+  font-size: 10.5px;
+  color: var(--ink-dim);
+}
+.rv-objectives__foot svg {
+  color: var(--cyan);
+}
+
+/* ---------- کارت اطلاعات دهانه ---------- */
+
+.rv-crater-card {
+  position: absolute;
+  bottom: 72px;
+  left: 16px;
+  z-index: 12;
+  width: min(360px, calc(100% - 32px));
+  padding: 12px 14px 11px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(16, 25, 58, 0.94), rgba(6, 10, 26, 0.94));
+  border: 1px solid rgba(255, 209, 102, 0.36);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-2), 0 0 34px rgba(255, 190, 80, 0.12);
+  animation: popIn 0.32s var(--ease-spring) both;
+}
+.rv-crater-card__close {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(150, 178, 255, 0.1);
+  border: 1px solid rgba(150, 178, 255, 0.18);
+  color: var(--ink-dim);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  font-family: inherit;
+}
+.rv-crater-card__close:hover {
+  background: rgba(150, 178, 255, 0.22);
+  color: #fff;
+}
+.rv-crater-card__kicker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 4px;
+  padding-inline-end: 26px;
+}
+.rv-crater-card__stamp {
+  margin-inline-start: 4px;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--green-soft);
+  border: 1px solid rgba(79, 224, 168, 0.4);
+  color: var(--green);
+  font-size: 10px;
+}
+.rv-crater-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 23px;
+  line-height: 1.25;
+  color: #fff;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+}
+.rv-crater-card__title span {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-faint);
+  direction: ltr;
+}
+.rv-crater-card__who {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 5px 0 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #ffe1a1;
+  line-height: 1.7;
+}
+.rv-crater-card__who svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--gold);
+}
+.rv-crater-card__fact {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  line-height: 1.9;
+  color: var(--ink-dim);
+}
+.rv-crater-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--ink-faint);
+}
+.rv-crater-card__meta span {
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: rgba(150, 178, 255, 0.08);
+  border: 1px solid rgba(150, 178, 255, 0.1);
+}
+
+/* ---------- نوار وضعیت پایین ---------- */
+
+.rv-statusline {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: var(--r-pill);
+  background: rgba(8, 13, 32, 0.72);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 11px;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.rv-statusline > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rv-statusline svg {
+  color: var(--cyan);
+}
+.rv-statusline__tag {
+  color: var(--gold);
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid rgba(150, 178, 255, 0.16);
+}
+.rv-statusline__tag svg {
+  color: var(--gold);
+}
+.rv-statusline__combo {
+  color: #ffd58a;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid rgba(150, 178, 255, 0.16);
+}
+.rv-statusline__combo svg {
+  color: #ffb347;
+}
+
+/* ---------- انتخاب مأموریت ---------- */
+
+.rv-progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 2px 0 12px;
+}
+.rv-missions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  max-height: 232px;
+  overflow-y: auto;
+  padding: 3px 2px 6px;
+  margin-bottom: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(150, 178, 255, 0.3) transparent;
+}
+.rv-mission {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(12, 20, 48, 0.62);
+  color: var(--ink);
+  font-family: inherit;
+  text-align: right;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s, box-shadow 0.18s, transform 0.18s;
+}
+.rv-mission:hover:not(.locked) {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+.rv-mission.selected {
+  border-color: rgba(255, 209, 102, 0.72);
+  background: rgba(255, 209, 102, 0.11);
+  box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.28), 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+.rv-mission.locked {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+.rv-mission__num {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(150, 178, 255, 0.12);
+  border: 1px solid var(--line);
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: var(--cyan);
+  line-height: 1;
+}
+.rv-mission.selected .rv-mission__num {
+  background: var(--gold);
+  border-color: transparent;
+  color: #1b1407;
+}
+.rv-mission.locked .rv-mission__num {
+  color: var(--ink-faint);
+}
+.rv-mission__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.rv-mission__body strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rv-mission__body small {
+  font-size: 9.5px;
+  color: var(--ink-faint);
+  line-height: 1.6;
+}
+.rv-mission__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.rv-mission__meta small {
+  font-size: 9.5px;
+  color: var(--gold);
+}
+.rv-stars {
+  display: inline-flex;
+  gap: 1px;
+}
+.rv-stars .on {
+  color: var(--gold);
+}
+.rv-stars .off {
+  color: rgba(150, 178, 255, 0.24);
+}
+.rv-mission-detail {
+  padding: 11px 13px 12px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(20, 31, 68, 0.72), rgba(8, 12, 30, 0.8));
+  border: 1px solid rgba(255, 209, 102, 0.24);
+  margin-bottom: 4px;
+}
+.rv-mission-detail__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rv-mission-detail__head h3 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #fff;
+}
+.rv-mission-detail__head h3 svg {
+  color: var(--gold);
+}
+.rv-mission-detail p {
+  margin: 7px 0 10px;
+  font-size: 11.5px;
+  line-height: 1.9;
+  color: var(--ink-dim);
+}
+.rv-mission-detail__targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rv-target-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 11px;
+  background: rgba(111, 214, 255, 0.08);
+  border: 1px solid rgba(111, 214, 255, 0.22);
+  color: var(--cyan);
+}
+.rv-target-chip > span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5;
+  text-align: right;
+}
+.rv-target-chip b {
+  font-size: 11px;
+  color: #fff;
+  font-weight: 700;
+}
+.rv-target-chip small {
+  font-size: 9px;
+  color: var(--ink-faint);
+}
+.rv-target-chip--gem {
+  background: rgba(255, 209, 102, 0.08);
+  border-color: rgba(255, 209, 102, 0.24);
+  color: var(--gold);
+}
+.rv-end-stats .gold {
+  color: var(--gold);
+}
+
+@media (max-width: 860px) {
+  .rv-objectives {
+    top: 50px;
+    left: 8px;
+    width: 196px;
+    padding: 7px 9px 6px;
+    border-radius: 13px;
+  }
+  .rv-objectives__head {
+    font-size: 10.5px;
+    margin-bottom: 4px;
+  }
+  .rv-objectives li {
+    font-size: 10px;
+    gap: 4px;
+  }
+  .rv-objectives__name b {
+    font-size: 11px;
+  }
+  .rv-objectives__name small {
+    display: none;
+  }
+  .rv-objectives__dist {
+    font-size: 9px;
+  }
+  .rv-objectives__foot {
+    font-size: 9.5px;
+    margin-top: 5px;
+    padding-top: 4px;
+  }
+  .rv-statusline {
+    display: none;
+  }
+  .rv-crater-card {
+    bottom: 142px;
+    left: 8px;
+    width: calc(100% - 16px);
+    max-width: 330px;
+    padding: 9px 11px 9px;
+  }
+  .rv-crater-card__title {
+    font-size: 19px;
+  }
+  .rv-crater-card__fact {
+    font-size: 10.5px;
+    line-height: 1.8;
+    margin-bottom: 6px;
+  }
+  .rv-crater-card__who {
+    font-size: 10.5px;
+    margin: 3px 0 4px;
+  }
+  .rv-crater-card__meta {
+    display: none;
+  }
+  .rv-label {
+    font-size: 10px;
+    padding: 1px 6px 1px 5px;
+  }
+  .rv-label__text b {
+    font-size: 11px;
+  }
+  .rv-label__dist {
+    display: none;
+  }
+  .rv-label:not(.is-target):not(.is-near) {
+    display: none;
+  }
+  .rv-missions {
+    max-height: 204px;
+    gap: 6px;
+  }
+  .rv-mission {
+    padding: 6px 7px;
+    gap: 6px;
+  }
+  .rv-mission__num {
+    width: 23px;
+    height: 23px;
+    font-size: 13px;
+  }
+  .rv-mission__body strong {
+    font-size: 11.5px;
+  }
+  .rv-mission__body small {
+    font-size: 8.5px;
+  }
+  .rv-mission__meta .rv-stars svg {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .rv-label__text small {
+    display: none;
+  }
+  .rv-crater-card {
+    max-width: none;
+    bottom: 128px;
+  }
+  .rv-crater-card__fact {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .rv-objectives {
+    width: 178px;
+  }
+}
+
+@media (max-width: 640px) {
+  .rover-root .topbar__stats {
+    gap: 4px;
+  }
+  .rover-root .topbar__stats .chip {
+    padding: 3px 7px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .rover-root .topbar__stats .chip > span {
+    display: none;
+  }
+}
+
+/* ---------- نشان دهانه‌های دانشمندان ایرانی ---------- */
+
+.rv-iran-chip {
+  display: inline-block;
+  margin-inline-start: 5px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: rgba(79, 224, 168, 0.16);
+  border: 1px solid rgba(79, 224, 168, 0.42);
+  color: #9ff3d1;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.7;
+  vertical-align: middle;
+  letter-spacing: 0;
+}
+.rv-label.is-iranian {
+  border-color: rgba(79, 224, 168, 0.62);
+  background: rgba(6, 28, 24, 0.8);
+  box-shadow: 0 0 16px rgba(79, 224, 168, 0.24), 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+.rv-label.is-iranian .rv-label__pin,
+.rv-label.is-iranian .rv-label__text b {
+  color: #7dffcf;
+}
+.rv-label.is-iranian::after {
+  background: linear-gradient(180deg, rgba(79, 224, 168, 0.75), rgba(79, 224, 168, 0));
+}
+.rv-label.is-iranian.is-target {
+  border-color: rgba(255, 209, 102, 0.7);
+  background: linear-gradient(150deg, rgba(34, 24, 8, 0.82), rgba(6, 28, 24, 0.84));
+}
+.rv-label.is-iranian.is-target .rv-label__pin {
+  color: #7dffcf;
+}
+.rv-label.is-iranian.is-sampled {
+  border-color: rgba(79, 224, 168, 0.5);
+  box-shadow: none;
+}
+.rv-crater-card__iran {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: rgba(79, 224, 168, 0.16);
+  border: 1px solid rgba(79, 224, 168, 0.48);
+  color: #8ff5ce;
+  font-size: 10px;
+  font-weight: 700;
+}
+.rv-crater-card:has(.rv-crater-card__iran) {
+  border-color: rgba(79, 224, 168, 0.42);
+  box-shadow: var(--shadow-2), 0 0 36px rgba(79, 224, 168, 0.14);
+}

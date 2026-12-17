@@ -1,0 +1,508 @@
+/* ============================================================
+   بازی «لبهٔ افق» — شبیه‌سازی سیاه‌چاله و کاوشگر مداری
+   ============================================================ */
+
+.blackhole-root {
+  background: #02030a;
+}
+.blackhole-root .toast {
+  top: auto;
+  bottom: 122px;
+}
+.bh-modal-icon {
+  background: linear-gradient(150deg, rgba(255, 170, 90, 0.26), rgba(167, 139, 250, 0.22));
+  border-color: rgba(255, 170, 90, 0.42);
+  color: #ffc27a;
+}
+
+.bh-scene {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.bh-container {
+  background: #000;
+  cursor: grab;
+}
+.bh-container:active {
+  cursor: grabbing;
+}
+.bh-loading {
+  background: radial-gradient(circle at 50% 45%, rgba(40, 20, 10, 0.5), rgba(2, 3, 10, 0.95));
+}
+
+.bh-clock-chip {
+  padding: 2px 9px;
+  gap: 4px;
+}
+.bh-clock-chip.violet {
+  border-color: rgba(167, 139, 250, 0.42);
+  color: #d3c5ff;
+}
+.bh-clock-chip b {
+  font-weight: 800;
+}
+
+/* ---------- نشانگر بستهٔ داده ---------- */
+
+.bh-marker {
+  position: absolute;
+  z-index: 8;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+  color: var(--cyan);
+  filter: drop-shadow(0 0 8px rgba(111, 214, 255, 0.7));
+  animation: bhMarkerPulse 1.8s ease-in-out infinite;
+}
+@keyframes bhMarkerPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.bh-marker__ring {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1.4px solid currentColor;
+  background: rgba(6, 10, 24, 0.35);
+  box-shadow: inset 0 0 10px rgba(111, 214, 255, 0.25);
+}
+.bh-marker__lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: rgba(6, 10, 24, 0.72);
+  border: 1px solid rgba(150, 178, 255, 0.22);
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+}
+.bh-marker__lbl i {
+  font-style: normal;
+  color: currentColor;
+  font-size: 10px;
+}
+.bh-marker--m2 {
+  color: var(--gold);
+  filter: drop-shadow(0 0 8px rgba(255, 200, 90, 0.7));
+}
+.bh-marker--m1 {
+  color: #c8a8ff;
+  filter: drop-shadow(0 0 8px rgba(180, 140, 255, 0.7));
+}
+
+/* ---------- هشدار افق رویداد ---------- */
+
+.bh-danger {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  box-shadow: inset 0 0 150px rgba(255, 50, 60, 0.5);
+  animation: bhDangerPulse 0.95s ease-in-out infinite;
+}
+@keyframes bhDangerPulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.bh-danger-lbl {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 13;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  background: rgba(34, 8, 14, 0.85);
+  border: 1px solid rgba(255, 107, 122, 0.65);
+  color: #ffd0d6;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 0 26px rgba(255, 70, 90, 0.35);
+  animation: bhWarn 0.95s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes bhWarn {
+  0%,
+  100% {
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    transform: translateX(-50%) scale(1.05);
+  }
+}
+
+/* ---------- کارت نکتهٔ علمی ---------- */
+
+.bh-fact {
+  position: absolute;
+  bottom: 80px;
+  left: 16px;
+  z-index: 12;
+  width: min(390px, calc(100% - 32px));
+  padding: 11px 14px 11px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(24, 18, 44, 0.9), rgba(8, 8, 20, 0.94));
+  border: 1px solid rgba(255, 190, 110, 0.36);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-2), 0 0 34px rgba(255, 150, 80, 0.1);
+  animation: popIn 0.34s var(--ease-spring) both;
+}
+.bh-fact__close {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(150, 178, 255, 0.1);
+  border: 1px solid rgba(150, 178, 255, 0.18);
+  color: var(--ink-dim);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  font-family: inherit;
+}
+.bh-fact__close:hover {
+  background: rgba(150, 178, 255, 0.22);
+  color: #fff;
+}
+.bh-fact__kicker {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffc98a;
+  margin-bottom: 5px;
+  padding-inline-end: 28px;
+}
+.bh-fact p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.95;
+  color: var(--ink-dim);
+}
+
+/* ---------- جهش امتیاز ---------- */
+
+.bh-pops {
+  position: absolute;
+  top: 34%;
+  right: 6%;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.bh-pop {
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2.4vw, 28px);
+  line-height: 1.25;
+  white-space: nowrap;
+  color: #9fe8ff;
+  text-shadow: 0 0 18px rgba(111, 214, 255, 0.65), 0 2px 8px rgba(0, 0, 0, 0.75);
+  animation: alPop 1.05s var(--ease-out) both;
+}
+.bh-pop--gold {
+  color: var(--gold);
+  text-shadow: 0 0 18px rgba(255, 200, 90, 0.65), 0 2px 8px rgba(0, 0, 0, 0.75);
+}
+.bh-pop--violet {
+  color: #c8a8ff;
+  text-shadow: 0 0 18px rgba(180, 140, 255, 0.65), 0 2px 8px rgba(0, 0, 0, 0.75);
+}
+.bh-pop--cyan {
+  color: #9fe8ff;
+}
+
+/* ---------- سنجه‌های پایین ---------- */
+
+.bh-bottom {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  width: 312px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.bh-gauge {
+  width: 100%;
+  padding: 8px 12px 9px;
+  border-radius: 16px;
+  background: rgba(8, 9, 24, 0.78);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-1);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.bh-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bh-row--second {
+  margin-top: 3px;
+}
+.bh-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+.bh-lbl svg {
+  color: #ffb060;
+}
+.bh-val {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.bh-bar {
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(150, 178, 255, 0.14);
+  overflow: hidden;
+}
+.bh-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #3fb8ea, #9ff4ff);
+  transition: width 0.12s linear;
+}
+.bh-bar--dist span {
+  background: linear-gradient(90deg, #ff4a5a 0%, #ffb347 30%, #4fe0a8 62%, #6fd6ff 100%);
+  background-size: 288px 100%;
+}
+
+.bh-pulse {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: rgba(8, 9, 24, 0.75);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-dim);
+}
+.bh-pulse svg {
+  color: #ffb060;
+  opacity: 0.7;
+}
+.bh-pulse small {
+  font-size: 9.5px;
+  color: var(--ink-faint);
+  font-weight: 600;
+}
+.bh-pulse__bar {
+  width: 58px;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(150, 178, 255, 0.16);
+  overflow: hidden;
+}
+.bh-pulse__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ff9a4a, #ffd166);
+  transition: width 0.1s linear;
+}
+.bh-pulse.is-ready {
+  color: #ffe9d0;
+  border-color: rgba(255, 190, 110, 0.55);
+  box-shadow: 0 0 16px rgba(255, 170, 90, 0.28);
+}
+.bh-pulse.is-ready svg {
+  opacity: 1;
+}
+
+/* ---------- کنترل‌های لمسی ---------- */
+
+.bh-touch-left {
+  position: absolute;
+  left: 16px;
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  z-index: 14;
+}
+.bh-pulsebtn {
+  position: absolute;
+  right: 16px;
+  bottom: max(22px, calc(env(safe-area-inset-bottom, 0px) + 4px));
+  z-index: 14;
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 170, 100, 0.45), rgba(70, 40, 130, 0.78));
+  border: 2px solid rgba(255, 170, 100, 0.55);
+  color: var(--ink-dim);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  transition: transform 0.08s, box-shadow 0.15s, border-color 0.15s;
+}
+.bh-pulsebtn svg {
+  opacity: 0.6;
+}
+.bh-pulsebtn.is-ready {
+  color: #fff;
+  border-color: rgba(255, 200, 120, 0.9);
+  box-shadow: 0 0 24px rgba(255, 170, 90, 0.45), 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+.bh-pulsebtn.is-ready svg {
+  opacity: 1;
+  color: #ffe0b0;
+}
+.bh-pulsebtn:active {
+  transform: scale(0.93);
+}
+
+/* ---------- واکنش‌گرا ---------- */
+
+@media (max-width: 860px) {
+  .blackhole-root .toast {
+    top: auto;
+    bottom: 268px;
+  }
+  .bh-danger-lbl {
+    top: 8px;
+    font-size: 10.5px;
+    padding: 4px 10px;
+  }
+  .bh-fact {
+    bottom: 252px;
+    left: 8px;
+    width: calc(100% - 16px);
+    padding: 8px 10px 8px;
+  }
+  .bh-fact p {
+    font-size: 10.5px;
+    line-height: 1.8;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .bh-bottom {
+    bottom: 148px;
+    width: 214px;
+    gap: 4px;
+  }
+  .bh-gauge {
+    padding: 6px 9px 7px;
+    border-radius: 13px;
+    gap: 4px;
+  }
+  .bh-lbl {
+    font-size: 9.5px;
+  }
+  .bh-val {
+    font-size: 11px;
+  }
+  .bh-bar {
+    height: 6px;
+  }
+  .bh-bar--dist span {
+    background-size: 198px 100%;
+  }
+  .bh-pulse {
+    padding: 3px 8px;
+    font-size: 9.5px;
+  }
+  .bh-pulse__bar {
+    width: 42px;
+  }
+  .bh-pulse small {
+    display: none;
+  }
+  .bh-pops {
+    top: 30%;
+    right: 5%;
+  }
+}
+
+@media (max-width: 640px) {
+  .blackhole-root .topbar__stats {
+    gap: 4px;
+  }
+  .blackhole-root .topbar__stats .chip {
+    padding: 3px 7px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .blackhole-root .topbar__stats .chip > span {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .bh-touch-left {
+    left: 10px;
+  }
+  .bh-pulsebtn {
+    right: 12px;
+    width: 74px;
+    height: 74px;
+    font-size: 10px;
+  }
+  .bh-bottom {
+    bottom: 136px;
+    width: 194px;
+  }
+}

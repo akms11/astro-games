@@ -1,23 +1,26 @@
 {
-  "name": "zodiac-ecliptic-game",
+  "name": "astro-games",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.4.0",
   "type": "module",
-  "description": "بازی آموزشی تعاملی دایرةالبروج، مدار زمین و چهار نقطه اصلی سال",
+  "description": "رصدخانه بازی‌های آموزشی نجوم — نه بازی تعاملی سه‌بعدی و دوبعدی برای یادگیری نجوم",
+  "license": "MIT",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0 --port 3000"
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "check": "vite build"
   },
   "dependencies": {
+    "@fontsource-variable/vazirmatn": "^5.3.1",
     "@fontsource/lalezar": "^5.3.1",
-    "@fontsource/vazirmatn": "^5.3.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "three": "^0.169.0"
+    "lucide-react": "^1.93.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^5.4.11"
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4"
   }
 }

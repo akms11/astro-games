@@ -1,0 +1,752 @@
+/* ============================================================
+   بازی ۲: شکارچی کانون بارش‌ها
+   ============================================================ */
+
+.meteor-root {
+  --toast-top: 164px;
+  background: radial-gradient(900px 520px at 50% 0%, rgba(16, 36, 76, 0.6), transparent 70%), linear-gradient(180deg, #040814 0%, #02040c 100%);
+}
+
+.meteor-scene {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.meteor-container {
+  background: radial-gradient(75% 70% at 50% 40%, #0d1e3c 0%, #061128 50%, #02040c 100%);
+  cursor: grab;
+}
+.meteor-container:active {
+  cursor: grabbing;
+}
+
+/* ---------- برچسب صورت‌های فلکی ---------- */
+
+.m-overlay-labels {
+  z-index: 4;
+}
+.m-const-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.7;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95), 0 0 12px rgba(10, 24, 60, 0.9);
+  transition: color 0.2s, background 0.2s;
+  will-change: left, top;
+}
+.m-const-label.is-selected {
+  background: rgba(255, 209, 102, 0.14);
+  border: 1px solid rgba(255, 209, 102, 0.45);
+  padding: 0 8px;
+}
+.m-const-label.is-correct {
+  background: rgba(79, 224, 168, 0.14);
+  border: 1px solid rgba(79, 224, 168, 0.5);
+  padding: 0 8px;
+  text-shadow: 0 0 12px rgba(79, 224, 168, 0.55);
+}
+
+.m-radiant-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  background: rgba(22, 14, 4, 0.8);
+  border: 1px solid rgba(255, 209, 102, 0.6);
+  box-shadow: 0 0 26px rgba(255, 190, 80, 0.28), 0 8px 20px rgba(0, 0, 0, 0.4);
+  color: var(--gold);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 6;
+  animation: popInCenterBoth 0.35s var(--ease-spring) both;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.m-radiant-label__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff8d8, #ffd166 60%, #ff9a3c);
+  box-shadow: 0 0 10px #ffd166;
+  animation: pvPulse 1.6s ease-in-out infinite;
+}
+
+/* ---------- کارت وظیفه ---------- */
+
+.m-task {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  width: min(480px, calc(100% - 24px));
+  padding: 9px 16px 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  text-align: center;
+  border-radius: 18px;
+  background: linear-gradient(165deg, rgba(14, 24, 56, 0.88), rgba(6, 11, 28, 0.86));
+  border: 1px solid var(--line-strong);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+  animation: popInCenter 0.35s var(--ease-out) both;
+}
+.m-task.is-answered {
+  display: none;
+}
+.m-task__sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cyan);
+  line-height: 1.7;
+}
+.m-task__sub svg {
+  color: var(--gold);
+}
+.m-task__name {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  font-family: var(--font-display);
+  font-size: clamp(24px, 3vw, 31px);
+  line-height: 1.35;
+  color: var(--gold);
+  text-shadow: 0 0 20px rgba(255, 209, 102, 0.3);
+}
+.m-task__name small {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-faint);
+  direction: ltr;
+  letter-spacing: 0.02em;
+}
+.m-task__hint {
+  margin-top: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 12px;
+  background: rgba(255, 180, 70, 0.12);
+  border: 1px solid rgba(255, 209, 102, 0.34);
+  color: #ffe0a8;
+  font-size: 11.5px;
+  line-height: 1.7;
+  text-align: start;
+}
+.m-task__hint svg {
+  flex-shrink: 0;
+  color: var(--gold);
+}
+
+/* ---------- کارت آموزش ---------- */
+
+.m-learn {
+  position: absolute;
+  top: 12px;
+  inset-inline-start: 14px;
+  z-index: 9;
+  width: min(334px, calc(100% - 28px));
+  max-height: 48%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(60, 120, 190, 0.22), transparent 60%),
+    linear-gradient(165deg, rgba(15, 26, 58, 0.95), rgba(6, 11, 28, 0.97));
+  border: 1px solid rgba(111, 214, 255, 0.3);
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  animation: panelIn 0.32s var(--ease-out) both;
+  pointer-events: auto;
+}
+.m-learn__lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cyan);
+}
+.m-learn__cname {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 25px;
+  line-height: 1.3;
+  color: #fff;
+}
+.m-learn__cname span {
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-faint);
+  direction: ltr;
+}
+.m-learn__info {
+  font-size: 12.5px;
+  line-height: 1.9;
+  color: var(--ink-dim);
+}
+.m-learn__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+.m-learn__chips .chip {
+  font-size: 10.5px;
+  padding: 3px 8px;
+  line-height: 1.7;
+}
+
+/* ---------- پنل ساعت آسمانی ---------- */
+
+.m-time {
+  position: absolute;
+  bottom: 16px;
+  inset-inline-end: 16px;
+  z-index: 10;
+  width: min(370px, calc(100% - 32px));
+  padding: 9px 12px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 18px;
+  background: rgba(8, 14, 34, 0.8);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-1);
+}
+.m-time__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.m-time__lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+.m-time__lbl svg {
+  color: var(--gold);
+}
+.m-time__range {
+  flex: 1 1 70px;
+  min-width: 54px;
+}
+.m-time__val {
+  min-width: 46px;
+  text-align: center;
+  direction: ltr;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.m-time__play {
+  flex-shrink: 0;
+}
+.m-time__sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 3px;
+  border-top: 1px dashed rgba(150, 178, 255, 0.12);
+  font-size: 10.5px;
+  color: var(--ink-faint);
+  line-height: 1.6;
+}
+.m-time__compass {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.m-time__tip {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- قطب‌نما ---------- */
+
+.m-compass {
+  position: absolute;
+  bottom: 16px;
+  inset-inline-start: 16px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 9px;
+  border-radius: 18px;
+  background: rgba(8, 14, 34, 0.8);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-1);
+}
+.m-compass__dial {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: block;
+  flex-shrink: 0;
+  background: radial-gradient(circle, rgba(22, 36, 82, 0.9), rgba(5, 9, 22, 0.95));
+  border: 1px solid rgba(150, 178, 255, 0.28);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6);
+}
+.m-compass__dial::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--gold);
+  transform: translateX(-50%);
+  box-shadow: 0 0 6px var(--gold);
+}
+.m-compass__needle {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform: rotate(var(--az, 0deg));
+  transition: transform 0.12s linear;
+}
+.m-compass__needle::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 22px;
+  margin: -11px 0 0 -1.5px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, var(--cyan) 0 48%, rgba(200, 215, 255, 0.25) 48% 100%);
+}
+.m-compass__dir {
+  font-family: var(--font-display);
+  font-size: 19px;
+  line-height: 1.3;
+  color: var(--gold);
+}
+.m-compass__sub {
+  font-size: 10.5px;
+  color: var(--ink-faint);
+  line-height: 1.6;
+}
+
+/* ---------- کنترل‌های نما و اقدام‌ها ---------- */
+
+.m-controls {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 14px;
+  transform: translateY(-50%);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.m-controls button {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 14, 34, 0.76);
+  border: 1px solid var(--line);
+  color: var(--ink-dim);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: all 0.18s var(--ease-out);
+}
+.m-controls button:hover {
+  color: var(--gold);
+  border-color: rgba(255, 209, 102, 0.45);
+  transform: translateY(-1px);
+  background: rgba(24, 36, 76, 0.86);
+}
+.m-controls button:active {
+  transform: scale(0.94);
+}
+
+.m-actions {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  gap: 10px;
+}
+.m-actions .btn {
+  padding: 11px 22px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+}
+
+.m-hintbar {
+  position: absolute;
+  bottom: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 13px;
+  border-radius: var(--r-pill);
+  background: rgba(5, 9, 22, 0.62);
+  border: 1px solid rgba(150, 178, 255, 0.1);
+  color: var(--ink-faint);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.m-hintbar span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ---------- دخترک رصدگر ---------- */
+
+.m-girl {
+  position: absolute;
+  left: clamp(150px, 17vw, 250px);
+  bottom: 4px;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0.98;
+  filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.55));
+  animation: girlBreathe 5.5s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+.m-girl::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  width: 150%;
+  height: 120%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(70, 120, 200, 0.4), rgba(30, 60, 120, 0.16) 55%, transparent 76%);
+  z-index: -1;
+  pointer-events: none;
+}
+.m-girl svg {
+  display: block;
+  overflow: visible;
+}
+.m-girl-arm {
+  transform-box: fill-box;
+  transform-origin: 8% 92%;
+  transition: transform 0.6s var(--ease-spring);
+}
+.m-girl.pointing .m-girl-arm {
+  transform: rotate(-11deg);
+}
+.m-girl-hand {
+  transition: fill 0.3s;
+}
+.m-girl.pointing .m-girl-hand {
+  fill: #ffe6a8;
+  filter: drop-shadow(0 0 8px #ffd166);
+  animation: handGlow 1.3s ease-in-out infinite;
+}
+.m-girl-hair {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+}
+.m-girl.pointing .m-girl-hair {
+  animation: hairWave 2.2s ease-in-out infinite;
+}
+@keyframes girlBreathe {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(-1.5px) scaleY(1.012);
+  }
+}
+@keyframes handGlow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 5px rgba(255, 209, 102, 0.6));
+  }
+  50% {
+    filter: drop-shadow(0 0 13px rgba(255, 209, 102, 1));
+  }
+}
+@keyframes hairWave {
+  0%,
+  100% {
+    transform: rotate(0deg) skewX(0deg);
+  }
+  50% {
+    transform: rotate(-5deg) skewX(-3deg);
+  }
+}
+
+/* ---------- مودال‌ها ---------- */
+
+.m-start-tips {
+  margin: 14px 0 12px;
+}
+.m-diff-lbl {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 2px 0 2px;
+}
+.m-diff-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.m-diff-grid .mode-card {
+  padding: 12px;
+}
+.m-diff-grid .mode-card__desc {
+  line-height: 1.8;
+  font-size: 12px;
+}
+
+.m-help-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 12px;
+}
+.m-help-list {
+  margin-top: 6px;
+}
+.m-help-list li {
+  padding: 7px 10px;
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+.m-help-list--cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+.m-help-text {
+  font-size: 13px;
+  line-height: 1.95;
+  color: var(--ink-dim);
+  margin-top: 6px;
+}
+.m-help-text strong {
+  color: var(--ink);
+}
+
+.m-result-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px 20px;
+  margin-top: 16px;
+}
+.m-result-stats {
+  flex: 1 1 250px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.m-recap {
+  margin-top: 14px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: rgba(6, 10, 26, 0.52);
+  border: 1px solid rgba(150, 178, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.m-recap__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.m-recap__title svg {
+  color: var(--gold);
+}
+.m-recap .chip {
+  font-size: 11px;
+  padding: 3px 9px;
+}
+.m-recap__best {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------- واکنش‌گرا ---------- */
+
+@media (max-width: 1120px) {
+  .m-girl {
+    display: none;
+  }
+  .m-hintbar {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .m-diff-grid {
+    grid-template-columns: 1fr;
+  }
+  .m-help-grid {
+    grid-template-columns: 1fr;
+  }
+  .m-help-list--cols {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
+  .meteor-root {
+    --toast-top: 172px;
+  }
+  .m-task {
+    top: 8px;
+    width: calc(100% - 16px);
+    padding: 7px 12px 9px;
+    border-radius: 14px;
+  }
+  .m-task__sub {
+    font-size: 11px;
+  }
+  .m-task__name {
+    font-size: 23px;
+  }
+  .m-task.is-answered {
+    display: none;
+  }
+  .m-task__hint {
+    font-size: 10.5px;
+    padding: 3px 9px;
+  }
+  .m-learn {
+    top: 8px;
+    inset-inline-start: 8px;
+    width: calc(100% - 16px);
+    max-height: 34%;
+    padding: 10px 12px;
+    border-radius: 14px;
+    gap: 4px;
+  }
+  .m-learn__cname {
+    font-size: 21px;
+  }
+  .m-learn__info {
+    font-size: 12px;
+    line-height: 1.75;
+  }
+  .m-compass {
+    display: none;
+  }
+  .m-time {
+    bottom: 66px;
+    inset-inline-start: 8px;
+    inset-inline-end: 8px;
+    width: auto;
+    padding: 7px 10px 5px;
+    border-radius: 14px;
+  }
+  .m-time__lbl {
+    font-size: 10.5px;
+  }
+  .m-time__val {
+    min-width: 40px;
+    font-size: 12px;
+  }
+  .m-time__sub {
+    justify-content: center;
+    padding-top: 2px;
+  }
+  .m-time__compass {
+    display: inline-flex;
+  }
+  .m-time__tip {
+    display: none;
+  }
+  .m-actions {
+    bottom: 10px;
+    left: 8px;
+    right: 8px;
+    transform: none;
+    gap: 8px;
+  }
+  .m-actions .btn {
+    flex: 1;
+    padding: 10px 12px;
+  }
+  .m-controls {
+    top: auto;
+    bottom: 134px;
+    inset-inline-end: 8px;
+    transform: none;
+    flex-direction: row;
+    gap: 5px;
+  }
+  .meteor-root .toast {
+    top: auto;
+    bottom: 180px;
+  }
+  .m-controls button {
+    width: 33px;
+    height: 33px;
+    border-radius: 10px;
+  }
+  .m-const-label {
+    font-size: 11px;
+    padding: 0 4px;
+  }
+  .m-radiant-label {
+    font-size: 11px;
+    padding: 3px 9px;
+  }
+}
