@@ -26,6 +26,8 @@ const ARENA_R = 84;
 const BULLET_SPEED = 74;
 const PLAYER_SPEED = 9.6;
 const MAX_CHAIN = 8;
+const DASH_CD = 1.6;
+const DASH_TIME = 0.2;
 
 const smoothstep = (e0, e1, x) => {
   const t = clamp((x - e0) / (e1 - e0), 0, 1);
@@ -177,9 +179,9 @@ function makeGroundTextures() {
   // شکاف‌ها و رگه‌های نورانی
   ge.fillStyle = '#000000';
   ge.fillRect(0, 0, S, S);
-  const drawCrack = (ctx, color, width, glow, seedShift) => {
+  const drawCrack = (ctx, color, width, glow, seedShift, count = 16) => {
     const r2 = mulberry32(9000 + seedShift);
-    for (let k = 0; k < 16; k++) {
+    for (let k = 0; k < count; k++) {
       let x = r2() * S;
       let y = r2() * S;
       let ang = r2() * TAU;
@@ -208,17 +210,17 @@ function makeGroundTextures() {
       ctx.shadowBlur = 0;
     }
   };
-  drawCrack(ga, 'rgba(12,9,24,0.85)', 2.6, '', 7);
-  drawCrack(ge, 'rgba(70,240,220,0.9)', 1.45, '#4ff0e0', 7);
-  drawCrack(ge, 'rgba(200,110,255,0.68)', 1.05, '#c06bff', 23);
+  drawCrack(ga, 'rgba(12,9,24,0.85)', 2.8, '', 7, 18);
+  drawCrack(ge, 'rgba(70,240,220,0.82)', 1.35, '#4ff0e0', 7, 7);
+  drawCrack(ge, 'rgba(200,110,255,0.6)', 1.0, '#c06bff', 23, 4);
   const albedo = new THREE.CanvasTexture(cAlbedo);
   albedo.wrapS = albedo.wrapT = THREE.RepeatWrapping;
-  albedo.repeat.set(8, 8);
+  albedo.repeat.set(6, 6);
   albedo.anisotropy = 8;
   albedo.colorSpace = THREE.SRGBColorSpace;
   const emissive = new THREE.CanvasTexture(cEmis);
   emissive.wrapS = emissive.wrapT = THREE.RepeatWrapping;
-  emissive.repeat.set(8, 8);
+  emissive.repeat.set(6, 6);
   emissive.anisotropy = 4;
   emissive.colorSpace = THREE.SRGBColorSpace;
   return { albedo, emissive };
@@ -251,7 +253,7 @@ function makeBumpTexture() {
 ============================================================ */
 export function createAliensScene(container, callbacks = {}) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x0d0a24, 0.0056);
+  scene.fog = new THREE.FogExp2(0x0d0a24, 0.004);
 
   const camera = new THREE.PerspectiveCamera(56, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 2800);
   const renderer = createRenderer(container);
@@ -363,7 +365,7 @@ export function createAliensScene(container, callbacks = {}) {
   // سیارهٔ حلقه‌دار غول‌آسا روی افق
   const planetDir = new THREE.Vector3(0.16, 0.125, 0.95).normalize();
   const planetTex = makeAlienPlanetTexture();
-  const planetMat = new THREE.MeshBasicMaterial({ map: planetTex, fog: false });
+  const planetMat = new THREE.MeshStandardMaterial({ map: planetTex, roughness: 1, metalness: 0, emissive: 0x2a1840, emissiveMap: planetTex, emissiveIntensity: 0.55, fog: false });
   const planet = new THREE.Mesh(new THREE.SphereGeometry(102, 48, 32), planetMat);
   planet.position.copy(planetDir).multiplyScalar(840);
   planet.rotation.z = 0.3;
@@ -635,7 +637,39 @@ export function createAliensScene(container, callbacks = {}) {
   scene.add(player);
   const playerInner = new THREE.Group();
   player.add(playerInner);
-  const pHull = new THREE.MeshStandardMaterial({ color: 0xe8edf6, roughness: 0.26, metalness: 0.72, envMap: env, envMapIntensity: 1.2 });
+  // بافت پنل بدنهٔ سفینهٔ بازیکن
+  const playerHullTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext('2d');
+    const rr = mulberry32(515);
+    g.fillStyle = '#e9edf5';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 360; i++) {
+      const v = 206 + Math.floor(rr() * 38);
+      g.fillStyle = `rgba(${v},${v + 2},${Math.min(255, v + 8)},${0.16 + rr() * 0.22})`;
+      g.fillRect(rr() * 256, rr() * 256, 8 + rr() * 24, 1 + rr() * 2);
+    }
+    g.strokeStyle = 'rgba(92,104,132,0.6)';
+    g.lineWidth = 2;
+    for (let i = 0; i <= 4; i++) {
+      const q = i * 64 + 0.5;
+      g.beginPath(); g.moveTo(0, q); g.lineTo(256, q); g.stroke();
+      g.beginPath(); g.moveTo(q, 0); g.lineTo(q, 256); g.stroke();
+    }
+    g.fillStyle = 'rgba(191,141,52,0.85)';
+    g.fillRect(0, 192, 256, 8);
+    g.fillStyle = 'rgba(54,200,255,0.7)';
+    g.fillRect(36, 24, 24, 9);
+    g.fillRect(152, 214, 42, 8);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2, 2);
+    return t;
+  })();
+  const pHull = new THREE.MeshStandardMaterial({ color: 0xffffff, map: playerHullTex, bumpMap: playerHullTex, bumpScale: 0.05, roughness: 0.32, metalness: 0.62, envMap: env, envMapIntensity: 1.1 });
   const pDark = new THREE.MeshStandardMaterial({ color: 0x1b2236, roughness: 0.42, metalness: 0.66, envMap: env, envMapIntensity: 0.85 });
   const pGold = new THREE.MeshStandardMaterial({ color: 0xbf8d34, roughness: 0.32, metalness: 0.85, envMap: env, envMapIntensity: 1.15 });
   const pGlow = new THREE.MeshStandardMaterial({ color: 0x7fe8ff, emissive: 0x36c8ff, emissiveIntensity: 1.9, roughness: 0.2 });
@@ -870,9 +904,51 @@ export function createAliensScene(container, callbacks = {}) {
   }
 
   /* ---------- مواد و هندسهٔ دشمنان ---------- */
-  const matPurple = new THREE.MeshStandardMaterial({ color: 0x7a44c8, roughness: 0.4, metalness: 0.32, emissive: 0x5a1ca8, emissiveIntensity: 0.55, envMap: env, envMapIntensity: 0.6 });
-  const matDark = new THREE.MeshStandardMaterial({ color: 0x2a2440, roughness: 0.64, metalness: 0.28, envMap: env, envMapIntensity: 0.45 });
-  const matTeal = new THREE.MeshStandardMaterial({ color: 0x2aa6a0, roughness: 0.38, metalness: 0.36, emissive: 0x18c8bc, emissiveIntensity: 0.5, envMap: env, envMapIntensity: 0.6 });
+  // بافت پوست ارگانیک مشترک برای دشمنان (رفع ظاهر تک‌رنگ و ماکتی)
+  const alienSkinTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext('2d');
+    const rr = mulberry32(616);
+    g.fillStyle = '#c8c8c8';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 320; i++) {
+      const x = rr() * 256;
+      const y = rr() * 256;
+      const r = 2 + Math.pow(rr(), 1.8) * 16;
+      const v = rr() > 0.5 ? 232 : 92;
+      const gr = g.createRadialGradient(x, y, 0.5, x, y, r);
+      gr.addColorStop(0, `rgba(${v},${v},${v},${0.22 + rr() * 0.25})`);
+      gr.addColorStop(1, `rgba(${v},${v},${v},0)`);
+      g.fillStyle = gr;
+      g.beginPath();
+      g.arc(x, y, r, 0, TAU);
+      g.fill();
+    }
+    for (let i = 0; i < 26; i++) {
+      let x = rr() * 256;
+      let y = rr() * 256;
+      g.strokeStyle = `rgba(40,36,52,${0.25 + rr() * 0.25})`;
+      g.lineWidth = 1 + rr() * 1.6;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let k = 0; k < 4; k++) {
+        x += (rr() - 0.5) * 42;
+        y += (rr() - 0.5) * 42;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    const tx = new THREE.CanvasTexture(c);
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+    tx.colorSpace = THREE.SRGBColorSpace;
+    tx.anisotropy = 4;
+    return tx;
+  })();
+  const matPurple = new THREE.MeshStandardMaterial({ color: 0x7a44c8, map: alienSkinTex, bumpMap: alienSkinTex, bumpScale: 0.22, roughness: 0.42, metalness: 0.3, emissive: 0x5a1ca8, emissiveIntensity: 0.5, envMap: env, envMapIntensity: 0.6 });
+  const matDark = new THREE.MeshStandardMaterial({ color: 0x2a2440, map: alienSkinTex, bumpMap: alienSkinTex, bumpScale: 0.18, roughness: 0.62, metalness: 0.28, envMap: env, envMapIntensity: 0.45 });
+  const matTeal = new THREE.MeshStandardMaterial({ color: 0x2aa6a0, map: alienSkinTex, bumpMap: alienSkinTex, bumpScale: 0.2, roughness: 0.4, metalness: 0.34, emissive: 0x18c8bc, emissiveIntensity: 0.45, envMap: env, envMapIntensity: 0.6 });
   const matRock = new THREE.MeshStandardMaterial({ color: 0x443b62, roughness: 0.88, metalness: 0.1, flatShading: true, envMap: env, envMapIntensity: 0.3 });
   const matMagma = new THREE.MeshStandardMaterial({ color: 0x5a1a06, emissive: 0xff7a2a, emissiveIntensity: 1.9, roughness: 0.4 });
   const matEyeGreen = new THREE.MeshStandardMaterial({ color: 0xb6ff5a, emissive: 0x8dff2a, emissiveIntensity: 2.3, roughness: 0.3 });
@@ -1576,9 +1652,10 @@ export function createAliensScene(container, callbacks = {}) {
     s.dashCd = Math.max(0, s.dashCd - dt);
     if (s.overcharge > 0) s.overcharge = Math.max(0, s.overcharge - dt);
     computeAim();
-    s.yaw = angleLerp(s.yaw, s.aimYaw, 1 - Math.exp(-18 * dt));
+    s.yaw = angleLerp(s.yaw, s.aimYaw, 1 - Math.exp(-11 * dt));
 
-    let mvx = input.mx;
+    // دوربین رو به +z است؛ راستِ صفحه = −x (جهت‌گیری راست‌دست Three.js)
+    let mvx = -input.mx;
     let mvz = input.my;
     const mlen = Math.hypot(mvx, mvz);
     if (mlen > 1) {
@@ -2156,7 +2233,7 @@ export function createAliensScene(container, callbacks = {}) {
     planetRingMat.uniforms.uOpacity.value = 0.68 + dark * 0.24;
     crystalMatA.emissiveIntensity = 1.25 + dark * 1.5;
     crystalMatB.emissiveIntensity = 1.25 + dark * 1.6;
-    terrain.material.emissiveIntensity = 0.42 + dark * 0.62;
+    terrain.material.emissiveIntensity = 0.34 + dark * 0.6;
     fenceMats.forEach((m, i) => {
       m.opacity = (i === fenceMats.length - 1 ? 0.035 : 0.22) + dark * 0.15 + Math.sin(s.time * 2.2 + i) * 0.035;
     });
@@ -2171,8 +2248,15 @@ export function createAliensScene(container, callbacks = {}) {
     const back = wide ? 17.2 : 13.0;
     const up = wide ? 10.8 : 7.6;
     const ahead = wide ? 5.8 : 6.8;
-    tmpV.set(s.px, s.py + up, s.pz - back);
-    tmpV2.set(s.px, s.py + 2.0, s.pz + ahead);
+    // لنگر دوربین کمی به سمت نقطهٔ نشانه‌گیری می‌چرخد تا نشانه‌گیری روان‌تر حس شود
+    let aimX = s.aimX - s.px;
+    let aimZ = s.aimZ - s.pz;
+    const aimLen = Math.hypot(aimX, aimZ) || 1;
+    const shift = Math.min(3.0, aimLen * 0.14);
+    aimX = (aimX / aimLen) * shift;
+    aimZ = (aimZ / aimLen) * shift;
+    tmpV.set(s.px + aimX * 0.28, s.py + up, s.pz - back + aimZ * 0.18);
+    tmpV2.set(s.px + aimX, s.py + 2.0, s.pz + ahead + aimZ * 0.35);
     const k = 1 - Math.exp(-9 * dt);
     cam.pos.x += (tmpV.x - cam.pos.x) * k;
     cam.pos.y += (tmpV.y - cam.pos.y) * k;
@@ -2368,7 +2452,7 @@ export function createAliensScene(container, callbacks = {}) {
       comboTimer: Math.max(0, s.comboTimer),
       overcharge: s.overcharge,
       dashCd: s.dashCd,
-      dashRatio: clamp(1 - s.dashCd / 1.8, 0, 1),
+      dashRatio: clamp(1 - s.dashCd / DASH_CD, 0, 1),
       kills: s.kills,
       dayK: s.dayK,
       dayPhase: s.dayTime,
@@ -2486,7 +2570,7 @@ export function createAliensScene(container, callbacks = {}) {
     requestDash() {
       const s = state;
       if (!s.running || s.dead || s.won || s.dashCd > 0) return false;
-      let dx = input.mx;
+      let dx = -input.mx;
       let dz = input.my;
       const len = Math.hypot(dx, dz);
       if (len > 0.15) {
@@ -2498,8 +2582,8 @@ export function createAliensScene(container, callbacks = {}) {
       }
       s.dashDx = dx;
       s.dashDz = dz;
-      s.dashTimer = 0.17;
-      s.dashCd = 1.8;
+      s.dashTimer = DASH_TIME;
+      s.dashCd = DASH_CD;
       s.invuln = Math.max(s.invuln, 0.3);
       sounds.dash();
       pPlasma.burst({ x: s.px, y: s.py + 1.2, z: s.pz, n: 16, speed: 7, life: 0.42, size: 0.95, grow: 0.8, up: 0.8, spread: 1.1, drag: 1.2 });
@@ -2548,6 +2632,16 @@ export function createAliensScene(container, callbacks = {}) {
     },
     getState() {
       return { ...buildSnapshot(), px: state.px, pz: state.pz, py: state.py, yaw: state.yaw, aimYaw: state.aimYaw, aimX: state.aimX, aimZ: state.aimZ };
+    },
+    getCameraBasis() {
+      camera.updateMatrixWorld();
+      const e = camera.matrixWorld.elements;
+      return {
+        pos: [e[12], e[13], e[14]],
+        right: [e[0], e[1], e[2]],
+        up: [e[4], e[5], e[6]],
+        forward: [-e[8], -e[9], -e[10]],
+      };
     },
     dispose() {
       disposed = true;

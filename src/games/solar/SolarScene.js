@@ -53,6 +53,40 @@ function makeRadialRingGeometry(inner, outer, segments = 128) {
   return geo;
 }
 
+/** هندسهٔ صخره‌ای نامنظم سیارک با رنگ‌آمیزی رأس‌ها */
+function makeAsteroidGeometry(radius, seed) {
+  const geo = new THREE.IcosahedronGeometry(radius, 3);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const ph = (seed % 17) * 0.61;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+    const nx = x / radius;
+    const ny = y / radius;
+    const nz = z / radius;
+    // برجستگی‌ها و گودی‌های شبه‌تصادفی روی سطح (تابعی از جهت، بدون درز)
+    const bump =
+      0.17 * Math.sin(nx * 5.3 + ph) * Math.sin(ny * 4.1 + 1.2) +
+      0.13 * Math.sin(nz * 6.7 + ph * 0.7) +
+      0.09 * Math.sin((nx + ny) * 8.3 + 0.4) +
+      0.07 * Math.sin((ny - nz) * 11.1 + 2.1);
+    const k = 1 + bump;
+    x *= k;
+    y *= k;
+    z *= k;
+    pos.setXYZ(i, x, y, z);
+    const shade = clamp(0.76 + bump * 1.3 + 0.08 * Math.sin((nx * 3.1 + nz * 4.2) * 4.0 + ph), 0.48, 1.0);
+    colors[i * 3] = shade * 1.0;
+    colors[i * 3 + 1] = shade * 0.94;
+    colors[i * 3 + 2] = shade * 0.86;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export function createSolarScene(container, callbacks = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(46, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 900);
@@ -134,14 +168,29 @@ export function createSolarScene(container, callbacks = {}) {
       return;
     }
 
-    const map = b.texture === 'earth' ? earthTex.dayMap : makePlanetTexture(b.texture);
-    const mat = new THREE.MeshStandardMaterial({
-      map,
-      roughness: 0.94,
-      metalness: 0.0,
-    });
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius, 48, 32), mat);
-    mesh.rotation.z = b.tilt || 0;
+    let mesh;
+    if (b.shape === 'asteroid') {
+      // سیارک/سیارهٔ کوتوله: صخرهٔ نامنظم با بافت رأس‌رنگ
+      const mat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.94,
+        metalness: 0.04,
+        flatShading: true,
+        color: 0xffffff,
+      });
+      const geo = makeAsteroidGeometry(b.radius, b.seed || 1);
+      mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.set(0.4, b.startAngle || 0, b.tilt || 0);
+    } else {
+      const map = b.texture === 'earth' ? earthTex.dayMap : makePlanetTexture(b.texture);
+      const mat = new THREE.MeshStandardMaterial({
+        map,
+        roughness: 0.94,
+        metalness: 0.0,
+      });
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius, 48, 32), mat);
+      mesh.rotation.z = b.tilt || 0;
+    }
     scene.add(mesh);
 
     let ringMesh = null;
@@ -172,7 +221,7 @@ export function createSolarScene(container, callbacks = {}) {
     const orbitMat = new THREE.LineBasicMaterial({
       color: new THREE.Color(b.color),
       transparent: true,
-      opacity: 0.2,
+      opacity: b.shape === 'asteroid' ? 0.13 : 0.2,
       depthWrite: false,
     });
     const orbitLine = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), orbitMat);
@@ -180,8 +229,9 @@ export function createSolarScene(container, callbacks = {}) {
     orbitLines.push(orbitLine);
 
     // کره شفاف برای کلیک راحت‌تر
+    const hitR = b.shape === 'asteroid' ? Math.max(0.46, b.radius * 1.65) : Math.max(1.05, b.radius * 1.9);
     const hit = new THREE.Mesh(
-      new THREE.SphereGeometry(Math.max(1.05, b.radius * 1.9), 12, 10),
+      new THREE.SphereGeometry(hitR, 12, 10),
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
     );
     hit.userData.bodyId = b.id;
@@ -192,37 +242,70 @@ export function createSolarScene(container, callbacks = {}) {
     bodies[b.id] = { data: b, mesh, hit, orbitMat, orbitLine, ringMesh, angle0: seed };
   });
 
-  /* ---------- کمربند سیارک‌ها ---------- */
-  const beltCount = 950;
-  const beltRand = mulberry32(77);
-  const beltPos = new Float32Array(beltCount * 3);
-  const beltCol = new Float32Array(beltCount * 3);
-  for (let i = 0; i < beltCount; i++) {
-    const r = 8.7 + beltRand() * 1.3;
-    const a = beltRand() * TAU;
-    beltPos[i * 3] = Math.cos(a) * r;
-    beltPos[i * 3 + 1] = gaussian(beltRand) * 0.13;
-    beltPos[i * 3 + 2] = Math.sin(a) * r;
-    const c = 0.45 + beltRand() * 0.5;
-    beltCol[i * 3] = c * 0.95;
-    beltCol[i * 3 + 1] = c * 0.82;
-    beltCol[i * 3 + 2] = c * 0.68;
+  /* ---------- کمربند سیارک‌ها: ذرات ریز + صخره‌های سه‌بعدی ---------- */
+  const beltGroup = new THREE.Group();
+  scene.add(beltGroup);
+  {
+    const beltCount = 2600;
+    const beltRand = mulberry32(77);
+    const beltPos = new Float32Array(beltCount * 3);
+    const beltCol = new Float32Array(beltCount * 3);
+    for (let i = 0; i < beltCount; i++) {
+      const r = 8.55 + Math.pow(beltRand(), 0.85) * 2.35;
+      const a = beltRand() * TAU;
+      beltPos[i * 3] = Math.cos(a) * r;
+      beltPos[i * 3 + 1] = gaussian(beltRand) * 0.3;
+      beltPos[i * 3 + 2] = Math.sin(a) * r;
+      const c = 0.42 + beltRand() * 0.55;
+      beltCol[i * 3] = c * 0.96;
+      beltCol[i * 3 + 1] = c * 0.85;
+      beltCol[i * 3 + 2] = c * 0.72;
+    }
+    const beltGeo = new THREE.BufferGeometry();
+    beltGeo.setAttribute('position', new THREE.BufferAttribute(beltPos, 3));
+    beltGeo.setAttribute('color', new THREE.BufferAttribute(beltCol, 3));
+    const beltMat = new THREE.PointsMaterial({
+      size: 0.078,
+      map: makeDotTexture(32),
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.92,
+      sizeAttenuation: true,
+      depthWrite: false,
+      alphaTest: 0.04,
+    });
+    beltGroup.add(new THREE.Points(beltGeo, beltMat));
+
+    // صخره‌های سه‌بعدی کمربند
+    const rockCount = 210;
+    const rockGeo = new THREE.IcosahedronGeometry(1, 1);
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0.03, flatShading: true });
+    const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
+    const rr = mulberry32(1977);
+    const m4 = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const eul = new THREE.Euler();
+    const sc = new THREE.Vector3();
+    const pp = new THREE.Vector3();
+    const col = new THREE.Color();
+    for (let i = 0; i < rockCount; i++) {
+      const r = 8.5 + Math.pow(rr(), 0.82) * 2.5;
+      const a = rr() * TAU;
+      const size = 0.055 + Math.pow(rr(), 2.1) * 0.24;
+      pp.set(Math.cos(a) * r, gaussian(rr) * 0.28, Math.sin(a) * r);
+      eul.set(rr() * TAU, rr() * TAU, rr() * TAU);
+      q.setFromEuler(eul);
+      sc.set(size * (0.75 + rr() * 0.6), size * (0.55 + rr() * 0.5), size * (0.75 + rr() * 0.6));
+      m4.compose(pp, q, sc);
+      rocks.setMatrixAt(i, m4);
+      const v = 0.5 + rr() * 0.35;
+      col.setRGB(v, v * 0.9, v * 0.78);
+      rocks.setColorAt(i, col);
+    }
+    rocks.instanceMatrix.needsUpdate = true;
+    if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
+    beltGroup.add(rocks);
   }
-  const beltGeo = new THREE.BufferGeometry();
-  beltGeo.setAttribute('position', new THREE.BufferAttribute(beltPos, 3));
-  beltGeo.setAttribute('color', new THREE.BufferAttribute(beltCol, 3));
-  const beltMat = new THREE.PointsMaterial({
-    size: 0.085,
-    map: makeDotTexture(32),
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.9,
-    sizeAttenuation: true,
-    depthWrite: false,
-    alphaTest: 0.04,
-  });
-  const belt = new THREE.Points(beltGeo, beltMat);
-  scene.add(belt);
 
   /* ---------- نشانگرهای حلقه‌ای ---------- */
   function makeMarker(color) {
@@ -257,6 +340,7 @@ export function createSolarScene(container, callbacks = {}) {
 
   function focusRadiusFor(b) {
     if (b.id === 'sun') return Math.max(9.5, b.radius * 4.2);
+    if (b.shape === 'asteroid') return Math.max(2.3, b.radius * 9 + 1.5);
     const ext = b.ring ? b.ring.outer * b.radius : b.radius;
     return Math.max(4.4, ext * 3.3 + 2.1);
   }
@@ -361,6 +445,10 @@ export function createSolarScene(container, callbacks = {}) {
         bd.mesh.position.set(x, 0, z);
         bd.hit.position.set(x, 0, z);
         bd.mesh.rotation.y += dt * (b.spin || 0.2);
+        if (b.shape === 'asteroid') {
+          bd.mesh.rotation.x += dt * 0.13;
+          bd.mesh.rotation.z += dt * 0.05;
+        }
       } else {
         bd.mesh.rotation.y += dt * 0.04;
         bd.hit.position.set(0, 0, 0);
@@ -369,7 +457,7 @@ export function createSolarScene(container, callbacks = {}) {
       bodyPos[id].copy(bd.mesh.position);
       if (bd.orbitMat) {
         const active = id === state.focusId || id === state.selectedId || (state.answer && state.answer.id === id);
-        const target = active ? 0.62 : 0.18;
+        const target = active ? (b.shape === 'asteroid' ? 0.55 : 0.62) : b.shape === 'asteroid' ? 0.1 : 0.18;
         bd.orbitMat.opacity += (target - bd.orbitMat.opacity) * Math.min(1, dt * 6);
       }
     }
@@ -387,7 +475,7 @@ export function createSolarScene(container, callbacks = {}) {
         return;
       }
       const b = bodies[bodyId].data;
-      const ext = b.ring ? b.ring.outer * b.radius : b.radius;
+      const ext = b.shape === 'asteroid' ? Math.max(b.radius, 0.46) : b.ring ? b.ring.outer * b.radius : b.radius;
       marker.visible = true;
       marker.position.copy(bodyPos[bodyId]);
       marker.quaternion.copy(camQuat);
@@ -411,7 +499,7 @@ export function createSolarScene(container, callbacks = {}) {
     field.material.uniforms.uTime.value = t;
     milky.material.uniforms.uTime.value = t;
     skyGroup.rotation.y += dt * 0.002;
-    belt.rotation.y += dt * 0.018;
+    beltGroup.rotation.y += dt * 0.016;
     const gl = sunGlow.children;
     gl[0].material.opacity = 0.58 + Math.sin(t * 1.5) * 0.05;
     gl[1].material.opacity = 0.22 + Math.sin(t * 1.1 + 0.7) * 0.04;

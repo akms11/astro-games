@@ -31,7 +31,7 @@ const SEG_LEN = 50;
 const LANDMARK_SPACING = 540;
 const LANDMARK_FIRST = 240;
 const MAX_CHAIN = 8;
-const CAM_DEFAULT_YAW = 0.95;
+const CAM_DEFAULT_YAW = 0.2;
 const CAM_DEFAULT_PITCH = 0.2;
 const SPIRAL_K = 0.065;
 
@@ -643,6 +643,8 @@ export function createSaturnScene(container, callbacks = {}) {
         col += vec3(1.0, 0.7, 0.4) * rim * (0.18 + day * 0.42) * 0.6;
         // بازتاب گرم حلقه‌ها روی نیمهٔ شب
         col += base * vec3(0.55, 0.38, 0.22) * (1.0 - day) * 0.16;
+        float dn = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        col += (dn - 0.5) * 0.012;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -750,11 +752,11 @@ export function createSaturnScene(container, callbacks = {}) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const mat = new THREE.PointsMaterial({
-      size: 0.55,
+      size: 0.36,
       map: dotTex,
       vertexColors: true,
       transparent: true,
-      opacity: 0.8,
+      opacity: 0.62,
       depthWrite: false,
       sizeAttenuation: true,
       alphaTest: 0.02,
@@ -806,9 +808,42 @@ export function createSaturnScene(container, callbacks = {}) {
   }
 
   /* ---------- سفینه ---------- */
+  // بافت پنل بدنهٔ سفینه
+  const shipHullTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext('2d');
+    const rr = mulberry32(88);
+    g.fillStyle = '#e8ecf4';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 500; i++) {
+      const v = rr() > 0.5 ? 255 : 150;
+      g.fillStyle = `rgba(${v},${v},${v + 6 > 255 ? 255 : v + 6},${0.04 + rr() * 0.05})`;
+      g.fillRect(rr() * 256, rr() * 256, 10 + rr() * 40, 1 + rr() * 2);
+    }
+    g.strokeStyle = 'rgba(86,98,124,0.55)';
+    g.lineWidth = 2;
+    for (let i = 0; i <= 4; i++) {
+      const q = i * 64;
+      g.beginPath();
+      g.moveTo(0, q);
+      g.lineTo(256, q);
+      g.moveTo(q, 0);
+      g.lineTo(q, 256);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(224,150,40,0.75)';
+    g.fillRect(0, 176, 256, 10);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2, 2);
+    return t;
+  })();
   const ship = new THREE.Group();
   scene.add(ship);
-  const hullMat = new THREE.MeshStandardMaterial({ color: 0xeef2f8, roughness: 0.24, metalness: 0.7, envMap: env, envMapIntensity: 1.25 });
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: shipHullTex, roughness: 0.32, metalness: 0.58, envMap: env, envMapIntensity: 1.1 });
   const hullDark = new THREE.MeshStandardMaterial({ color: 0x1a2133, roughness: 0.4, metalness: 0.64, envMap: env, envMapIntensity: 0.85 });
   const goldTrim = new THREE.MeshStandardMaterial({ color: 0xe0aa3a, roughness: 0.26, metalness: 0.9, emissive: 0x5a3c08, emissiveIntensity: 0.35, envMap: env, envMapIntensity: 1.45 });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x0a2030, roughness: 0.06, metalness: 0.75, emissive: 0x2f9fd0, emissiveIntensity: 0.55, envMap: env, envMapIntensity: 1.7 });
@@ -1090,7 +1125,8 @@ export function createSaturnScene(container, callbacks = {}) {
   function createLandmarkGroup(spec) {
     const grp = new THREE.Group();
     if (spec.kind === 'moon') {
-      const mat = new THREE.MeshStandardMaterial({ map: moonTex(spec.tex || 'rock'), color: spec.tint || 0xffffff, roughness: 0.95, metalness: 0.02, envMap: env, envMapIntensity: 0.15 });
+      const mtex = moonTex(spec.tex || 'rock');
+      const mat = new THREE.MeshStandardMaterial({ map: mtex, bumpMap: mtex, bumpScale: 0.55, color: spec.tint || 0xffffff, roughness: 0.95, metalness: 0.02, envMap: env, envMapIntensity: 0.15 });
       const mesh = new THREE.Mesh(sphereGeo, mat);
       mesh.scale.setScalar(spec.radius);
       mesh.rotation.z = 0.25;
@@ -1370,8 +1406,8 @@ export function createSaturnScene(container, callbacks = {}) {
     const st = state;
     const lat = clamp(input.lateral, -1, 1);
     const vert = clamp(input.vertical, -1, 1);
-    st.vx = damp(st.vx, lat * 25, 8, dt);
-    st.vy = damp(st.vy, vert * 17, 8, dt);
+    st.vx = damp(st.vx, lat * 30, 9, dt);
+    st.vy = damp(st.vy, vert * 20, 9, dt);
     st.ox = clamp(st.ox + st.vx * dt, -LIM_X, LIM_X);
     st.oy = clamp(st.oy + st.vy * dt, LIM_Y_MIN, LIM_Y_MAX);
     if (st.ox <= -LIM_X && st.vx < 0) st.vx = 0;
@@ -1607,7 +1643,7 @@ export function createSaturnScene(container, callbacks = {}) {
           st.comboTimer = 0;
           st.invuln = 1.9;
           st.shake = 1.4;
-          st.speed *= 0.55;
+          st.speed *= 0.72;
           sounds.hit();
           if (st.shields <= 0) {
             st.dead = true;
@@ -1661,9 +1697,9 @@ export function createSaturnScene(container, callbacks = {}) {
   function updateCamera(dt) {
     const st = state;
     // بازگشت آرام دوربین به پشت سفینه بعد از رهاکردن کشیدن
-    if (!cam.dragging && st.running && st.time - cam.releaseAt > 1.6) {
-      cam.wantYaw = damp(cam.wantYaw, CAM_DEFAULT_YAW, 0.75, dt);
-      cam.wantPitch = damp(cam.wantPitch, CAM_DEFAULT_PITCH, 0.75, dt);
+    if (!cam.dragging && st.running && st.time - cam.releaseAt > 2.8) {
+      cam.wantYaw = damp(cam.wantYaw, CAM_DEFAULT_YAW, 0.4, dt);
+      cam.wantPitch = damp(cam.wantPitch, CAM_DEFAULT_PITCH, 0.4, dt);
     }
     cam.yaw = damp(cam.yaw, cam.wantYaw, 6, dt);
     cam.pitch = damp(cam.pitch, cam.wantPitch, 6, dt);
@@ -1780,7 +1816,7 @@ export function createSaturnScene(container, callbacks = {}) {
     const dy = e.clientY - cam.lastY;
     cam.lastX = e.clientX;
     cam.lastY = e.clientY;
-    cam.wantYaw = clamp(cam.wantYaw - dx * 0.0065, -2.7, 2.7);
+    cam.wantYaw = clamp(cam.wantYaw + dx * 0.0065, -2.7, 2.7);
     cam.wantPitch = clamp(cam.wantPitch + dy * 0.004, 0.02, 0.85);
   }
   function onPointerUp() {
@@ -1932,6 +1968,16 @@ export function createSaturnScene(container, callbacks = {}) {
     getNextGate() {
       const t = nextTarget();
       return t ? { dx: t.dx, dy: t.dy, dist: t.dist, s: t.s, kind: t.kind, name: t.name } : null;
+    },
+    getCameraBasis() {
+      camera.updateMatrixWorld();
+      const e = camera.matrixWorld.elements;
+      return {
+        pos: [e[12], e[13], e[14]],
+        right: [e[0], e[1], e[2]],
+        up: [e[4], e[5], e[6]],
+        forward: [-e[8], -e[9], -e[10]],
+      };
     },
     dispose() {
       disposed = true;

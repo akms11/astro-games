@@ -19,7 +19,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { createSolarScene } from './SolarScene.js';
-import { BODIES, BODY_BY_ID, PLANETS, SOLAR_MODES } from './solarData.js';
+import { BODIES, BODY_BY_ID, SOLAR_MODES } from './solarData.js';
 import { sounds, setMuted } from '../../engine/audio.js';
 import { getBest, getMutedPref, setMutedPref, submitBest } from '../../utils/storage.js';
 import { formatClock, toFa } from '../../utils/format.js';
@@ -160,8 +160,8 @@ function SolarStartModal({ startMode, setStartMode, onStart, onExit }) {
       <div className="modal-icon"><Globe2 size={24} /></div>
       <h2 className="modal-title">کارآگاه منظومهٔ شمسی</h2>
       <p className="modal-sub">
-        یک منظومهٔ شمسی زنده با خورشید و هشت سیاره در پیش داری. می‌توانی آزادانه بچرخی و هر سیاره را
-        از نزدیک ببینی، یا در چالش کارآگاه از روی نشانه‌ها سیارهٔ درست را پیدا کنی.
+        یک منظومهٔ شمسی زنده با خورشید، هشت سیاره و چهار سیارک سرشناس کمربند (سرس، وستا، پالاس و هیگیا) در پیش داری.
+        می‌توانی آزادانه بچرخی و هر سیاره یا سیارک را از نزدیک ببینی، یا در چالش کارآگاه از روی نشانه‌ها جسم درست را پیدا کنی.
       </p>
 
       <div className="mode-grid s-mode-grid">
@@ -189,7 +189,7 @@ function SolarStartModal({ startMode, setStartMode, onStart, onExit }) {
                 <span className="chip"><Sparkles size={11} /> بدون امتیاز و زمان</span>
               ) : (
                 <>
-                  <span className="chip"><Sparkles size={11} /> ۹ معما</span>
+                  <span className="chip"><Sparkles size={11} /> ۱۳ معما</span>
                   {best > 0 && <span className="chip gold"><Trophy size={11} /> رکورد: {toFa(best)}</span>}
                 </>
               )}
@@ -205,11 +205,11 @@ function SolarStartModal({ startMode, setStartMode, onStart, onExit }) {
         </li>
         <li>
           <Telescope size={15} />
-          <span><strong>کاوش:</strong> روی هر سیاره (یا برچسبش) بزن تا دوربین به آن نزدیک شود و کارت اطلاعاتش باز شود.</span>
+          <span><strong>کاوش:</strong> روی هر سیاره یا سیارک (یا برچسبش) بزن تا دوربین به آن نزدیک شود و کارت اطلاعاتش باز شود.</span>
         </li>
         <li>
           <Lightbulb size={15} />
-          <span><strong>چالش:</strong> سیاره‌ای که به معما می‌خورد را انتخاب کن؛ پاسخ درست ۱۰ امتیاز دارد و راهنما ۳ امتیاز کم می‌کند.</span>
+          <span><strong>چالش:</strong> سیاره یا سیارکی که به معما می‌خورد را انتخاب کن؛ پاسخ درست ۱۰ امتیاز دارد و راهنما ۳ امتیاز کم می‌کند.</span>
         </li>
       </ul>
 
@@ -239,12 +239,13 @@ function SolarHelpModal({ onClose }) {
       <p className="modal-sub">
         منظومهٔ شمسی ما یک ستاره (خورشید)، هشت سیاره، قمرها، سیارک‌ها و دنباله‌دارها دارد.
         سیاره‌ها به ترتیب فاصله از خورشید عبارت‌اند از: عطارد، ناهید، زمین، مریخ، مشتری، کیوان، اورانوس و نپتون.
+        چهار سیارک سرشناس کمربند هم در صحنه قابل انتخاب‌اند: سرس (سیارهٔ کوتوله)، وستا، پالاس و هیگیا.
       </p>
       <div className="s-help-grid">
         <div>
           <h4 className="modal-section-title"><Compass size={14} /> چالش کارآگاه</h4>
           <ul className="tip-list s-help-list">
-            <li><span>در هر مرحله یک نشانه می‌بینی؛ سیاره یا خورشیدی را که به آن می‌خورد در صحنه پیدا کن و انتخاب کن.</span></li>
+            <li><span>در هر مرحله یک نشانه می‌بینی؛ سیاره، خورشید یا سیارکی را که به آن می‌خورد در صحنه پیدا کن و انتخاب کن.</span></li>
             <li><span>اگر اشتباه انتخاب کنی، ۲ امتیاز کم می‌شود و راهنمای کوچکی نمایش داده می‌شود؛ می‌توانی دوباره امتحان کنی.</span></li>
             <li><span>پاسخ درست در تلاش اول ۱۰ امتیاز و پس از یک اشتباه ۵ امتیاز دارد.</span></li>
             <li><span>در پایان، درجهٔ کارآگاهی‌ات را بر اساس تعداد پاسخ‌های درست از تلاش اول می‌گیری.</span></li>
@@ -255,7 +256,7 @@ function SolarHelpModal({ onClose }) {
           <ul className="tip-list s-help-list">
             <li><span>خورشید ۹۹٫۸٪ جرم کل منظومه را در خود دارد و سیاره‌ها به دور آن می‌چرخند.</span></li>
             <li><span>چهار سیارهٔ نزدیک (عطارد، ناهید، زمین، مریخ) سنگی‌اند و چهار سیارهٔ دورتر غول‌های گازی و یخی هستند.</span></li>
-            <li><span>کمربند سیارک‌ها میان مدار مریخ و مشتری قرار دارد؛ در صحنه به شکل نقطه‌های ریز دیده می‌شود.</span></li>
+            <li><span>کمربند سیارک‌ها میان مدار مریخ و مشتری قرار دارد؛ در صحنه هم ذرات ریز و هم صخره‌های سه‌بعدی و چهار سیارک نام‌دار (سرس، وستا، پالاس، هیگیا) دیده می‌شوند و می‌توانی آن‌ها را انتخاب کنی.</span></li>
             <li><span>اندازه‌ها و فاصله‌ها برای نمایش بهتر تغییر کرده‌اند؛ مثلاً زمین در واقعیت ۱۰۹ برابر کوچک‌تر از خورشید است.</span></li>
           </ul>
         </div>
@@ -283,8 +284,8 @@ function SolarEndModal({ stats, onRestart, onExplore, onExit }) {
     stars === 3
       ? 'معماها را یکی پس از دیگری با دقت حل کردی؛ منظومهٔ شمسی را مثل کف دست می‌شناسی!'
       : stars === 2
-        ? 'خوب بود! بیشتر سیاره‌ها را درست شناختی؛ با کمی کاوش بیشتر در بخش آزاد، عالی می‌شوی.'
-        : 'هر بار که در منظومه می‌چرخی، سیاره‌ها را بهتر می‌شناسی؛ یک دور در «کاوش آزاد» بزن و بعد دوباره امتحان کن!';
+        ? 'خوب بود! بیشتر سیاره‌ها و سیارک‌ها را درست شناختی؛ با کمی کاوش بیشتر در بخش آزاد، عالی می‌شوی.'
+        : 'هر بار که در منظومه می‌چرخی، سیاره‌ها و سیارک‌ها را بهتر می‌شناسی؛ یک دور در «کاوش آزاد» بزن و بعد دوباره امتحان کن!';
   return (
     <>
       <Modal label="نتیجه چالش" hideClose wide>
@@ -525,7 +526,7 @@ export default function SolarGame({ onExit }) {
     sceneApi?.clearAnswer();
     sceneApi?.setSelected(null);
     sceneApi?.focusOverview();
-    showToast('چالش کارآگاه آغاز شد — نشانه را بخوان و سیارهٔ درست را پیدا کن', 'info', 2600);
+    showToast('چالش کارآگاه آغاز شد — نشانه را بخوان و سیاره یا سیارک درست را پیدا کن', 'info', 2600);
   }, [showToast]);
 
   const handleStart = useCallback(
@@ -799,7 +800,7 @@ export default function SolarGame({ onExit }) {
             </button>
           </div>
           {mode === 'explore' ? (
-            <p className="s-modebar__desc">روی هر سیاره بزن تا دوربین نزدیکش شود و کارت اطلاعاتش را ببینی.</p>
+            <p className="s-modebar__desc">روی هر سیاره یا سیارک بزن تا دوربین نزدیکش شود و کارت اطلاعاتش را ببینی.</p>
           ) : (
             <>
               <div className="s-dots" aria-label="پیشرفت معماها">
@@ -810,7 +811,7 @@ export default function SolarGame({ onExit }) {
                   />
                 ))}
               </div>
-              <p className="s-modebar__desc">سیاره‌ای را که به معما می‌خورد در صحنه پیدا کن و انتخاب کن.</p>
+              <p className="s-modebar__desc">سیاره یا سیارکی را که به معما می‌خورد در صحنه پیدا کن و انتخاب کن.</p>
             </>
           )}
         </div>

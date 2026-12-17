@@ -19,7 +19,7 @@ const RS_WORLD = 9.0; // شعاع افق رویداد (واحد صحنه)
 const SHIP_Y = 5.5;
 const START_R = 62;
 const GRAV = 2600;
-const THRUST = 24;
+const THRUST = 27;
 const PULSE_IMPULSE = 20;
 const PULSE_COST = 0.28;
 const PULSE_CD = 1.8;
@@ -265,7 +265,43 @@ export function createBlackholeScene(container, callbacks = {}) {
   scene.add(ship);
   const shipInner = new THREE.Group();
   ship.add(shipInner);
-  const hullMat = new THREE.MeshStandardMaterial({ color: 0xe8edf6, roughness: 0.28, metalness: 0.72, envMap: env, envMapIntensity: 1.1 });
+  // بافت پنل و خطوط بدنهٔ کاوشگر
+  const hullPanelTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext('2d');
+    const rr = mulberry32(404);
+    g.fillStyle = '#e9edf5';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 420; i++) {
+      const v = 205 + Math.floor(rr() * 40);
+      g.fillStyle = `rgba(${v},${v + 2},${Math.min(255, v + 8)},${0.18 + rr() * 0.25})`;
+      g.fillRect(rr() * 256, rr() * 256, 8 + rr() * 26, 1 + rr() * 2);
+    }
+    g.strokeStyle = 'rgba(92,104,132,0.6)';
+    g.lineWidth = 2;
+    for (let i = 0; i <= 4; i++) {
+      const q = i * 64 + 0.5;
+      g.beginPath(); g.moveTo(0, q); g.lineTo(256, q); g.stroke();
+      g.beginPath(); g.moveTo(q, 0); g.lineTo(q, 256); g.stroke();
+    }
+    g.fillStyle = 'rgba(214,162,60,0.85)';
+    g.fillRect(0, 186, 256, 8);
+    g.fillStyle = 'rgba(70,150,220,0.7)';
+    g.fillRect(40, 26, 26, 10);
+    g.fillRect(150, 210, 46, 8);
+    for (let i = 0; i < 28; i++) {
+      g.fillStyle = 'rgba(48,58,82,0.6)';
+      g.fillRect(8 + rr() * 236, 8 + Math.floor(rr() * 4) * 64, 3, 3);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2, 2);
+    return t;
+  })();
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: hullPanelTex, bumpMap: hullPanelTex, bumpScale: 0.04, roughness: 0.32, metalness: 0.62, envMap: env, envMapIntensity: 1.05 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c2234, roughness: 0.42, metalness: 0.68, envMap: env, envMapIntensity: 0.8 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xd6a23c, roughness: 0.28, metalness: 0.88, envMap: env, envMapIntensity: 1.3 });
   const glowMat = new THREE.MeshStandardMaterial({ color: 0x9ff0ff, emissive: 0x4fd8ff, emissiveIntensity: 2.0, roughness: 0.2 });
@@ -325,7 +361,7 @@ export function createBlackholeScene(container, callbacks = {}) {
   // سپر/حلقهٔ کمکی جلوی کاوشگر
   const sensorRing = sp(new THREE.TorusGeometry(0.5, 0.035, 8, 24), glowMat, 0, 0, 1.85);
   void sensorRing;
-  ship.scale.setScalar(2.2);
+  ship.scale.setScalar(2.5);
 
   /* ---------- بسته‌های داده (۱۶ مهرهٔ مداری) ---------- */
   const beaconGeo = new THREE.OctahedronGeometry(1.15, 0);
@@ -426,8 +462,8 @@ export function createBlackholeScene(container, callbacks = {}) {
     wantYaw: Math.PI,
     el: 0.29,
     wantEl: 0.29,
-    dist: 122,
-    wantDist: 122,
+    dist: 102,
+    wantDist: 102,
     target: new THREE.Vector3(0, 2.5, 0),
     shake: 0,
     dragging: false,
@@ -532,8 +568,9 @@ export function createBlackholeScene(container, callbacks = {}) {
         dx /= len;
         dz /= len;
       } else {
-        dx = s.z / Math.max(1, Math.hypot(s.px, s.pz));
-        dz = -s.px / Math.max(1, Math.hypot(s.px, s.pz));
+        const rr0 = Math.max(1, Math.hypot(s.px, s.pz));
+        dx = s.pz / rr0;
+        dz = -s.px / rr0;
       }
     }
     s.vx += dx * PULSE_IMPULSE;
@@ -553,13 +590,14 @@ export function createBlackholeScene(container, callbacks = {}) {
     return { x: -Math.sin(y), z: -Math.cos(y) };
   }
   function cameraRight(fx, fz) {
-    return { x: fz, z: -fx };
+    // راستِ صفحه برای دوربین رو به مرکز (lookAt) برابر است با (−fz, fx)
+    return { x: -fz, z: fx };
   }
 
   function updateShip(dt) {
     const s = state;
     s.pulseCd = Math.max(0, s.pulseCd - dt);
-    s.energy = Math.min(1, s.energy + dt * 0.11);
+    s.energy = Math.min(1, s.energy + dt * 0.18);
     s.pulseAnim = damp(s.pulseAnim, 0, 4, dt);
     if (s.comboTimer > 0) {
       s.comboTimer -= dt;
@@ -594,7 +632,7 @@ export function createBlackholeScene(container, callbacks = {}) {
     s.vx += ax * dt;
     s.vz += az * dt;
     // میرایی فضایی ملایم برای کنترل آرکید
-    const drag = Math.exp(-0.28 * dt);
+    const drag = Math.exp(-0.34 * dt);
     s.vx *= drag;
     s.vz *= drag;
     s.px += s.vx * dt;
@@ -673,7 +711,7 @@ export function createBlackholeScene(container, callbacks = {}) {
     cam.el = damp(cam.el, cam.wantEl, 6, dt);
     cam.dist = damp(cam.dist, cam.wantDist, 5, dt);
     // در نمایشگرهای باریک، هدف دوربین پایین‌تر می‌رود تا سیاه‌چاله و کاوشگر بالای HUD بمانند
-    cam.target.y = camera.aspect < 0.85 ? -8.5 : 2.5;
+    cam.target.y = camera.aspect < 0.85 ? -12.5 : -4.5;
     const ce = Math.cos(cam.el);
     const px = cam.target.x + Math.sin(cam.yaw) * ce * cam.dist;
     const py = cam.target.y + Math.sin(cam.el) * cam.dist;
@@ -731,7 +769,7 @@ export function createBlackholeScene(container, callbacks = {}) {
   }
   function onWheel(e) {
     e.preventDefault();
-    cam.wantDist = clamp(cam.wantDist + clamp(e.deltaY, -120, 120) * 0.09, 78, 175);
+    cam.wantDist = clamp(cam.wantDist + clamp(e.deltaY, -120, 120) * 0.08, 66, 160);
   }
   dom.addEventListener('pointerdown', onPointerDown);
   dom.addEventListener('pointermove', onPointerMove);
@@ -777,8 +815,8 @@ export function createBlackholeScene(container, callbacks = {}) {
     cam.wantYaw = Math.PI;
     cam.el = 0.29;
     cam.wantEl = 0.29;
-    cam.dist = 122;
-    cam.wantDist = 122;
+    cam.dist = 102;
+    cam.wantDist = 102;
     cam.shake = 0;
     cam.dragging = false;
     ship.position.set(0, SHIP_Y, -START_R);
@@ -930,6 +968,16 @@ export function createBlackholeScene(container, callbacks = {}) {
     },
     getState() {
       return { ...buildSnapshot(), px: state.px, pz: state.pz, vx: state.vx, vz: state.vz, yaw: state.yaw, camYaw: cam.yaw };
+    },
+    getCameraBasis() {
+      camera.updateMatrixWorld();
+      const e = camera.matrixWorld.elements;
+      return {
+        pos: [e[12], e[13], e[14]],
+        right: [e[0], e[1], e[2]],
+        up: [e[4], e[5], e[6]],
+        forward: [-e[8], -e[9], -e[10]],
+      };
     },
     dispose() {
       disposed = true;

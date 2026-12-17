@@ -176,7 +176,7 @@ function AliensHelpModal({ onClose }) {
           <ul className="tip-list s-help-list">
             <li><span><strong>حرکت:</strong> W / ↑ جلو، S / ↓ عقب، A / D چپ و راست (نسبت به دوربین).</span></li>
             <li><span><strong>نشانه‌گیری و شلیک:</strong> ماوس را روی دشمن یا کندو ببر و کلیک چپ را نگه دار؛ یا Space را نگه دار. نشانه‌گیری به هدف نزدیک نشانه قفل می‌شود.</span></li>
-            <li><span><strong>دَش:</strong> Shift (یا دکمهٔ دَش) یک حرکت سریع با ۰٫۱۷ ثانیه مصونیت است؛ ۱٫۸ ثانیه زمان بازیابی دارد.</span></li>
+            <li><span><strong>دَش:</strong> Shift (یا دکمهٔ دَش) یک حرکت سریع با ۰٫۲ ثانیه مصونیت است؛ ۱٫۶ ثانیه زمان بازیابی دارد.</span></li>
             <li><span><strong>موبایل:</strong> اهرمک سمت چپ حرکت، دکمهٔ بزرگ سمت راست شلیک خودکار و دکمهٔ کوچک‌تر دَش است.</span></li>
           </ul>
         </div>
