@@ -1176,3 +1176,71 @@
 .stp-ship {
   animation: floatY 3.4s ease-in-out infinite;
 }
+
+/* ---------- انیمیشن‌های پیش‌نمایش نبرد بیگانگان ---------- */
+
+.ap-alien {
+  animation: apBob 2.8s ease-in-out infinite;
+}
+.ap-alien--slow {
+  animation-duration: 3.6s;
+}
+@keyframes apBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.ap-bolt {
+  animation: apBolt 1.15s linear infinite;
+  transform-box: fill-box;
+}
+@keyframes apBolt {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.6);
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(82px, -10px) scale(1.15);
+  }
+}
+.ap-flame {
+  animation: apFlame 0.45s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: top center;
+}
+@keyframes apFlame {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scaleY(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.12);
+  }
+}
+.ap-planet {
+  animation: apPlanet 7s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes apPlanet {
+  0%,
+  100% {
+    transform: rotate(-16deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-16deg) translateY(-3px);
+  }
+}

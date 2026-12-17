@@ -31,6 +31,10 @@ const GAME_ROUTES = {
     title: 'بال‌های کیوان',
     component: lazy(() => import('./games/saturn/SaturnGame.jsx')),
   },
+  aliens: {
+    title: 'نبرد بیگانگان',
+    component: lazy(() => import('./games/aliens/AliensGame.jsx')),
+  },
 };
 
 const BASE_TITLE = 'رصدخانه بازی‌ها | بازی‌های آموزشی نجوم';

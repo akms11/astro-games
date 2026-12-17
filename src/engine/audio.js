@@ -345,3 +345,63 @@ export function stopEngine() {
   }
   engineNodes = null;
 }
+
+/* ============================================================
+   افکت‌های تازه: نمونه‌برداری ماه، نبرد بیگانگان
+============================================================ */
+
+Object.assign(sounds, {
+  sample: () => play((ac) => {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      tone(ac, { freq: f, type: 'triangle', dur: 0.16, gain: 0.06, when: i * 0.055, release: 0.16 });
+      tone(ac, { freq: f * 2, type: 'sine', dur: 0.1, gain: 0.025, when: i * 0.055 + 0.02 });
+    });
+    noise(ac, { dur: 0.35, gain: 0.02, freq: 3200, sweepTo: 6500, q: 1.1, when: 0.16 });
+  }),
+  discover: () => play((ac) => {
+    chord(ac, [659.25, 880, 1108.73], { type: 'sine', dur: 0.22, gain: 0.04, step: 0.07 });
+  }),
+  laser: () => play((ac) => {
+    tone(ac, { freq: 1650, type: 'sawtooth', dur: 0.085, gain: 0.028, slideTo: 320, lowpass: 2600, release: 0.04 });
+    tone(ac, { freq: 2400, type: 'square', dur: 0.045, gain: 0.012, slideTo: 800, lowpass: 3200, release: 0.03 });
+  }),
+  enemyHit: () => play((ac) => {
+    noise(ac, { dur: 0.07, gain: 0.035, freq: 1800, sweepTo: 700, q: 0.9 });
+    tone(ac, { freq: 520, type: 'triangle', dur: 0.06, gain: 0.025, slideTo: 260 });
+  }),
+  enemyDie: () => play((ac) => {
+    noise(ac, { dur: 0.34, gain: 0.07, freq: 1400, sweepTo: 160, q: 0.7 });
+    tone(ac, { freq: 260, type: 'sawtooth', dur: 0.28, gain: 0.05, slideFrom: 420, slideTo: 70, lowpass: 900, release: 0.12 });
+    tone(ac, { freq: 880, type: 'sine', dur: 0.12, gain: 0.02, slideTo: 1320, when: 0.05 });
+  }),
+  alienShoot: () => play((ac) => {
+    tone(ac, { freq: 640, type: 'square', dur: 0.14, gain: 0.03, slideTo: 220, lowpass: 1400, release: 0.06 });
+  }),
+  hurt: () => play((ac) => {
+    tone(ac, { freq: 180, type: 'sawtooth', dur: 0.2, gain: 0.08, slideTo: 70, lowpass: 700, release: 0.12 });
+    noise(ac, { dur: 0.2, gain: 0.06, freq: 700, sweepTo: 180, q: 0.8 });
+  }),
+  dash: () => play((ac) => {
+    noise(ac, { dur: 0.22, gain: 0.05, freq: 600, sweepTo: 3400, q: 0.7 });
+    tone(ac, { freq: 320, type: 'triangle', dur: 0.16, gain: 0.035, slideTo: 900 });
+  }),
+  waveStart: () => play((ac) => {
+    tone(ac, { freq: 146.83, type: 'sawtooth', dur: 0.5, gain: 0.06, lowpass: 700, release: 0.25 });
+    tone(ac, { freq: 220, type: 'sawtooth', dur: 0.55, gain: 0.05, lowpass: 900, when: 0.14, release: 0.25 });
+    tone(ac, { freq: 293.66, type: 'triangle', dur: 0.6, gain: 0.05, when: 0.28, release: 0.3 });
+  }),
+  bossRoar: () => play((ac) => {
+    tone(ac, { freq: 72, type: 'sawtooth', dur: 1.0, gain: 0.1, slideFrom: 130, slideTo: 48, lowpass: 520, release: 0.3 });
+    tone(ac, { freq: 108, type: 'square', dur: 0.9, gain: 0.05, slideFrom: 190, slideTo: 60, lowpass: 600, release: 0.3 });
+    noise(ac, { dur: 0.9, gain: 0.06, freq: 320, sweepTo: 110, q: 0.8 });
+  }),
+  bossDie: () => play((ac) => {
+    noise(ac, { dur: 1.2, gain: 0.1, freq: 1800, sweepTo: 80, q: 0.6 });
+    tone(ac, { freq: 90, type: 'sawtooth', dur: 1.1, gain: 0.09, slideTo: 34, lowpass: 500, release: 0.4 });
+    chord(ac, [523.25, 659.25, 783.99, 1046.5, 1318.5], { type: 'triangle', dur: 0.26, gain: 0.06, step: 0.08, when: 0.5 });
+  }),
+  heal: () => play((ac) => {
+    tone(ac, { freq: 587.33, type: 'sine', dur: 0.14, gain: 0.05, slideTo: 880 });
+    tone(ac, { freq: 880, type: 'sine', dur: 0.18, gain: 0.04, slideTo: 1174.66, when: 0.09 });
+  }),
+});

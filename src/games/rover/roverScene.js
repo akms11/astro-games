@@ -1,5 +1,5 @@
-// صحنهٔ سه‌بعدی «ماه‌نورد»: سطح ماه با دهانه‌ها و تپه‌ها، ماه‌نورد سوم‌شخص، کریستال‌های یخی،
-// چرخهٔ شب و روز با خورشید متحرک، زمین در آسمان، چراغ‌های جلوی خودرو در شب و افکت‌های ذره‌ای
+// صحنهٔ سه‌بعدی «ماه‌نورد»: پهنهٔ بزرگ ماه با ۳۰ دهانهٔ نام‌دار، ۱۰ مأموریت نمونه‌برداری،
+// ماه‌نورد سوم‌شخص، کریستال‌های یخی، چرخهٔ شب و روز، زمین در آسمان و برچسب‌های سه‌بعدی دهانه‌ها
 
 import * as THREE from 'three';
 import {
@@ -12,79 +12,21 @@ import {
   disposeScene,
   disposeRenderer,
 } from '../../engine/three.js';
-import {
-  makeEarthTextures,
-  makeGlowTexture,
-  makeHaloTexture,
-} from '../../engine/textures.js';
+import { makeParticleSystem, makeEnvironment } from '../../engine/particles.js';
+import { makeEarthTextures, makeGlowTexture, makeHaloTexture } from '../../engine/textures.js';
 import { sounds, startEngine, updateEngine, stopEngine } from '../../engine/audio.js';
 import { clamp, damp } from '../../utils/math.js';
-import { mulberry32, gaussian } from '../../utils/noise.js';
+import { mulberry32 } from '../../utils/noise.js';
+import { CRATERS, CRATER_BY_ID, MARIA, ROVER_MISSIONS, WORLD_HALF, WORLD_BOUND } from './roverData.js';
 
 const TAU = Math.PI * 2;
-const DAY_LENGTH = 110; // ثانیه برای یک چرخهٔ کامل شبانه‌روز
-const TOTAL_CRYSTALS = 24;
-const BOUND_R = 101;
+const DAY_LENGTH = 150; // ثانیه برای یک چرخهٔ کامل شبانه‌روز
+const MAX_CRYSTALS = 24;
+const MAX_PODS = 4;
+const EDGE_START = 236;
+const EDGE_SPAN = 42;
+const BOUND = WORLD_BOUND - 5;
 const UP = new THREE.Vector3(0, 1, 0);
-
-/* ============================================================
-   ارتفاع‌سنج رویه‌ای سطح ماه
-============================================================ */
-const CRATERS = [
-  { x: 26, z: -18, r: 10, d: 2.3 },
-  { x: -34, z: 22, r: 14, d: 3.0 },
-  { x: 12, z: 44, r: 8, d: 1.8 },
-  { x: -18, z: -46, r: 11, d: 2.5 },
-  { x: 58, z: 30, r: 16, d: 3.3 },
-  { x: -64, z: -24, r: 13, d: 2.7 },
-  { x: 44, z: -62, r: 9, d: 2.0 },
-  { x: -44, z: 66, r: 12, d: 2.4 },
-  { x: 0, z: -10, r: 4.6, d: 0.85 },
-  { x: 78, z: -30, r: 10, d: 2.1 },
-  { x: -82, z: 44, r: 11, d: 2.3 },
-  { x: 30, z: 84, r: 9, d: 1.9 },
-  { x: -20, z: -86, r: 10, d: 2.2 },
-  { x: 86, z: 62, r: 8, d: 1.7 },
-];
-
-export function terrainHeight(x, z) {
-  let h =
-    Math.sin(x * 0.045) * 1.25 +
-    Math.cos(z * 0.05) * 1.1 +
-    Math.sin((x + z) * 0.028) * 1.9 +
-    Math.cos((x - z) * 0.037) * 0.9;
-  h += Math.sin(x * 0.11 + 1.3) * 0.45 + Math.cos(z * 0.13 + 0.4) * 0.4;
-  h += Math.sin(x * 0.23) * Math.cos(z * 0.19) * 0.12;
-  for (let i = 0; i < CRATERS.length; i++) {
-    const c = CRATERS[i];
-    const dx = x - c.x;
-    const dz = z - c.z;
-    const d = Math.sqrt(dx * dx + dz * dz);
-    if (d < c.r * 1.4) {
-      const t = d / c.r;
-      const bowl = t < 1 ? -c.d * Math.pow(1 - t * t, 1.6) : 0;
-      const rim = c.d * 0.34 * Math.exp(-Math.pow((t - 1) / 0.22, 2));
-      h += bowl + rim;
-    }
-  }
-  const r = Math.hypot(x, z);
-  if (r > 96) {
-    // حلقهٔ کوه‌های پیرامونی با ارتفاع محدود (بدون قله‌های غول‌آسا در گوشه‌ها)
-    const k = clamp((r - 96) / 26, 0, 1);
-    const prof = k * k * (3 - 2 * k);
-    const az = Math.atan2(z, x);
-    const vary = 14 + Math.sin(az * 5 + 0.7) * 3.2 + Math.sin(az * 11 + 2.1) * 1.6 + Math.sin(az * 23 + 0.3) * 0.7;
-    h += prof * vary + k * 1.2;
-  }
-  return h;
-}
-
-function terrainNormal(x, z, out) {
-  const e = 0.85;
-  const hx = (terrainHeight(x + e, z) - terrainHeight(x - e, z)) / (2 * e);
-  const hz = (terrainHeight(x, z + e) - terrainHeight(x, z - e)) / (2 * e);
-  return out.set(-hx, 1, -hz).normalize();
-}
 
 const smoothstep = (e0, e1, x) => {
   const t = clamp((x - e0) / (e1 - e0), 0, 1);
@@ -92,26 +34,119 @@ const smoothstep = (e0, e1, x) => {
 };
 
 /* ============================================================
+   دهانه‌های کوچک تصادفی (فقط برای بافت طبیعی‌تر سطح)
+============================================================ */
+const SMALL_CRATERS = (() => {
+  const rand = mulberry32(4242);
+  const out = [];
+  let guard = 0;
+  while (out.length < 64 && guard < 2200) {
+    guard++;
+    const x = (rand() * 2 - 1) * 262;
+    const z = (rand() * 2 - 1) * 262;
+    if (Math.hypot(x, z) < 16) continue;
+    if (CRATERS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r * 1.3 + 5)) continue;
+    if (out.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 7)) continue;
+    out.push({ x, z, r: 2.4 + rand() * 5.4, d: 0.4 + rand() * 0.95 });
+  }
+  return out;
+})();
+
+/* ============================================================
+   ارتفاع‌سنج رویه‌ای پهنهٔ ماه
+============================================================ */
+export function terrainHeight(x, z) {
+  let h =
+    Math.sin(x * 0.019) * 1.7 +
+    Math.cos(z * 0.023) * 1.5 +
+    Math.sin((x + z) * 0.012 + 1.2) * 2.2 +
+    Math.cos((x - z) * 0.015) * 1.3 +
+    Math.sin(x * 0.058 + 1.3) * 0.62 +
+    Math.cos(z * 0.066 + 0.4) * 0.55 +
+    Math.sin(x * 0.14) * Math.cos(z * 0.12) * 0.26;
+
+  for (let i = 0; i < CRATERS.length; i++) {
+    const c = CRATERS[i];
+    const dx = x - c.x;
+    const dz = z - c.z;
+    const rMax = c.r * 1.45;
+    if (dx > rMax || dx < -rMax || dz > rMax || dz < -rMax) continue;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d < rMax) {
+      const t = d / c.r;
+      const depth = c.d * 1.18;
+      const bowl = t < 1 ? -depth * Math.pow(1 - t * t, 1.55) : 0;
+      const rim = depth * 0.4 * Math.exp(-Math.pow((t - 1) / 0.2, 2));
+      // قلهٔ مرکزی دهانه‌های بزرگ
+      const peak = c.r > 12 ? depth * 0.22 * Math.exp(-Math.pow(t / 0.17, 2)) : 0;
+      h += bowl + rim + peak;
+    }
+  }
+  for (let i = 0; i < SMALL_CRATERS.length; i++) {
+    const c = SMALL_CRATERS[i];
+    const dx = x - c.x;
+    const dz = z - c.z;
+    const rMax = c.r * 1.3;
+    if (dx > rMax || dx < -rMax || dz > rMax || dz < -rMax) continue;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d < rMax) {
+      const t = d / c.r;
+      const bowl = t < 1 ? -c.d * Math.pow(1 - t * t, 1.5) : 0;
+      const rim = c.d * 0.32 * Math.exp(-Math.pow((t - 1) / 0.24, 2));
+      h += bowl + rim;
+    }
+  }
+  // رشته‌کوه‌های پیرامونی در لبه‌های مربع پهنه
+  const edge = Math.max(Math.abs(x), Math.abs(z));
+  if (edge > EDGE_START) {
+    const k = clamp((edge - EDGE_START) / EDGE_SPAN, 0, 1);
+    const prof = k * k * (3 - 2 * k);
+    const along = Math.abs(x) > Math.abs(z) ? z : x;
+    const vary =
+      15 +
+      Math.sin(along * 0.042 + 0.7) * 3.6 +
+      Math.sin(along * 0.12 + 2.1) * 1.9 +
+      Math.sin(along * 0.29 + 0.5) * 0.8 +
+      Math.sin(along * 0.066 + (x + z) * 0.01) * 2.2;
+    h += prof * vary + k * 2.2;
+  }
+  return h;
+}
+
+function terrainNormal(x, z, out) {
+  const e = 0.95;
+  const hx = (terrainHeight(x + e, z) - terrainHeight(x - e, z)) / (2 * e);
+  const hz = (terrainHeight(x, z + e) - terrainHeight(x, z - e)) / (2 * e);
+  return out.set(-hx, 1, -hz).normalize();
+}
+
+/* ============================================================
    ساخت صحنه
 ============================================================ */
 export function createRoverScene(container, callbacks = {}) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x0a1020, 0.0034);
+  scene.fog = new THREE.FogExp2(0x0a1020, 0.00155);
 
-  const camera = new THREE.PerspectiveCamera(55, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 1400);
+  const camera = new THREE.PerspectiveCamera(55, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 2600);
   const renderer = createRenderer(container);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const { composer, bloom } = createComposer(renderer, scene, camera, {
-    strength: 0.42,
+    strength: 0.4,
     radius: 0.5,
-    threshold: 0.86,
+    threshold: 0.9,
   });
 
-  /* ---------- بافت‌ها ---------- */
+  /* ---------- بافت‌ها و محیط ---------- */
   const glowTex = makeGlowTexture(128);
   const haloTex = makeHaloTexture(256);
   const earthTex = makeEarthTextures();
+  const env = makeEnvironment(renderer, {
+    top: '#08122e',
+    horizon: '#8fb2e8',
+    bottom: '#2a2d36',
+    sun: '#fff4d8',
+  });
 
   /* ---------- آسمان ---------- */
   const skyUniforms = {
@@ -139,46 +174,43 @@ export function createRoverScene(container, callbacks = {}) {
       void main() {
         vec3 dir = normalize(vDir);
         float h = clamp(dir.y, -0.25, 1.0);
-        vec3 dayZ = vec3(0.022, 0.055, 0.17);
-        vec3 dayH = vec3(0.2, 0.3, 0.54);
-        vec3 nightZ = vec3(0.003, 0.005, 0.018);
-        vec3 nightH = vec3(0.012, 0.02, 0.055);
+        vec3 dayZ = vec3(0.02, 0.052, 0.17);
+        vec3 dayH = vec3(0.19, 0.29, 0.54);
+        vec3 nightZ = vec3(0.002, 0.004, 0.015);
+        vec3 nightH = vec3(0.01, 0.017, 0.05);
         vec3 zc = mix(nightZ, dayZ, uDayK);
         vec3 hc = mix(nightH, dayH, uDayK);
         vec3 col = mix(hc, zc, pow(smoothstep(0.0, 0.8, h), 0.55));
         float sd = max(dot(dir, uSunDir), 0.0);
-        // درخشش نارنجی غروب و طلوع نزدیک افق و سمت خورشید
-        col += vec3(1.0, 0.4, 0.16) * pow(sd, 3.0) * (0.32 * uTwilight) * (1.0 - smoothstep(0.0, 0.5, h));
-        // هالهٔ خورشید
+        col += vec3(1.0, 0.4, 0.16) * pow(sd, 3.0) * (0.34 * uTwilight) * (1.0 - smoothstep(0.0, 0.5, h));
         col += vec3(1.0, 0.78, 0.5) * pow(sd, 48.0) * (0.62 * uDayK + 0.22);
-        // مه افق
         col += vec3(0.12, 0.19, 0.34) * exp(-pow(h / 0.06, 2.0)) * (0.14 + 0.34 * uDayK);
         if (dir.y < 0.0) {
-          vec3 below = vec3(0.016, 0.02, 0.036) + hc * 0.22 * uDayK;
+          vec3 below = vec3(0.014, 0.018, 0.032) + hc * 0.22 * uDayK;
           col = mix(col, below, smoothstep(0.0, -0.16, dir.y));
         }
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(650, 40, 24), skyMat);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1200, 40, 24), skyMat);
   skyDome.renderOrder = -10;
   scene.add(skyDome);
 
-  const field = createStarfield({ count: 2100, rMin: 320, rMax: 560, size: 2.2, opacity: 1, seed: 61 });
+  const field = createStarfield({ count: 2600, rMin: 520, rMax: 1000, size: 2.5, opacity: 1, seed: 61 });
   field.material.fog = false;
   scene.add(field.points);
-  const milky = createMilkyWay({ count: 2300, rMin: 360, rMax: 580, size: 1.8, opacity: 0.55, seed: 67, tilt: [1.02, 0.4, 0.42] });
+  const milky = createMilkyWay({ count: 2600, rMin: 600, rMax: 1040, size: 2.1, opacity: 0.55, seed: 67, tilt: [1.02, 0.4, 0.42] });
   milky.material.fog = false;
   scene.add(milky.group);
   const nebula = createNebula({
     textures: { halo: haloTex },
     seed: 23,
-    radius: 430,
+    radius: 860,
     configs: [
-      { color: 0x4f56d8, scale: 360, opacity: 0.1, pos: [-260, 160, -380] },
-      { color: 0x1f86c0, scale: 320, opacity: 0.09, pos: [300, 100, -330] },
-      { color: 0x9a3f96, scale: 260, opacity: 0.06, pos: [80, 260, 360] },
+      { color: 0x4f56d8, scale: 660, opacity: 0.1, pos: [-480, 300, -700] },
+      { color: 0x1f86c0, scale: 580, opacity: 0.09, pos: [560, 190, -620] },
+      { color: 0x9a3f96, scale: 480, opacity: 0.06, pos: [140, 470, 660] },
     ],
   });
   nebula.traverse((o) => {
@@ -188,14 +220,30 @@ export function createRoverScene(container, callbacks = {}) {
 
   // خورشید در آسمان
   const sunDisc = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: glowTex, color: 0xfff2cc, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xfff2cc,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    })
   );
-  sunDisc.scale.setScalar(95);
+  sunDisc.scale.setScalar(150);
   scene.add(sunDisc);
   const sunCore = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 1,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    })
   );
-  sunCore.scale.setScalar(34);
+  sunCore.scale.setScalar(52);
   scene.add(sunCore);
 
   // زمین در آسمان ماه
@@ -207,115 +255,166 @@ export function createRoverScene(container, callbacks = {}) {
     sunDirection: [1, 1, 0],
     nightBoost: 1.6,
   });
-  const earthSky = new THREE.Mesh(new THREE.SphereGeometry(19, 48, 36), earthMat);
-  earthSky.position.copy(earthDir).multiplyScalar(430);
+  const earthSky = new THREE.Mesh(new THREE.SphereGeometry(30, 48, 36), earthMat);
+  earthSky.position.copy(earthDir).multiplyScalar(760);
   scene.add(earthSky);
   const earthGlow = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: haloTex, color: 0x4a9cff, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+    new THREE.SpriteMaterial({
+      map: haloTex,
+      color: 0x4a9cff,
+      transparent: true,
+      opacity: 0.32,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    })
   );
   earthGlow.position.copy(earthSky.position);
-  earthGlow.scale.setScalar(84);
+  earthGlow.scale.setScalar(132);
   scene.add(earthGlow);
 
   /* ---------- نورها ---------- */
   const sunLight = new THREE.DirectionalLight(0xfff2dc, 2.6);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(1024, 1024);
-  sunLight.shadow.camera.left = -26;
-  sunLight.shadow.camera.right = 26;
-  sunLight.shadow.camera.top = 26;
-  sunLight.shadow.camera.bottom = -26;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.camera.left = -36;
+  sunLight.shadow.camera.right = 36;
+  sunLight.shadow.camera.top = 36;
+  sunLight.shadow.camera.bottom = -36;
   sunLight.shadow.camera.near = 1;
-  sunLight.shadow.camera.far = 180;
-  sunLight.shadow.bias = -0.0008;
+  sunLight.shadow.camera.far = 230;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.normalBias = 0.035;
   scene.add(sunLight);
   scene.add(sunLight.target);
   const hemi = new THREE.HemisphereLight(0x9fb8e8, 0x3c414c, 0.75);
   scene.add(hemi);
-  // روشنایی کم‌رنگ شبانه از سمت زمین (بازتاب زمین‌تاب)
   const nightFill = new THREE.DirectionalLight(0x6f8fff, 0);
-  nightFill.position.copy(earthDir).multiplyScalar(100);
+  nightFill.position.copy(earthDir).multiplyScalar(120);
   scene.add(nightFill);
 
   /* ---------- سطح ماه ---------- */
-  const TERRAIN_SIZE = 260;
-  const SEG = 190;
+  const TERRAIN_SIZE = 580;
+  const SEG = 226;
   const terrainGeo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, SEG, SEG);
   terrainGeo.rotateX(-Math.PI / 2);
   {
     const pos = terrainGeo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
     const rand = mulberry32(777);
+    const col = { r: 0, g: 0, b: 0 };
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
       const y = terrainHeight(x, z);
       pos.setY(i, y);
-      // رنگ‌آمیزی بر پایهٔ ارتفاع و دهانه‌ها
-      let shade = 0.5 + 0.075 * Math.sin(x * 0.21) * Math.cos(z * 0.17) + Math.sin(x * 0.55 + z * 0.4) * 0.03 + (rand() - 0.5) * 0.06 + y * 0.013;
-      let tintB = 0.02;
+      let shade =
+        0.5 +
+        0.075 * Math.sin(x * 0.09) * Math.cos(z * 0.075) +
+        Math.sin(x * 0.24 + z * 0.18) * 0.028 +
+        (rand() - 0.5) * 0.06 +
+        y * 0.006;
+      let tintB = 0.012;
+      // دریاها: دشت‌های بازالتی تیره‌تر با ته‌رنگ آبی
+      for (let m = 0; m < MARIA.length; m++) {
+        const ma = MARIA[m];
+        const md = Math.hypot(x - ma.x, z - ma.z) / ma.radius;
+        if (md < 1.12) {
+          const k = smoothstep(1.12, 0.72, md);
+          shade -= 0.095 * k;
+          tintB += 0.035 * k;
+        }
+      }
       for (let c = 0; c < CRATERS.length; c++) {
         const cr = CRATERS[c];
         const d = Math.hypot(x - cr.x, z - cr.z);
         const t = d / cr.r;
-        if (t < 1.05) {
-          shade -= 0.1 * (1 - t * t);
-          tintB += 0.015 * (1 - t * t);
-        } else if (t < 1.5) {
-          shade += 0.09 * Math.exp(-Math.pow((t - 1) / 0.2, 2));
+        if (t < 1.08) {
+          shade -= 0.115 * (1 - t * t);
+          tintB += 0.016 * (1 - t * t);
+          if (t < 0.24 && cr.r > 12) shade += 0.05 * (1 - t / 0.24);
+        } else if (t < 1.55) {
+          shade += 0.1 * Math.exp(-Math.pow((t - 1) / 0.2, 2));
         }
       }
-      shade = clamp(shade, 0.26, 0.8);
-      // تبدیل تقریبی به فضای خطی رنگ تا سطح ماه واقعی‌تر و کنتراست‌دارتر باشد
+      for (let c = 0; c < SMALL_CRATERS.length; c++) {
+        const cr = SMALL_CRATERS[c];
+        const d = Math.hypot(x - cr.x, z - cr.z);
+        const t = d / cr.r;
+        if (t < 1.05) shade -= 0.055 * (1 - t * t);
+        else if (t < 1.5) shade += 0.045 * Math.exp(-Math.pow((t - 1) / 0.22, 2));
+      }
+      shade = clamp(shade, 0.24, 0.82);
       const lin = Math.pow(shade, 2.15) * 0.95;
-      colors[i * 3] = Math.min(1, lin * 0.97);
-      colors[i * 3 + 1] = Math.min(1, lin * 0.99);
-      colors[i * 3 + 2] = Math.min(1, lin * 1.06 + tintB * 0.22);
+      col.r = Math.min(1, lin * 0.97);
+      col.g = Math.min(1, lin * 0.99);
+      col.b = Math.min(1, lin * 1.06 + tintB * 0.24);
+      colors[i * 3] = col.r;
+      colors[i * 3 + 1] = col.g;
+      colors[i * 3 + 2] = col.b;
     }
     terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     terrainGeo.computeVertexNormals();
   }
-  // بافت ریز سنگ‌ریزه برای سطح
+  // بافت ریز سنگ‌ریزه و برجستگی سطح
   const regolith = (() => {
     const c = document.createElement('canvas');
-    c.width = 256; c.height = 256;
+    c.width = 512;
+    c.height = 512;
     const g = c.getContext('2d');
     const rr = mulberry32(99);
-    g.fillStyle = '#d0d0d0';
-    g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 520; i++) {
-      const x = rr() * 256, y = rr() * 256, r = 1 + rr() * 5;
-      const v = Math.round(175 + rr() * 80);
-      g.fillStyle = `rgba(${v},${v},${v},${0.18 + rr() * 0.25})`;
-      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#cfcfcf';
+    g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 2200; i++) {
+      const x = rr() * 512;
+      const y = rr() * 512;
+      const r = 0.8 + rr() * 4.4;
+      const v = Math.round(170 + rr() * 85);
+      g.fillStyle = `rgba(${v},${v},${v},${0.16 + rr() * 0.24})`;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
     }
-    for (let i = 0; i < 26; i++) {
-      const x = rr() * 256, y = rr() * 256, r = 5 + rr() * 11;
-      g.strokeStyle = `rgba(132,134,142,${0.1 + rr() * 0.12})`;
-      g.lineWidth = 1.1;
-      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = 'rgba(96,100,110,0.07)';
-      g.beginPath(); g.arc(x, y, r * 0.85, 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < 55; i++) {
+      const x = rr() * 512;
+      const y = rr() * 512;
+      const r = 6 + rr() * 20;
+      g.strokeStyle = `rgba(120,122,132,${0.1 + rr() * 0.1})`;
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = 'rgba(88,92,104,0.07)';
+      g.beginPath();
+      g.arc(x, y, r * 0.85, 0, Math.PI * 2);
+      g.fill();
     }
     const tx = new THREE.CanvasTexture(c);
     tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
-    tx.repeat.set(34, 34);
-    tx.anisotropy = 4;
+    tx.repeat.set(58, 58);
+    tx.anisotropy = 8;
     tx.colorSpace = THREE.SRGBColorSpace;
     return tx;
   })();
   const terrain = new THREE.Mesh(
     terrainGeo,
-    new THREE.MeshStandardMaterial({ vertexColors: true, map: regolith, roughness: 0.97, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      map: regolith,
+      bumpMap: regolith,
+      bumpScale: 0.55,
+      roughness: 0.97,
+      metalness: 0.02,
+    })
   );
   terrain.receiveShadow = true;
   scene.add(terrain);
 
-  // سنگ‌های پراکنده روی سطح ماه
+  // سنگ‌ها و صخره‌های پراکنده روی سطح ماه
   {
-    const rockGeo = new THREE.IcosahedronGeometry(1, 0);
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x8d9199, roughness: 0.95, metalness: 0.02, flatShading: true });
-    const rockCount = 90;
+    const rockGeo = new THREE.IcosahedronGeometry(1, 1);
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x8d9199, roughness: 0.94, metalness: 0.02, flatShading: true });
+    const rockCount = 330;
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
     rocks.castShadow = true;
     rocks.receiveShadow = true;
@@ -326,21 +425,22 @@ export function createRoverScene(container, callbacks = {}) {
     const sc = new THREE.Vector3();
     const pp = new THREE.Vector3();
     const col = new THREE.Color();
-    let placed = 0, guard = 0;
-    while (placed < rockCount && guard < 1500) {
+    let placed = 0;
+    let guard = 0;
+    while (placed < rockCount && guard < 6000) {
       guard++;
-      const r = 12 + Math.sqrt(rr()) * 86;
-      const a = rr() * TAU;
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const size = 0.22 + Math.pow(rr(), 2.4) * 1.15;
-      if (Math.hypot(x - 0, z - 6) < 8) continue;
-      pp.set(x, terrainHeight(x, z) + size * 0.25, z);
+      const x = (rr() * 2 - 1) * (WORLD_HALF - 14);
+      const z = (rr() * 2 - 1) * (WORLD_HALF - 14);
+      if (Math.hypot(x, z) < 10) continue;
+      if (CRATERS.some((c) => Math.hypot(x - c.x, z - c.z) < Math.min(c.r * 0.4, 9))) continue;
+      const size = 0.24 + Math.pow(rr(), 2.5) * 1.5;
+      pp.set(x, terrainHeight(x, z) + size * 0.22, z);
       eul.set(rr() * TAU, rr() * TAU, rr() * TAU);
       q.setFromEuler(eul);
       sc.set(size * (0.8 + rr() * 0.5), size * (0.55 + rr() * 0.45), size * (0.8 + rr() * 0.5));
       m4.compose(pp, q, sc);
       rocks.setMatrixAt(placed, m4);
-      const v = 0.42 + rr() * 0.2;
+      const v = 0.4 + rr() * 0.22;
       col.setRGB(v, v * 1.01, v * 1.06);
       rocks.setColorAt(placed, col);
       placed++;
@@ -354,117 +454,127 @@ export function createRoverScene(container, callbacks = {}) {
   /* ---------- ماه‌نورد ---------- */
   const rover = new THREE.Group();
   scene.add(rover);
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe9edf4, roughness: 0.38, metalness: 0.55 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a2130, roughness: 0.6, metalness: 0.5 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9a43a, roughness: 0.36, metalness: 0.8 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe9edf4, roughness: 0.34, metalness: 0.6, envMap: env, envMapIntensity: 1.05 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a2130, roughness: 0.5, metalness: 0.6, envMap: env, envMapIntensity: 0.7 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9a43a, roughness: 0.3, metalness: 0.85, envMap: env, envMapIntensity: 1.35 });
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x10141c, roughness: 0.9, metalness: 0.2 });
-  const hubMat = new THREE.MeshStandardMaterial({ color: 0xb9c2d0, roughness: 0.35, metalness: 0.7 });
+  const hubMat = new THREE.MeshStandardMaterial({ color: 0xb9c2d0, roughness: 0.3, metalness: 0.8, envMap: env, envMapIntensity: 1.2 });
   const headMat = new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xffe6b0, emissiveIntensity: 0.5, roughness: 0.4 });
   const tailMat = new THREE.MeshStandardMaterial({ color: 0x5a0a0a, emissive: 0xff3b3b, emissiveIntensity: 0.35, roughness: 0.5 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x0b1a2c,
+    emissive: 0x2a7fc0,
+    emissiveIntensity: 0.45,
+    roughness: 0.12,
+    metalness: 0.7,
+    envMap: env,
+    envMapIntensity: 1.4,
+  });
+  const solarMat = new THREE.MeshStandardMaterial({
+    color: 0x10265a,
+    roughness: 0.22,
+    metalness: 0.75,
+    emissive: 0x0a1b40,
+    emissiveIntensity: 0.3,
+    envMap: env,
+    envMapIntensity: 1.2,
+  });
+
+  const part = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, parent = rover, shadow = true) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, rz);
+    m.castShadow = shadow;
+    parent.add(m);
+    return m;
+  };
 
   // شاسی اصلی
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.42, 3.8), bodyMat);
-  chassis.position.y = 0.86;
-  chassis.castShadow = true;
-  rover.add(chassis);
-  const belly = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.3, 3.2), darkMat);
-  belly.position.y = 0.62;
-  belly.castShadow = true;
-  rover.add(belly);
-  // سپر جلو و عقب
-  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.28, 0.32), goldMat);
-  bumperF.position.set(0, 0.78, 1.98);
-  bumperF.castShadow = true;
-  rover.add(bumperF);
-  const bumperB = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.28, 0.3), darkMat);
-  bumperB.position.set(0, 0.78, -1.98);
-  bumperB.castShadow = true;
-  rover.add(bumperB);
+  part(new THREE.BoxGeometry(2.3, 0.42, 3.8), bodyMat, 0, 0.86, 0);
+  part(new THREE.BoxGeometry(2.0, 0.3, 3.2), darkMat, 0, 0.62, 0);
+  part(new THREE.CylinderGeometry(0.14, 0.14, 2.2, 10), darkMat, 0, 0.56, 0, 0, 0, Math.PI / 2);
+  part(new THREE.BoxGeometry(2.4, 0.28, 0.32), goldMat, 0, 0.78, 1.98);
+  part(new THREE.BoxGeometry(2.4, 0.28, 0.3), darkMat, 0, 0.78, -1.98);
+  // کابین و عرشه
+  part(new THREE.BoxGeometry(1.7, 0.34, 2.0), bodyMat, 0, 1.22, -0.15);
+  part(new THREE.BoxGeometry(1.15, 0.5, 1.0), bodyMat, 0, 1.56, 0.42);
+  part(new THREE.BoxGeometry(1.0, 0.24, 0.07), glassMat, 0, 1.6, 0.94);
+  // قاب شیشه جلو
+  part(new THREE.BoxGeometry(1.08, 0.05, 0.09), goldMat, 0, 1.74, 0.94, 0, 0, 0, rover, false);
+  // پنل خورشیدی تیره روی سقف با قاب طلایی
+  part(new THREE.BoxGeometry(1.55, 0.06, 1.5), solarMat, 0, 1.44, -0.72, -0.1, 0, 0);
+  [-0.78, 0.78].forEach((x) => part(new THREE.BoxGeometry(0.05, 0.075, 1.52), goldMat, x, 1.445, -0.72, -0.1, 0, 0, rover, false));
+  [-1.48, 0.02].forEach((z) => part(new THREE.BoxGeometry(1.58, 0.075, 0.05), goldMat, 0, 1.445 + (z + 0.72) * 0.1, z, -0.1, 0, 0, rover, false));
+  const gridMat = new THREE.MeshStandardMaterial({ color: 0x2b5ca8, roughness: 0.3, metalness: 0.5 });
+  [-0.36, -0.12, 0.12, 0.36].forEach((x) => part(new THREE.BoxGeometry(0.03, 0.02, 1.42), gridMat, x, 1.482, -0.72, -0.1, 0, 0, rover, false));
 
-  // کابین و پنل خورشیدی
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.34, 2.0), bodyMat);
-  deck.position.set(0, 1.22, -0.15);
-  deck.castShadow = true;
-  rover.add(deck);
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.5, 1.0), bodyMat);
-  cabin.position.set(0, 1.56, 0.42);
-  cabin.castShadow = true;
-  rover.add(cabin);
-  const visor = new THREE.Mesh(
-    new THREE.BoxGeometry(1.0, 0.24, 0.06),
-    new THREE.MeshStandardMaterial({ color: 0x0b1a2c, emissive: 0x2a7fc0, emissiveIntensity: 0.45, roughness: 0.15, metalness: 0.6 })
-  );
-  visor.position.set(0, 1.6, 0.94);
-  rover.add(visor);
-  // پنل خورشیدی تیره روی سقف
-  const panel = new THREE.Mesh(
-    new THREE.BoxGeometry(1.55, 0.06, 1.5),
-    new THREE.MeshStandardMaterial({ color: 0x10265a, roughness: 0.25, metalness: 0.7, emissive: 0x0a1b40, emissiveIntensity: 0.3 })
-  );
-  panel.position.set(0, 1.44, -0.72);
-  panel.rotation.x = -0.1;
-  rover.add(panel);
-
-  // دکل دوربین و بشقاب ارتباطی
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 1.25, 8), darkMat);
-  mast.position.set(0.52, 2.0, 0.86);
-  rover.add(mast);
-  const camHead = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.34), bodyMat);
-  camHead.position.set(0.52, 2.66, 0.9);
-  camHead.castShadow = true;
-  rover.add(camHead);
-  const lens = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.075, 0.075, 0.06, 12),
-    new THREE.MeshStandardMaterial({ color: 0x06101c, emissive: 0x35c8ff, emissiveIntensity: 0.8, roughness: 0.1 })
-  );
-  lens.rotation.x = Math.PI / 2;
-  lens.position.set(0.52, 2.66, 1.08);
-  rover.add(lens);
-  const dish = new THREE.Mesh(
-    new THREE.SphereGeometry(0.34, 16, 10, 0, TAU, 0, Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.4, metalness: 0.4, side: THREE.DoubleSide })
-  );
-  dish.position.set(-0.55, 1.95, -0.9);
-  dish.rotation.x = 0.9;
-  dish.rotation.z = 0.4;
-  rover.add(dish);
-  const dishPole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.7, 8), darkMat);
-  dishPole.position.set(-0.55, 1.58, -0.9);
-  rover.add(dishPole);
+  // دکل دوربین، لنز و بشقاب ارتباطی
+  part(new THREE.CylinderGeometry(0.055, 0.075, 1.25, 8), darkMat, 0.52, 2.0, 0.86);
+  part(new THREE.BoxGeometry(0.42, 0.26, 0.34), bodyMat, 0.52, 2.66, 0.9);
+  part(new THREE.CylinderGeometry(0.075, 0.075, 0.07, 14), new THREE.MeshStandardMaterial({ color: 0x06101c, emissive: 0x35c8ff, emissiveIntensity: 0.85, roughness: 0.1 }), 0.52, 2.66, 1.08, Math.PI / 2, 0, 0, rover, false);
+  part(new THREE.TorusGeometry(0.105, 0.022, 8, 16), goldMat, 0.52, 2.66, 1.09, 0, 0, 0, rover, false);
+  part(new THREE.SphereGeometry(0.34, 16, 10, 0, TAU, 0, Math.PI / 2), bodyMat, -0.55, 1.95, -0.9, 0.9, 0, 0.4);
+  part(new THREE.CylinderGeometry(0.045, 0.05, 0.7, 8), darkMat, -0.55, 1.58, -0.9);
+  part(new THREE.SphereGeometry(0.06, 8, 8), goldMat, -0.55, 2.08, -0.62, 0, 0, 0, rover, false);
 
   // چراغ خطر چشمک‌زن روی دکل
   const beaconMat = new THREE.MeshStandardMaterial({ color: 0xff9a3c, emissive: 0xff8a2a, emissiveIntensity: 1.6, roughness: 0.4 });
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), beaconMat);
-  beacon.position.set(0.52, 2.86, 0.82);
-  rover.add(beacon);
+  part(new THREE.SphereGeometry(0.085, 10, 10), beaconMat, 0.52, 2.86, 0.82, 0, 0, 0, rover, false);
+
+  // جعبهٔ نمونه‌ها، مولد گرما، پرچم و آنتن‌ها
+  part(new THREE.BoxGeometry(1.25, 0.24, 0.5), goldMat, 0, 1.53, -1.38);
+  [-0.36, 0, 0.36].forEach((x) => {
+    part(new THREE.CylinderGeometry(0.075, 0.075, 0.3, 10), hubMat, x, 1.72, -1.38, 0, 0, 0, rover, false);
+    part(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshStandardMaterial({ color: 0x8fe6ff, emissive: 0x4fcfff, emissiveIntensity: 1.2 }), x, 1.89, -1.38, 0, 0, 0, rover, false);
+  });
+  // مولد گرمای RTG با پره‌های خنک‌کننده
+  part(new THREE.CylinderGeometry(0.2, 0.2, 0.85, 12), darkMat, -1.0, 1.55, -1.25, 0, 0, Math.PI / 2);
+  part(new THREE.BoxGeometry(0.75, 0.06, 0.72), hubMat, -1.0, 1.55, -1.25, 0, 0, 0, rover, false);
+  part(new THREE.BoxGeometry(0.75, 0.72, 0.06), hubMat, -1.0, 1.55, -1.25, 0, 0, 0, rover, false);
+  // پرچم کوچک پشت ماه‌نورد
+  part(new THREE.CylinderGeometry(0.022, 0.03, 2.1, 6), hubMat, -1.02, 2.2, -1.78);
+  const flag = part(
+    new THREE.PlaneGeometry(0.62, 0.4),
+    new THREE.MeshStandardMaterial({ color: 0x7fd4ff, emissive: 0x2f7fd0, emissiveIntensity: 0.4, side: THREE.DoubleSide, roughness: 0.5 }),
+    -0.7,
+    2.98,
+    -1.78,
+    0,
+    Math.PI / 2,
+    0,
+    rover,
+    false
+  );
+  // آنتن شلاقی
+  part(new THREE.CylinderGeometry(0.014, 0.022, 1.9, 6), darkMat, 0.96, 2.5, -1.2, 0.12, 0, -0.08, rover, false);
+  part(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshStandardMaterial({ color: 0xff6b7a, emissive: 0xff6b7a, emissiveIntensity: 1.2 }), 0.92, 3.45, -1.32, 0, 0, 0, rover, false);
 
   // چراغ‌های جلو و عقب
   const headlights = [];
   [-0.72, 0.72].forEach((x) => {
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.08), headMat);
-    lamp.position.set(x, 0.92, 1.97);
-    rover.add(lamp);
-    const light = new THREE.SpotLight(0xfff0d0, 0, 42, 0.52, 0.55, 1.1);
+    part(new THREE.BoxGeometry(0.44, 0.2, 0.1), headMat, x, 0.92, 1.97, 0, 0, 0, rover, false);
+    part(new THREE.BoxGeometry(0.52, 0.27, 0.06), darkMat, x, 0.92, 1.93, 0, 0, 0, rover, false);
+    const light = new THREE.SpotLight(0xfff0d0, 0, 62, 0.55, 0.55, 1.05);
     light.position.set(x, 0.95, 2.0);
     const target = new THREE.Object3D();
-    target.position.set(x * 1.2, 0.1, 13);
+    target.position.set(x * 1.25, 0.1, 15);
     rover.add(target);
     light.target = target;
     rover.add(light);
     headlights.push(light);
   });
   [-0.78, 0.78].forEach((x) => {
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.06), tailMat);
-    lamp.position.set(x, 0.92, -1.97);
-    rover.add(lamp);
+    part(new THREE.BoxGeometry(0.38, 0.13, 0.07), tailMat, x, 0.92, -1.97, 0, 0, 0, rover, false);
   });
 
-  // چرخ‌ها: شش چرخ
+  // شش چرخ
   const WHEEL_R = 0.56;
   const wheelGeo = new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, 0.44, 20);
   wheelGeo.rotateZ(Math.PI / 2);
   const hubGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.47, 12);
   hubGeo.rotateZ(Math.PI / 2);
+  const hubCapGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.5, 8);
+  hubCapGeo.rotateZ(Math.PI / 2);
   const wheels = [];
   const wheelDefs = [
     [-1.24, 1.32, true],
@@ -479,12 +589,12 @@ export function createRoverScene(container, callbacks = {}) {
     pivot.position.set(x, WHEEL_R, z);
     const wheel = new THREE.Mesh(wheelGeo, tireMat);
     wheel.castShadow = true;
-    const hub = new THREE.Mesh(hubGeo, hubMat);
-    wheel.add(hub);
+    wheel.add(new THREE.Mesh(hubGeo, hubMat));
+    wheel.add(new THREE.Mesh(hubCapGeo, goldMat));
     pivot.add(wheel);
-    // گل‌گیر
-    const fender = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 1.15), bodyMat);
-    fender.position.set(0, 0.42, 0);
+    const fender = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.08, 1.2), bodyMat);
+    fender.position.set(0, 0.47, 0);
+    fender.castShadow = true;
     pivot.add(fender);
     rover.add(pivot);
     wheels.push({ pivot, wheel, steerable });
@@ -492,54 +602,42 @@ export function createRoverScene(container, callbacks = {}) {
 
   // شعلهٔ بوست پشت ماه‌نورد
   const boostFlame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.34, 2.2, 14, 1, true),
+    new THREE.ConeGeometry(0.36, 2.8, 14, 1, true),
     new THREE.MeshBasicMaterial({ color: 0x7fdcff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
   );
   boostFlame.rotation.x = -Math.PI / 2;
-  boostFlame.position.set(0, 0.86, -3.05);
+  boostFlame.position.set(0, 0.86, -3.4);
   boostFlame.visible = false;
   rover.add(boostFlame);
   const boostGlow = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: glowTex, color: 0x6fd6ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
   );
-  boostGlow.scale.setScalar(2.2);
-  boostGlow.position.set(0, 0.86, -2.2);
+  boostGlow.scale.setScalar(2.6);
+  boostGlow.position.set(0, 0.86, -2.4);
   boostGlow.visible = false;
   rover.add(boostGlow);
 
-  /* ---------- کریستال‌های یخی ---------- */
-  const crystalRand = mulberry32(2026);
-  const crystalDefs = [];
-  let attempts = 0;
-  while (crystalDefs.length < TOTAL_CRYSTALS && attempts < 900) {
-    attempts++;
-    const r = 14 + Math.sqrt(crystalRand()) * 82;
-    const a = crystalRand() * TAU;
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
-    if (Math.hypot(x, z) < 13) continue;
-    if (crystalDefs.some((c) => Math.hypot(c.x - x, c.z - z) < 13)) continue;
-    crystalDefs.push({ x, z });
-  }
-
+  /* ---------- کریستال‌های یخی (استخر ثابت ۲۴تایی) ---------- */
   const crystalMat = new THREE.MeshStandardMaterial({
     color: 0xa8ecff,
     emissive: 0x36cfff,
-    emissiveIntensity: 1.7,
-    roughness: 0.2,
-    metalness: 0.15,
+    emissiveIntensity: 1.15,
+    roughness: 0.18,
+    metalness: 0.2,
     transparent: true,
-    opacity: 0.94,
+    opacity: 0.95,
     flatShading: true,
+    envMap: env,
+    envMapIntensity: 0.8,
   });
   const crystalShardMat = new THREE.MeshStandardMaterial({
     color: 0xd8f6ff,
     emissive: 0x63dcff,
-    emissiveIntensity: 1.5,
-    roughness: 0.2,
-    metalness: 0.1,
+    emissiveIntensity: 1.0,
+    roughness: 0.18,
+    metalness: 0.15,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.92,
     flatShading: true,
   });
   const beamMatBase = new THREE.MeshBasicMaterial({
@@ -558,52 +656,56 @@ export function createRoverScene(container, callbacks = {}) {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
+  const gemGeo = new THREE.OctahedronGeometry(0.64, 0);
+  const shardGeoA = new THREE.OctahedronGeometry(0.32, 0);
+  const shardGeoB = new THREE.OctahedronGeometry(0.25, 0);
+  const beamGeo = new THREE.CylinderGeometry(0.11, 0.42, 16, 12, 1, true);
+  const ringGeo = new THREE.RingGeometry(1.0, 1.24, 36);
 
-  const crystals = crystalDefs.map((def, i) => {
-    const y = terrainHeight(def.x, def.z);
+  const crystals = Array.from({ length: MAX_CRYSTALS }, (_, i) => {
     const group = new THREE.Group();
-    group.position.set(def.x, y, def.z);
-
+    group.visible = false;
     const spin = new THREE.Group();
     spin.position.y = 1.45;
     group.add(spin);
 
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), crystalMat.clone());
-    gem.scale.set(0.78, 1.55, 0.78);
-    gem.castShadow = false;
+    const gem = new THREE.Mesh(gemGeo, crystalMat.clone());
+    gem.scale.set(0.8, 1.6, 0.8);
     spin.add(gem);
-    const shard1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), crystalShardMat.clone());
-    shard1.scale.set(0.8, 1.6, 0.8);
-    shard1.position.set(0.62, -0.35, 0.25);
+    const shard1 = new THREE.Mesh(shardGeoA, crystalShardMat.clone());
+    shard1.scale.set(0.8, 1.7, 0.8);
+    shard1.position.set(0.66, -0.36, 0.26);
     shard1.rotation.z = 0.5;
     spin.add(shard1);
-    const shard2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), crystalShardMat.clone());
-    shard2.scale.set(0.8, 1.5, 0.8);
-    shard2.position.set(-0.55, -0.45, -0.3);
+    const shard2 = new THREE.Mesh(shardGeoB, crystalShardMat.clone());
+    shard2.scale.set(0.8, 1.6, 0.8);
+    shard2.position.set(-0.58, -0.46, -0.32);
     shard2.rotation.z = -0.45;
     spin.add(shard2);
 
     const halo = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: glowTex, color: 0x5fd4ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    halo.scale.setScalar(4.2);
+    halo.scale.setScalar(3.6);
     spin.add(halo);
 
     const beamMat = beamMatBase.clone();
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.44, 10, 12, 1, true), beamMat);
-    beam.position.y = 5.8;
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.position.y = 8.2;
     group.add(beam);
 
     const ringMat = ringMatBase.clone();
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.14, 32), ringMat);
+    const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.12;
+    ring.position.y = 0.14;
     group.add(ring);
 
     scene.add(group);
     return {
-      def,
-      y,
+      index: i,
+      x: 0,
+      z: 0,
+      y: 0,
       group,
       spin,
       gem,
@@ -614,113 +716,98 @@ export function createRoverScene(container, callbacks = {}) {
       beamMat,
       ring,
       ringMat,
-      collected: false,
-      phase: crystalRand() * TAU,
-      index: i,
+      collected: true,
+      phase: i * 1.37,
     };
   });
 
-  /* ---------- ذرات: گرد و غبار چرخ‌ها و جرقه‌ها ---------- */
-  function makeParticleSystem(count, colorHex, { additive = false, gravity = 0, alphaScale = 1 } = {}) {
-    const geo = new THREE.BufferGeometry();
-    const positions = new Float32Array(count * 3);
-    const alphas = new Float32Array(count);
-    const sizes = new Float32Array(count);
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
-    geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
-    const mat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-      uniforms: {
-        uColor: { value: new THREE.Color(colorHex) },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
-        uAlpha: { value: alphaScale },
-      },
-      vertexShader: /* glsl */ `
-        attribute float aAlpha;
-        attribute float aSize;
-        uniform float uPixelRatio;
-        varying float vAlpha;
-        void main() {
-          vAlpha = aAlpha;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_Position = projectionMatrix * mv;
-          gl_PointSize = aSize * uPixelRatio * (220.0 / max(6.0, -mv.z));
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform vec3 uColor;
-        uniform float uAlpha;
-        varying float vAlpha;
-        void main() {
-          vec2 c = gl_PointCoord - 0.5;
-          float d = length(c) * 2.0;
-          float a = smoothstep(1.0, 0.0, d) * vAlpha * uAlpha;
-          if (a < 0.01) discard;
-          gl_FragColor = vec4(uColor, a);
-        }
-      `,
-    });
-    const points = new THREE.Points(geo, mat);
-    points.frustumCulled = false;
-    scene.add(points);
-    const list = Array.from({ length: count }, () => ({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 1, size: 1, grow: 0 }));
+  /* ---------- جایگاه‌های نمونه‌برداری دهانه‌های هدف ---------- */
+  function makePod(index) {
+    const group = new THREE.Group();
+    group.visible = false;
+    const metal = new THREE.MeshStandardMaterial({ color: 0x2b3346, roughness: 0.4, metalness: 0.8, envMap: env, envMapIntensity: 0.8 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe8b148, emissive: 0x9a5f0c, emissiveIntensity: 0.32, roughness: 0.28, metalness: 0.85, envMap: env, envMapIntensity: 1.2 });
+    const coreMat = new THREE.MeshStandardMaterial({ color: 0xfff0c0, emissive: 0xffc14d, emissiveIntensity: 1.25, roughness: 0.2, metalness: 0.2 });
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xffcf6a, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const doneMat = new THREE.MeshBasicMaterial({ color: 0x4fe0a8, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.4, 0.34, 28), metal);
+    base.position.y = 0.12;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    group.add(base);
+    const padRing = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.1, 8, 40), gold);
+    padRing.rotation.x = Math.PI / 2;
+    padRing.position.y = 0.32;
+    group.add(padRing);
+
+    const spin = new THREE.Group();
+    spin.position.y = 2.6;
+    group.add(spin);
+    const capsule = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), gold.clone());
+    capsule.scale.set(0.85, 1.5, 0.85);
+    spin.add(capsule);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10), coreMat);
+    spin.add(core);
+    const orbit1 = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.045, 8, 36), ringMat);
+    orbit1.rotation.x = 1.1;
+    spin.add(orbit1);
+    const orbit2 = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.035, 8, 32), ringMat);
+    orbit2.rotation.x = -0.6;
+    orbit2.rotation.y = 0.8;
+    spin.add(orbit2);
+
+    const halo = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: glowTex, color: 0xffc861, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    halo.scale.setScalar(4.2);
+    spin.add(halo);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.72, 46, 16, 1, true), beamMat);
+    beam.position.y = 23;
+    group.add(beam);
+    const groundRing = new THREE.Mesh(new THREE.RingGeometry(2.5, 3.05, 44), ringMat.clone());
+    groundRing.rotation.x = -Math.PI / 2;
+    groundRing.position.y = 0.36;
+    group.add(groundRing);
+
+    scene.add(group);
     return {
-      points,
-      mat,
-      geo,
-      list,
-      gravity,
-      spawn(x, y, z, vx, vy, vz, life, size, grow = 0) {
-        const p = list.find((q) => !q.active);
-        if (!p) return;
-        Object.assign(p, { active: true, x, y, z, vx, vy, vz, life, maxLife: life, size, grow });
-      },
-      update(dt) {
-        const pos = geo.attributes.position.array;
-        const al = geo.attributes.aAlpha.array;
-        const sz = geo.attributes.aSize.array;
-        let any = false;
-        for (let i = 0; i < list.length; i++) {
-          const p = list[i];
-          if (!p.active) {
-            al[i] = 0;
-            continue;
-          }
-          any = true;
-          p.life -= dt;
-          if (p.life <= 0) {
-            p.active = false;
-            al[i] = 0;
-            continue;
-          }
-          p.vy -= gravity * dt;
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.z += p.vz * dt;
-          const k = p.life / p.maxLife;
-          pos[i * 3] = p.x;
-          pos[i * 3 + 1] = p.y;
-          pos[i * 3 + 2] = p.z;
-          al[i] = k * 0.9;
-          sz[i] = p.size + (1 - k) * p.grow;
-        }
-        geo.attributes.position.needsUpdate = true;
-        geo.attributes.aAlpha.needsUpdate = true;
-        geo.attributes.aSize.needsUpdate = true;
-        points.visible = any;
-      },
+      index,
+      group,
+      base,
+      padRing,
+      spin,
+      capsule,
+      core,
+      orbit1,
+      orbit2,
+      halo,
+      beam,
+      beamMat,
+      ringMat,
+      groundRing,
+      doneMat,
+      x: 0,
+      z: 0,
+      y: 0,
+      craterId: null,
+      sampled: true,
+      phase: index * 1.9,
     };
   }
-  const dust = makeParticleSystem(90, 0x8b93a8, { additive: false, alphaScale: 0.42 });
-  const sparks = makeParticleSystem(110, 0x9fe8ff, { additive: true, gravity: 2.2 });
+  const pods = Array.from({ length: MAX_PODS }, (_, i) => makePod(i));
+  const podByCraterId = {};
+
+  /* ---------- ذرات ---------- */
+  const dust = makeParticleSystem(scene, { count: 160, color: 0x8b93a8, additive: false, alphaScale: 0.4, pointScale: 190 });
+  const sparks = makeParticleSystem(scene, { count: 150, color: 0x9fe8ff, additive: true, gravity: 3.2, pointScale: 150 });
+  const goldSparks = makeParticleSystem(scene, { count: 140, color: 0xffd166, additive: true, gravity: 2.6, pointScale: 150 });
 
   /* ---------- وضعیت ---------- */
   const state = {
     time: 0,
-    dayTime: 0.12,
+    dayTime: 0.1,
     running: false,
     px: 0,
     pz: 0,
@@ -734,12 +821,18 @@ export function createRoverScene(container, callbacks = {}) {
     boosting: false,
     jumpQueued: false,
     collected: 0,
+    crystalsTotal: 12,
+    samples: 0,
+    samplesTotal: 0,
     chain: 1,
     comboTimer: 0,
+    maxChain: 1,
     dayK: 1,
     darkness: 0,
     dustTimer: 0,
     boundaryWarned: 0,
+    missionId: 'm1',
+    missionIndex: 0,
   };
   const input = { throttle: 0, steer: 0, boost: false };
 
@@ -747,12 +840,12 @@ export function createRoverScene(container, callbacks = {}) {
   const cam = {
     yaw: 0,
     pitch: 0.2,
-    dist: 11.5,
+    dist: 12.2,
     wantYaw: 0,
     wantPitch: 0.2,
-    wantDist: 11.5,
-    pos: new THREE.Vector3(0, 6, -12),
-    look: new THREE.Vector3(0, 1.4, 2),
+    wantDist: 12.2,
+    pos: new THREE.Vector3(0, 8, -14),
+    look: new THREE.Vector3(0, 2, 2),
     shake: 0,
     dragging: false,
     lastX: 0,
@@ -765,8 +858,8 @@ export function createRoverScene(container, callbacks = {}) {
   const qTilt = new THREE.Quaternion();
   const normalV = new THREE.Vector3();
   const sunDir = new THREE.Vector3();
-  const fogDay = new THREE.Color('#516895');
-  const fogNight = new THREE.Color('#080d1c');
+  const fogDay = new THREE.Color('#4d6490');
+  const fogNight = new THREE.Color('#070c1a');
   const fogCol = new THREE.Color();
   const sunColNoon = new THREE.Color('#fff3dd');
   const sunColWarm = new THREE.Color('#ff9a5e');
@@ -776,38 +869,180 @@ export function createRoverScene(container, callbacks = {}) {
   const hemiGndNight = new THREE.Color('#111a2e');
   const lightDir = new THREE.Vector3();
   const targetPos = new THREE.Vector3();
+  const camDir = new THREE.Vector3();
+  const projV = new THREE.Vector3();
+  const toP = new THREE.Vector3();
 
-  function resetRover() {
-    state.px = 0;
-    state.pz = 0;
-    state.py = terrainHeight(0, 0);
+  const homeYaw = () => Math.atan2(0 - state.px, 0 - state.pz);
+
+  function resetCamera() {
+    const totalYaw = state.yaw + Math.PI + cam.yaw;
+    const horiz = Math.cos(cam.pitch) * cam.dist;
+    const px = state.px + Math.sin(totalYaw) * horiz;
+    const pz = state.pz + Math.cos(totalYaw) * horiz;
+    const py = Math.max(state.py + 1.6 + Math.sin(cam.pitch) * cam.dist, terrainHeight(px, pz) + 1.4);
+    cam.pos.set(px, py, pz);
+    cam.look.set(state.px + Math.sin(state.yaw) * 2.2, state.py + 2.05, state.pz + Math.cos(state.yaw) * 2.2);
+    camera.position.copy(cam.pos);
+    camera.lookAt(cam.look);
+  }
+
+  /* ---------- تولید کریستال‌های هر مأموریت ---------- */
+  function generateCrystals(mission, index) {
+    const rand = mulberry32(9100 + index * 131);
+    const way = [{ x: mission.start[0], z: mission.start[1] }];
+    mission.targets.forEach((id) => {
+      const c = CRATER_BY_ID[id];
+      if (c) way.push({ x: c.x, z: c.z });
+    });
+    const pts = [];
+    let guard = 0;
+    while (pts.length < mission.crystals && guard < 6000) {
+      guard++;
+      let x;
+      let z;
+      if (rand() < 0.68 && way.length > 1) {
+        const seg = Math.floor(rand() * (way.length - 1));
+        const f = rand();
+        const a = way[seg];
+        const b = way[seg + 1];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const len = Math.hypot(dx, dz) || 1;
+        const lat = (rand() * 2 - 1) * 20;
+        x = a.x + dx * f + (-dz / len) * lat;
+        z = a.z + dz * f + (dx / len) * lat;
+      } else {
+        const ang = rand() * TAU;
+        const rad = 22 + rand() * 70;
+        x = way[0].x + Math.cos(ang) * rad;
+        z = way[0].z + Math.sin(ang) * rad;
+      }
+      x = clamp(x, -234, 234);
+      z = clamp(z, -234, 234);
+      if (Math.hypot(x - way[0].x, z - way[0].z) < 10) continue;
+      if (Math.hypot(x, z) < 8) continue;
+      if (pts.some((p) => Math.hypot(p.x - x, p.z - z) < 11)) continue;
+      if (mission.targets.some((id) => {
+        const c = CRATER_BY_ID[id];
+        return c && Math.hypot(c.x - x, c.z - z) < 8;
+      })) continue;
+      pts.push({ x, z });
+    }
+    return pts;
+  }
+
+  function resetMission(mission, missionIndex) {
+    const m = mission || ROVER_MISSIONS[0];
+    const idx = typeof missionIndex === 'number' ? missionIndex : 0;
+    let resolvedIdx = idx;
+    if (!mission) {
+      const found = ROVER_MISSIONS.findIndex((x) => x.id === m.id);
+      resolvedIdx = found >= 0 ? found : 0;
+    }
+    state.missionId = m.id;
+    state.missionIndex = resolvedIdx;
+    state.crystalsTotal = m.crystals;
+
+    state.px = m.start[0];
+    state.pz = m.start[1];
+    state.py = terrainHeight(state.px, state.pz);
     state.vy = 0;
-    state.yaw = 0;
+    state.yaw = m.start[2] || 0;
     state.speed = 0;
     state.grounded = true;
     state.steerSmooth = 0;
     state.boostEnergy = 1;
-    state.jumpingBoost = false;
+    state.jumpQueued = false;
+    state.boosting = false;
     state.collected = 0;
+    state.samples = 0;
     state.chain = 1;
     state.comboTimer = 0;
-    state.dayTime = 0.12;
+    state.maxChain = 1;
+    state.dayTime = 0.09;
     state.dustTimer = 0;
     state.boundaryWarned = 0;
-    crystals.forEach((c) => {
-      c.collected = false;
-      c.group.visible = true;
+    state.lastActiveCrater = null;
+    state.time = 0;
+
+    // کریستال‌ها
+    const pts = generateCrystals(m, resolvedIdx);
+    crystals.forEach((c, i) => {
+      if (i < pts.length) {
+        const p = pts[i];
+        c.x = p.x;
+        c.z = p.z;
+        c.y = terrainHeight(p.x, p.z);
+        c.group.position.set(p.x, c.y, p.z);
+        c.group.visible = true;
+        c.collected = false;
+        c.spin.visible = true;
+        c.beam.visible = true;
+        c.ring.visible = true;
+      } else {
+        c.collected = true;
+        c.group.visible = false;
+      }
     });
+
+    // جایگاه‌های نمونه‌برداری
+    for (const key of Object.keys(podByCraterId)) delete podByCraterId[key];
+    pods.forEach((p, i) => {
+      const craterId = m.targets[i];
+      const crater = craterId ? CRATER_BY_ID[craterId] : null;
+      if (crater) {
+        p.craterId = craterId;
+        p.x = crater.x;
+        p.z = crater.z;
+        p.y = terrainHeight(crater.x, crater.z);
+        p.sampled = false;
+        p.group.position.set(p.x, p.y, p.z);
+        p.group.visible = true;
+        p.spin.visible = true;
+        p.beam.visible = true;
+        p.beamMat.opacity = 0.08;
+        p.groundRing.material.color.setHex(0xffd166);
+        podByCraterId[craterId] = p;
+      } else {
+        p.craterId = null;
+        p.sampled = true;
+        p.group.visible = false;
+      }
+    });
+    state.samplesTotal = m.targets.length;
+
+    dust.clear();
+    sparks.clear();
+    goldSparks.clear();
+
     cam.yaw = 0;
     cam.wantYaw = 0;
     cam.pitch = 0.2;
     cam.wantPitch = 0.2;
-    cam.dist = 11.5;
-    cam.wantDist = 11.5;
+    cam.dist = 12.2;
+    cam.wantDist = 12.2;
     cam.shake = 0;
+    cam.dragging = false;
+    cam.dragMoved = 0;
+
+    const fx = Math.sin(state.yaw);
+    const fz = Math.cos(state.yaw);
+    rover.position.set(state.px, state.py, state.pz);
+    terrainNormal(state.px, state.pz, normalV);
+    qTilt.setFromUnitVectors(UP, normalV);
+    qYaw.setFromAxisAngle(UP, state.yaw);
+    rover.quaternion.copy(qTilt).multiply(qYaw);
+    wheels.forEach((w) => {
+      w.pivot.rotation.y = 0;
+    });
+    void fx;
+    void fz;
+    resetCamera();
+    updateDayNight(0.001);
   }
 
-  /* ---------- به‌روزرسانی هر فریم ---------- */
+  /* ---------- فیزیک و حرکت ---------- */
   function updatePhysics(dt) {
     const s = state;
     const steerIn = clamp(input.steer, -1, 1);
@@ -816,34 +1051,34 @@ export function createRoverScene(container, callbacks = {}) {
 
     const wantBoost = input.boost && s.boostEnergy > 0.02 && throttle > 0;
     if (wantBoost) {
-      s.boostEnergy = Math.max(0, s.boostEnergy - dt * 0.26);
+      s.boostEnergy = Math.max(0, s.boostEnergy - dt * 0.2);
     } else {
-      s.boostEnergy = Math.min(1, s.boostEnergy + dt * 0.055);
+      s.boostEnergy = Math.min(1, s.boostEnergy + dt * 0.06);
     }
     if (wantBoost && !s.boosting) sounds.boost();
     s.boosting = wantBoost;
 
-    const MAX_F = 10.2;
-    const MAX_BOOST = 14.6;
-    const MAX_R = -4.4;
+    const MAX_F = 12.4;
+    const MAX_BOOST = 18.2;
+    const MAX_R = -5.4;
     if (throttle > 0.05) {
       const cap = wantBoost ? MAX_BOOST : MAX_F;
-      const acc = wantBoost ? 19 : 11;
+      const acc = wantBoost ? 22 : 13;
       if (s.speed < cap) s.speed = Math.min(cap, s.speed + acc * throttle * dt);
-      else s.speed = Math.max(cap, s.speed - 14 * dt);
+      else s.speed = Math.max(cap, s.speed - 16 * dt);
     } else if (throttle < -0.05) {
-      if (s.speed > 0.2) s.speed = Math.max(0, s.speed - 18 * dt);
-      else s.speed = Math.max(MAX_R, s.speed + 7 * throttle * dt);
+      if (s.speed > 0.2) s.speed = Math.max(0, s.speed - 21 * dt);
+      else s.speed = Math.max(MAX_R, s.speed + 8 * throttle * dt);
     } else {
-      const dec = (1.8 + Math.abs(s.speed) * 0.35) * dt;
+      const dec = (1.8 + Math.abs(s.speed) * 0.32) * dt;
       if (Math.abs(s.speed) <= dec) s.speed = 0;
       else s.speed -= Math.sign(s.speed) * dec;
     }
 
     if (s.grounded) {
-      const speedFactor = clamp(Math.abs(s.speed) / 2.2, 0, 1) * (1 - 0.34 * clamp(Math.abs(s.speed) / 15, 0, 1));
+      const speedFactor = clamp(Math.abs(s.speed) / 2.2, 0, 1) * (1 - 0.36 * clamp(Math.abs(s.speed) / 18, 0, 1));
       const dirSign = s.speed >= 0 ? 1 : -1;
-      s.yaw -= s.steerSmooth * 2.05 * speedFactor * dirSign * dt;
+      s.yaw -= s.steerSmooth * 2.0 * speedFactor * dirSign * dt;
     }
 
     const fx = Math.sin(s.yaw);
@@ -851,13 +1086,11 @@ export function createRoverScene(container, callbacks = {}) {
     s.px += fx * s.speed * dt;
     s.pz += fz * s.speed * dt;
 
-    // مرز منطقهٔ کاوش
-    const r = Math.hypot(s.px, s.pz);
-    if (r > BOUND_R) {
-      const k = BOUND_R / r;
-      s.px *= k;
-      s.pz *= k;
-      s.speed *= 0.86;
+    // مرز مربعی پهنهٔ کاوش
+    if (Math.abs(s.px) > BOUND || Math.abs(s.pz) > BOUND) {
+      s.px = clamp(s.px, -BOUND, BOUND);
+      s.pz = clamp(s.pz, -BOUND, BOUND);
+      s.speed *= 0.84;
       if (s.time - s.boundaryWarned > 4) {
         s.boundaryWarned = s.time;
         if (callbacks.onBoundary) callbacks.onBoundary();
@@ -869,23 +1102,26 @@ export function createRoverScene(container, callbacks = {}) {
       s.py = groundY;
       s.vy = 0;
       if (s.jumpQueued) {
-        s.vy = 8.8;
+        s.vy = 9.6;
         s.grounded = false;
         sounds.jump();
       }
     } else {
-      s.vy -= 20.5 * dt;
+      s.vy -= 21.5 * dt;
       s.py += s.vy * dt;
       if (s.py <= groundY) {
         s.py = groundY;
         s.grounded = true;
-        if (s.vy < -3.5) sounds.land();
+        if (s.vy < -3.5) {
+          sounds.land();
+          cam.shake = Math.min(0.3, Math.abs(s.vy) * 0.025);
+        }
         s.vy = 0;
       }
     }
     s.jumpQueued = false;
 
-    // چرخش و شیب ماه‌نورد
+    // چرخش و شیب ماه‌نورد روی سطح
     terrainNormal(s.px, s.pz, normalV);
     qTilt.setFromUnitVectors(UP, normalV);
     qYaw.setFromAxisAngle(UP, s.yaw);
@@ -901,78 +1137,115 @@ export function createRoverScene(container, callbacks = {}) {
       if (w.steerable) w.pivot.rotation.y = damp(w.pivot.rotation.y, -s.steerSmooth * 0.48, 10, dt);
     });
 
-    // ذرات گرد و غبار
+    // گرد و غبار چرخ‌ها و جرقه‌های بوست
     s.dustTimer -= dt;
-    if (s.grounded && Math.abs(s.speed) > 2 && s.dustTimer <= 0) {
-      s.dustTimer = 0.045;
-      const back = s.speed > 0 ? -1.9 : 1.9;
-      const ox = (Math.random() - 0.5) * 1.6;
-      const dx = s.px + fx * back + fz * ox;
-      const dz = s.pz + fz * back - fx * ox;
-      dust.spawn(
-        dx,
-        terrainHeight(dx, dz) + 0.25,
-        dz,
-        -fx * s.speed * 0.18 + (Math.random() - 0.5) * 1.2,
-        0.8 + Math.random() * 1.4,
-        -fz * s.speed * 0.18 + (Math.random() - 0.5) * 1.2,
-        0.45 + Math.random() * 0.4,
-        0.85 + Math.random() * 0.7,
-        1.7
-      );
+    if (s.grounded && Math.abs(s.speed) > 2.4 && s.dustTimer <= 0) {
+      s.dustTimer = 0.04;
+      const back = s.speed > 0 ? -2.0 : 2.0;
+      const ox = (Math.random() - 0.5) * 1.8;
+      const dxp = s.px + fx * back + fz * ox;
+      const dzp = s.pz + fz * back - fx * ox;
+      dust.spawn({
+        x: dxp,
+        y: terrainHeight(dxp, dzp) + 0.28,
+        z: dzp,
+        vx: -fx * s.speed * 0.16 + (Math.random() - 0.5) * 1.3,
+        vy: 0.9 + Math.random() * 1.5,
+        vz: -fz * s.speed * 0.16 + (Math.random() - 0.5) * 1.3,
+        life: 0.5 + Math.random() * 0.45,
+        size: 0.85 + Math.random() * 0.7,
+        grow: 1.5,
+      });
     }
-    if (s.boosting && s.grounded && Math.random() < 0.6) {
-      const bx = s.px - fx * 2.2;
-      const bz = s.pz - fz * 2.2;
-      sparks.spawn(bx, s.py + 0.9, bz, -fx * 3 + (Math.random() - 0.5) * 2, 0.6 + Math.random(), -fz * 3 + (Math.random() - 0.5) * 2, 0.35, 2.2, 2.4);
+    if (s.boosting && s.grounded && Math.random() < 0.75) {
+      const bx = s.px - fx * 2.3;
+      const bz = s.pz - fz * 2.3;
+      sparks.spawn({
+        x: bx,
+        y: s.py + 0.95,
+        z: bz,
+        vx: -fx * 4 + (Math.random() - 0.5) * 2.4,
+        vy: 0.6 + Math.random() * 1.4,
+        vz: -fz * 4 + (Math.random() - 0.5) * 2.4,
+        life: 0.36,
+        size: 0.95,
+        grow: 0.9,
+      });
     }
 
     // برخورد با کریستال‌ها
     for (let i = 0; i < crystals.length; i++) {
       const c = crystals[i];
       if (c.collected) continue;
-      const dx = s.px - c.def.x;
-      const dz = s.pz - c.def.z;
-      if (dx * dx + dz * dz < 3.0 * 3.0 && Math.abs(s.py - c.y) < 4.5) {
+      const dx = s.px - c.x;
+      const dz = s.pz - c.z;
+      if (dx * dx + dz * dz < 3.5 * 3.5 && Math.abs(s.py - c.y) < 5.5) {
         c.collected = true;
         c.group.visible = false;
         s.collected += 1;
-        if (s.comboTimer > 0) s.chain = Math.min(5, s.chain + 1);
-        else s.chain = 1;
-        s.comboTimer = 6.0;
+        bumpChain();
         const gained = 100 * s.chain;
-        s.boostEnergy = Math.min(1, s.boostEnergy + 0.22);
+        s.boostEnergy = Math.min(1, s.boostEnergy + 0.2);
         sounds.crystal(s.chain);
-        for (let k = 0; k < 18; k++) {
-          const a = Math.random() * TAU;
-          const sp = 1.5 + Math.random() * 4.5;
-          sparks.spawn(
-            c.def.x,
-            c.y + 1.4,
-            c.def.z,
-            Math.cos(a) * sp,
-            1.5 + Math.random() * 4,
-            Math.sin(a) * sp,
-            0.5 + Math.random() * 0.35,
-            2.4 + Math.random() * 1.5,
-            2.5
-          );
-        }
-        if (callbacks.onCollect) callbacks.onCollect({ gained, chain: s.chain, collected: s.collected, total: TOTAL_CRYSTALS });
-        if (s.collected >= TOTAL_CRYSTALS && callbacks.onAllCollected) callbacks.onAllCollected();
+        goldSparks.burst({ x: c.x, y: c.y + 1.5, z: c.z, n: 22, speed: 5.5, life: 0.8, size: 0.95, grow: 0.9, up: 2.2, spread: 1.2, drag: 1.2 });
+        if (callbacks.onCollect) callbacks.onCollect({ gained, chain: s.chain, collected: s.collected, total: s.crystalsTotal });
       }
     }
+
+    // نمونه‌برداری از دهانه‌های هدف
+    for (let i = 0; i < pods.length; i++) {
+      const p = pods[i];
+      if (p.sampled || !p.craterId) continue;
+      const dx = s.px - p.x;
+      const dz = s.pz - p.z;
+      if (dx * dx + dz * dz < 5.6 * 5.6 && Math.abs(s.py - p.y) < 6.5) {
+        p.sampled = true;
+        p.spin.visible = false;
+        p.beam.visible = false;
+        p.groundRing.material.color.setHex(0x4fe0a8);
+        p.beamMat.opacity = 0;
+        s.samples += 1;
+        bumpChain();
+        const gained = 400 * s.chain;
+        s.boostEnergy = Math.min(1, s.boostEnergy + 0.3);
+        s.comboTimer = Math.max(s.comboTimer, 8);
+        sounds.sample();
+        goldSparks.burst({ x: p.x, y: p.y + 2.6, z: p.z, n: 46, speed: 9, life: 1.1, size: 1.15, grow: 1.1, up: 3.4, spread: 1.3, drag: 1.1 });
+        sparks.burst({ x: p.x, y: p.y + 2.2, z: p.z, n: 26, speed: 7, life: 0.85, size: 0.95, grow: 0.8, up: 2.8, spread: 1.2, drag: 1 });
+        cam.shake = Math.max(cam.shake, 0.28);
+        const crater = CRATER_BY_ID[p.craterId];
+        if (callbacks.onSample) {
+          callbacks.onSample({
+            craterId: p.craterId,
+            crater,
+            gained,
+            chain: s.chain,
+            collected: s.samples,
+            total: s.samplesTotal,
+          });
+        }
+      }
+    }
+
     if (s.comboTimer > 0) {
       s.comboTimer -= dt;
       if (s.comboTimer <= 0) s.chain = 1;
     }
   }
 
+  function bumpChain() {
+    const s = state;
+    if (s.comboTimer > 0) s.chain = Math.min(5, s.chain + 1);
+    else s.chain = 1;
+    s.comboTimer = 6.0;
+    if (s.chain > s.maxChain) s.maxChain = s.chain;
+  }
+
+  /* ---------- شب و روز ---------- */
   function updateDayNight(dt) {
     const s = state;
     s.dayTime = (s.dayTime + dt / DAY_LENGTH) % 1;
     const a = s.dayTime * TAU;
-    // خورشید: نیم‌دایره بالای افق برای نیمهٔ اول چرخه
     sunDir.set(Math.cos(a) * 0.85, Math.sin(a), 0.3 + Math.cos(a) * 0.16).normalize();
     const elev = sunDir.y;
     const dayK = smoothstep(-0.1, 0.24, elev);
@@ -984,8 +1257,7 @@ export function createRoverScene(container, callbacks = {}) {
     skyUniforms.uDayK.value = dayK;
     skyUniforms.uTwilight.value = twilight;
 
-    // خورشید در آسمان
-    sunDisc.position.copy(sunDir).multiplyScalar(520);
+    sunDisc.position.copy(sunDir).multiplyScalar(900);
     sunCore.position.copy(sunDisc.position);
     const sunVis = smoothstep(-0.12, 0.04, elev);
     sunDisc.material.opacity = sunVis * 0.9;
@@ -993,41 +1265,37 @@ export function createRoverScene(container, callbacks = {}) {
     sunDisc.visible = sunVis > 0.01;
     sunCore.visible = sunVis > 0.01;
 
-    // ستاره‌ها و کهکشان
     field.material.uniforms.uOpacity.value = 1 - dayK * 0.94;
-    milky.material.uniforms.uOpacity.value = 0.62 * (1 - dayK * 0.92);
+    milky.material.uniforms.uOpacity.value = 0.64 * (1 - dayK * 0.92);
     field.points.visible = dayK < 0.99;
     milky.group.visible = dayK < 0.99;
 
-    // نور خورشید
-    sunLight.position.set(s.px + sunDir.x * 75, s.py + sunDir.y * 75 + 8, s.pz + sunDir.z * 75);
+    // نور خورشید همراه ماه‌نورد
+    sunLight.position.set(s.px + sunDir.x * 95, s.py + sunDir.y * 95 + 10, s.pz + sunDir.z * 95);
     targetPos.set(s.px, s.py, s.pz);
     sunLight.target.position.copy(targetPos);
-    sunLight.intensity = 0.04 + 2.15 * dayK;
+    sunLight.intensity = 0.04 + 2.2 * dayK;
     const warmth = 1 - smoothstep(0.0, 0.42, elev);
     sunLight.color.copy(sunColNoon).lerp(sunColWarm, warmth * 0.85);
     sunLight.visible = dayK > 0.01;
 
-    nightFill.intensity = (1 - dayK) * 0.62;
+    nightFill.intensity = (1 - dayK) * 0.65;
     hemi.intensity = 0.16 + 0.24 * dayK;
     hemi.color.copy(hemiSkyNight).lerp(hemiSkyDay, dayK);
     hemi.groundColor.copy(hemiGndNight).lerp(hemiGndDay, dayK);
 
-    // مه و رنگ آسمان
     fogCol.copy(fogNight).lerp(fogDay, dayK);
     if (scene.fog) scene.fog.color.copy(fogCol);
 
-    // زمین در آسمان: سمت روشن آن باید رو به خورشید باشد
     earthMat.uniforms.uSunDir.value.copy(sunDir);
     earthGlow.material.opacity = 0.22 + 0.18 * (1 - dayK);
 
-    // چراغ‌های جلو
     const dark = 1 - dayK;
     headlights.forEach((l) => {
-      l.intensity = dark * 34;
+      l.intensity = dark * 52;
       l.visible = dark > 0.03;
     });
-    headMat.emissiveIntensity = 0.35 + dark * 2.6;
+    headMat.emissiveIntensity = 0.35 + dark * 2.8;
     tailMat.emissiveIntensity = 0.3 + dark * 1.6 + (input.throttle < -0.05 ? 1.4 : 0);
     beaconMat.emissiveIntensity = (1.2 + dark * 1.2) * (0.45 + 0.55 * Math.pow(Math.max(0, Math.sin(s.time * 4.2)), 6));
     boostFlame.visible = s.boosting;
@@ -1036,43 +1304,62 @@ export function createRoverScene(container, callbacks = {}) {
       const k = 0.85 + Math.random() * 0.3;
       boostFlame.scale.set(k, 1 + Math.random() * 0.35, k);
       boostFlame.material.opacity = 0.8 + Math.random() * 0.2;
-      boostGlow.scale.setScalar(2 + Math.random() * 0.7);
+      boostGlow.scale.setScalar(2.4 + Math.random() * 0.8);
     }
+    bloom.strength = 0.38 + dark * 0.12;
+    renderer.toneMappingExposure = 1.0 + dark * 0.12;
 
     // کریستال‌ها
-    const cBoost = 0.75 + dark * 0.95;
+    const cBoost = 0.72 + dark * 0.6;
     for (let i = 0; i < crystals.length; i++) {
       const c = crystals[i];
       if (c.collected) continue;
       c.spin.rotation.y += dt * 1.1;
       c.spin.position.y = 1.45 + Math.sin(s.time * 1.8 + c.phase) * 0.18;
-      c.gem.material.emissiveIntensity = (1.5 + Math.sin(s.time * 3 + c.phase) * 0.35) * cBoost;
-      c.shard1.material.emissiveIntensity = 1.3 * cBoost;
-      c.shard2.material.emissiveIntensity = 1.3 * cBoost;
-      c.halo.material.opacity = (0.42 + 0.16 * Math.sin(s.time * 2.4 + c.phase)) * (0.8 + dark * 0.5);
-      c.beamMat.opacity = 0.13 + dark * 0.24 + Math.sin(s.time * 2 + c.phase) * 0.03;
-      c.ringMat.opacity = 0.4 + Math.sin(s.time * 2.2 + c.phase) * 0.14 + dark * 0.15;
+      c.gem.material.emissiveIntensity = (1.1 + Math.sin(s.time * 3 + c.phase) * 0.28) * cBoost;
+      c.shard1.material.emissiveIntensity = 0.95 * cBoost;
+      c.shard2.material.emissiveIntensity = 0.95 * cBoost;
+      c.halo.material.opacity = (0.3 + 0.12 * Math.sin(s.time * 2.4 + c.phase)) * (0.75 + dark * 0.35);
+      c.beamMat.opacity = 0.07 + dark * 0.13 + Math.sin(s.time * 2 + c.phase) * 0.02;
+      c.ringMat.opacity = 0.32 + Math.sin(s.time * 2.2 + c.phase) * 0.1 + dark * 0.1;
       c.ring.scale.setScalar(1 + Math.sin(s.time * 1.6 + c.phase) * 0.06);
     }
+
+    // جایگاه‌های نمونه
+    for (let i = 0; i < pods.length; i++) {
+      const p = pods[i];
+      if (!p.group.visible || p.sampled) continue;
+      p.spin.rotation.y += dt * 0.9;
+      p.spin.position.y = 2.6 + Math.sin(s.time * 1.7 + p.phase) * 0.22;
+      p.orbit1.rotation.z += dt * 1.3;
+      p.orbit2.rotation.x -= dt * 1.1;
+      p.core.material.emissiveIntensity = 1.1 + Math.sin(s.time * 3.4 + p.phase) * 0.35;
+      p.halo.scale.setScalar(3.9 + Math.sin(s.time * 2.2 + p.phase) * 0.35);
+      p.ringMat.opacity = 0.46 + Math.sin(s.time * 2.6 + p.phase) * 0.14;
+      p.beamMat.opacity = 0.06 + dark * 0.08 + Math.sin(s.time * 2 + p.phase) * 0.02;
+      p.groundRing.scale.setScalar(1 + Math.sin(s.time * 2.1 + p.phase) * 0.05);
+      p.padRing.material.emissiveIntensity = 0.4 + dark * 0.5;
+    }
+    void lightDir;
+    void homeYaw;
   }
 
   function updateCamera(dt) {
     const s = state;
     if (!cam.dragging) {
-      // بازگشت آرام دوربین پشت سر ماه‌نورد هنگام حرکت
-      if (Math.abs(s.speed) > 1.2) cam.wantYaw = damp(cam.wantYaw, 0, 1.6, dt);
+      if (Math.abs(s.speed) > 1.4) cam.wantYaw = damp(cam.wantYaw, 0, 1.6, dt);
     }
     cam.yaw = damp(cam.yaw, cam.wantYaw, 7, dt);
     cam.pitch = damp(cam.pitch, cam.wantPitch, 7, dt);
     cam.dist = damp(cam.dist, cam.wantDist, 6, dt);
 
     const totalYaw = s.yaw + Math.PI + cam.yaw;
-    const distEff = cam.dist * (camera.aspect < 0.8 ? 1.17 : 1);
+    const distEff = cam.dist * (camera.aspect < 0.8 ? 1.18 : 1);
     const horiz = Math.cos(cam.pitch) * distEff;
     const px = s.px + Math.sin(totalYaw) * horiz;
     const pz = s.pz + Math.cos(totalYaw) * horiz;
     const pyRaw = s.py + 1.6 + Math.sin(cam.pitch) * distEff + (camera.aspect < 0.8 ? 0.5 : 0);
-    const minY = terrainHeight(px, pz) + 1.3;
+    const minY = terrainHeight(px, pz) + 1.4;
     const py = Math.max(pyRaw, minY);
 
     const k = 1 - Math.exp(-8.5 * dt);
@@ -1134,7 +1421,7 @@ export function createRoverScene(container, callbacks = {}) {
   }
   function onWheel(e) {
     e.preventDefault();
-    cam.wantDist = clamp(cam.wantDist + clamp(e.deltaY, -120, 120) * 0.012, 6.5, 19);
+    cam.wantDist = clamp(cam.wantDist + clamp(e.deltaY, -120, 120) * 0.012, 7.0, 21);
   }
   dom.addEventListener('pointerdown', onDown);
   dom.addEventListener('pointermove', onMove);
@@ -1142,11 +1429,21 @@ export function createRoverScene(container, callbacks = {}) {
   window.addEventListener('pointercancel', onUp);
   dom.addEventListener('wheel', onWheel, { passive: false });
 
-  /* ---------- حلقه انیمیشن ---------- */
+  /* ---------- حلقهٔ انیمیشن ---------- */
   let disposed = false;
   let raf = 0;
   let last = performance.now();
   let hudClock = 0;
+
+  function relativeAngle(dx, dz) {
+    const fx = Math.sin(state.yaw);
+    const fz = Math.cos(state.yaw);
+    const rx = -Math.cos(state.yaw);
+    const rz = Math.sin(state.yaw);
+    const forward = dx * fx + dz * fz;
+    const right = dx * rx + dz * rz;
+    return Math.atan2(right, forward);
+  }
 
   function nearestCrystalInfo() {
     let best = null;
@@ -1154,8 +1451,8 @@ export function createRoverScene(container, callbacks = {}) {
     for (let i = 0; i < crystals.length; i++) {
       const c = crystals[i];
       if (c.collected) continue;
-      const dx = c.def.x - state.px;
-      const dz = c.def.z - state.pz;
+      const dx = c.x - state.px;
+      const dz = c.z - state.pz;
       const d = dx * dx + dz * dz;
       if (d < bd) {
         bd = d;
@@ -1163,18 +1460,97 @@ export function createRoverScene(container, callbacks = {}) {
       }
     }
     if (!best) return null;
-    const fx = Math.sin(state.yaw);
-    const fz = Math.cos(state.yaw);
-    const rx = -Math.cos(state.yaw);
-    const rz = Math.sin(state.yaw);
-    const forward = best.dx * fx + best.dz * fz;
-    const right = best.dx * rx + best.dz * rz;
-    return { dist: best.dist, angle: Math.atan2(right, forward) };
+    return { dist: best.dist, angle: relativeAngle(best.dx, best.dz) };
+  }
+
+  function nextObjective() {
+    // نزدیک‌ترین دهانهٔ نمونه‌برداری‌نشده
+    let best = null;
+    let bd = Infinity;
+    for (let i = 0; i < pods.length; i++) {
+      const p = pods[i];
+      if (p.sampled || !p.craterId) continue;
+      const dx = p.x - state.px;
+      const dz = p.z - state.pz;
+      const d = Math.hypot(dx, dz);
+      if (d < bd) {
+        bd = d;
+        best = { dx, dz, dist: d, craterId: p.craterId };
+      }
+    }
+    if (best) {
+      return { type: 'sample', craterId: best.craterId, dist: best.dist, angle: relativeAngle(best.dx, best.dz) };
+    }
+    const nc = nearestCrystalInfo();
+    if (nc) return { type: 'crystal', craterId: null, dist: nc.dist, angle: nc.angle };
+    return null;
+  }
+
+  function activeCraterInfo() {
+    let best = null;
+    let bestRatio = 1.05;
+    for (let i = 0; i < CRATERS.length; i++) {
+      const c = CRATERS[i];
+      const d = Math.hypot(state.px - c.x, state.pz - c.z);
+      const ratio = d / c.r;
+      if (ratio < bestRatio) {
+        bestRatio = ratio;
+        best = c;
+      }
+    }
+    return best ? { id: best.id, crater: best, dist: bestRatio * best.r } : null;
+  }
+
+  function buildLabels() {
+    camera.getWorldDirection(camDir);
+    const w = container.clientWidth || 1;
+    const h = container.clientHeight || 1;
+    const items = [];
+    for (let i = 0; i < CRATERS.length; i++) {
+      const c = CRATERS[i];
+      const dx = state.px - c.x;
+      const dz = state.pz - c.z;
+      const d = Math.hypot(dx, dz);
+      const pod = podByCraterId[c.id];
+      const isTarget = !!pod && !pod.sampled;
+      const sampled = !!pod && pod.sampled;
+      if (!isTarget && d > 96) continue;
+      projV.set(c.x, terrainHeight(c.x, c.z) + c.r * 0.25 + 6.2, c.z);
+      toP.copy(projV).sub(camera.position);
+      if (toP.dot(camDir) <= 2) continue;
+      projV.project(camera);
+      if (projV.z > 1 || projV.z < -1) continue;
+      const rawX = (projV.x * 0.5 + 0.5) * w;
+      const rawY = (-projV.y * 0.5 + 0.5) * h;
+      if (rawX < -240 || rawX > w + 240 || rawY < -120 || rawY > h + 120) continue;
+      const sx = clamp(rawX, 74, w - 74);
+      const sy = clamp(rawY, 40, h - 110);
+      items.push({
+        id: c.id,
+        x: Math.round(sx),
+        y: Math.round(sy),
+        dist: Math.round(d),
+        target: isTarget,
+        sampled,
+        near: d < c.r * 1.12,
+      });
+    }
+    items.sort((a, b) => Number(b.target) - Number(a.target) || a.dist - b.dist);
+    return items.slice(0, 8);
   }
 
   function emitSnapshot() {
     if (!callbacks.onSnapshot) return;
     const nearest = nearestCrystalInfo();
+    const labels = buildLabels();
+    const objective = nextObjective();
+    const active = activeCraterInfo();
+    if (active && active.id !== state.lastActiveCrater) {
+      state.lastActiveCrater = active.id;
+      if (callbacks.onCraterEnter) callbacks.onCraterEnter(active.crater);
+    } else if (!active) {
+      state.lastActiveCrater = null;
+    }
     callbacks.onSnapshot({
       speed: Math.abs(state.speed),
       boost: state.boostEnergy,
@@ -1182,10 +1558,19 @@ export function createRoverScene(container, callbacks = {}) {
       dayTime: state.dayTime,
       dayK: state.dayK,
       collected: state.collected,
+      crystalsTotal: state.crystalsTotal,
+      samples: state.samples,
+      samplesTotal: state.samplesTotal,
       chain: state.chain,
       comboTimer: Math.max(0, state.comboTimer),
       grounded: state.grounded,
       nearest,
+      objective,
+      labels,
+      activeCrater: active ? active.id : null,
+      px: state.px,
+      pz: state.pz,
+      yaw: state.yaw,
     });
   }
 
@@ -1200,18 +1585,17 @@ export function createRoverScene(container, callbacks = {}) {
       updateDayNight(dt);
       if (callbacks.onTick) callbacks.onTick(dt);
     } else {
-      // هنگام توقف هم آسمان و کریستال‌ها زنده بمانند اما زمان جلو نرود
       updateDayNightVisualOnly(dt);
     }
     dust.update(dt);
     sparks.update(dt);
+    goldSparks.update(dt);
     updateCamera(dt);
     field.material.uniforms.uTime.value = state.time;
     milky.material.uniforms.uTime.value = state.time;
 
-    // صدای موتور
     if (state.running) {
-      updateEngine(clamp(Math.abs(state.speed) / 14.6, 0, 1), state.boosting ? 1 : 0);
+      updateEngine(clamp(Math.abs(state.speed) / 18.2, 0, 1), state.boosting ? 1 : 0);
     }
 
     hudClock += dt;
@@ -1225,13 +1609,17 @@ export function createRoverScene(container, callbacks = {}) {
   }
 
   function updateDayNightVisualOnly(dt) {
-    // بدون جلو بردن زمان، فقط ستاره‌ها و کریستال‌ها آرام نفس بکشند
     const s = state;
     for (let i = 0; i < crystals.length; i++) {
       const c = crystals[i];
       if (c.collected) continue;
       c.spin.rotation.y += dt * 0.7;
       c.spin.position.y = 1.45 + Math.sin(s.time * 1.8 + c.phase) * 0.18;
+    }
+    for (let i = 0; i < pods.length; i++) {
+      const p = pods[i];
+      if (!p.group.visible || p.sampled) continue;
+      p.spin.rotation.y += dt * 0.6;
     }
     field.material.uniforms.uTime.value = s.time;
     milky.material.uniforms.uTime.value = s.time;
@@ -1251,31 +1639,31 @@ export function createRoverScene(container, callbacks = {}) {
   window.addEventListener('resize', onResize);
 
   // مقداردهی اولیه
-  resetRover();
-  rover.position.set(0, state.py, 0);
-  updateDayNight(0.001);
-  cam.pos.set(0, 5.2, -11.5);
-  cam.look.set(0, 2.05, 2.2);
+  resetMission(ROVER_MISSIONS[0], 0);
   raf = requestAnimationFrame(animate);
 
   /* ---------- API ---------- */
   return {
-    startMission() {
+    startMission(config) {
       stopEngine();
-      resetRover();
+      let mission = ROVER_MISSIONS[0];
+      let index = 0;
+      if (config && config.missionId) {
+        const found = ROVER_MISSIONS.findIndex((m) => m.id === config.missionId);
+        if (found >= 0) {
+          mission = ROVER_MISSIONS[found];
+          index = found;
+        }
+      }
+      resetMission(mission, index);
+      state.time = 0;
       state.running = true;
-      cam.pos.set(0, state.py + 5.2, -11.5);
-      cam.look.set(0, state.py + 2.05, 2.2);
-      updateDayNight(0.001);
-      updateCamera(0.016);
-      startEngine({ base: 52, range: 70, gain: 0.025 });
+      startEngine({ base: 50, range: 78, gain: 0.025 });
       emitSnapshot();
     },
     setRunning(v) {
       state.running = !!v;
-      if (!state.running) {
-        updateEngine(0, 0);
-      }
+      if (!state.running) updateEngine(0, 0);
     },
     setInput(next) {
       if (next.throttle !== undefined) input.throttle = next.throttle;
@@ -1289,6 +1677,30 @@ export function createRoverScene(container, callbacks = {}) {
       state.dayTime = ((t % 1) + 1) % 1;
       updateDayNight(0.0001);
     },
+    // فقط برای آزمون‌های خودکار (در رابط کاربری استفاده نمی‌شود)
+    teleport(x, z, yaw) {
+      state.px = clamp(x, -BOUND, BOUND);
+      state.pz = clamp(z, -BOUND, BOUND);
+      state.py = terrainHeight(state.px, state.pz);
+      if (typeof yaw === 'number') state.yaw = yaw;
+      state.speed = 0;
+      state.vy = 0;
+      state.grounded = true;
+      rover.position.set(state.px, state.py, state.pz);
+      terrainNormal(state.px, state.pz, normalV);
+      qTilt.setFromUnitVectors(UP, normalV);
+      qYaw.setFromAxisAngle(UP, state.yaw);
+      rover.quaternion.copy(qTilt).multiply(qYaw);
+      // دوربین را هم فوراً جابه‌جا کن تا آزمون‌ها سریع‌تر پایدار شوند
+      const totalYaw = state.yaw + Math.PI + cam.yaw;
+      const horiz = Math.cos(cam.pitch) * cam.dist;
+      cam.pos.set(state.px + Math.sin(totalYaw) * horiz, state.py + 1.6 + Math.sin(cam.pitch) * cam.dist, state.pz + Math.cos(totalYaw) * horiz);
+      cam.look.set(state.px + Math.sin(state.yaw) * 2.2, state.py + 2.05, state.pz + Math.cos(state.yaw) * 2.2);
+      emitSnapshot();
+    },
+    focusObjective() {
+      return nextObjective();
+    },
     stopEngine() {
       stopEngine();
     },
@@ -1301,6 +1713,11 @@ export function createRoverScene(container, callbacks = {}) {
         speed: state.speed,
         dayTime: state.dayTime,
         collected: state.collected,
+        crystalsTotal: state.crystalsTotal,
+        samples: state.samples,
+        samplesTotal: state.samplesTotal,
+        missionId: state.missionId,
+        activeCrater: state.lastActiveCrater,
       };
     },
     dispose() {
@@ -1314,10 +1731,9 @@ export function createRoverScene(container, callbacks = {}) {
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
       dom.removeEventListener('wheel', onWheel);
+      env.dispose?.();
       disposeScene(scene);
       disposeRenderer(renderer);
     },
   };
 }
-
-export const ROVER_TOTAL_CRYSTALS = TOTAL_CRYSTALS;

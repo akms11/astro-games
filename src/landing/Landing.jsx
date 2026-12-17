@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Clock,
   Compass,
+  Crosshair,
   Gamepad2,
   Globe2,
   Hand,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import SkyBackdrop from './SkyBackdrop.jsx';
 import {
+  AlienPreview,
   BrandMark,
   ConstellationPreview,
   HeroOrrery,
@@ -138,19 +140,18 @@ export default function Landing() {
         id: 'rover',
         href: '#/rover',
         title: 'ماه‌نورد',
-        subtitle: 'رانندگی سوم‌شخص روی ماه با چرخهٔ شب و روز',
-        desc: 'فرمان ماه‌نورد را در دست بگیر، از میان دهانه‌ها و تپه‌های ماه بگذر و ۲۴ کریستال یخی را پیش از پایان زمان جمع کن؛ در شب چراغ‌ها روشن می‌شوند و کریستال‌ها می‌درخشند.',
-        tags: ['سه‌بعدی', 'سوم‌شخص', 'شب و روز', 'موبایل'],
+        subtitle: 'رانندگی سوم‌شخص در پهنهٔ ماه با ۳۰ دهانهٔ نام‌دار',
+        desc: 'در ۱۰ مأموریت به دهانه‌های نام‌دار ماه سفر کن، از دهانه‌های هدف نمونه بردار و کریستال‌های یخی را جمع کن؛ هر دهانه به نام دانشمندی یا مشاهیری نام‌گذاری شده و کارت علمی‌اش را می‌بینی.',
+        tags: ['سه‌بعدی', 'سوم‌شخص', '۱۰ مأموریت', '۳۰ دهانه'],
         icon: Rocket,
         accent: '#7fd4ff',
         accent2: '#ffd166',
         preview: <RoverPreview />,
-        duration: '۲ تا ۳ دقیقه',
-        levels: 'مأموریت ۱۵۰ ثانیه‌ای',
+        duration: '۳ تا ۵ دقیقه',
+        levels: '۱۰ مأموریت',
         best: best.rover,
         cats: ['3d'],
         isNew: true,
-        featured: true,
       },
       {
         id: 'saturn',
@@ -166,6 +167,23 @@ export default function Landing() {
         duration: '۱ تا ۲ دقیقه',
         levels: '۲ طول مأموریت',
         best: best.saturn,
+        cats: ['3d'],
+        isNew: true,
+      },
+      {
+        id: 'aliens',
+        href: '#/aliens',
+        title: 'نبرد بیگانگان',
+        subtitle: 'نبرد سوم‌شخص با امواج بیگانگان در سیاره‌ای ناشناخته',
+        desc: 'با مکانیکال شناور خود در برابر ۱۲ موج بیگانه بایست؛ خزنده‌ها، کمانه‌دارهای اسیدی و سه غول غول‌آسا را با سلاح پلاسما و دَش شکست بده و ضریب امتیاز را تا ×۸ بالا ببر.',
+        tags: ['سه‌بعدی', 'سوم‌شخص', '۱۲ موج', '۳ غول'],
+        icon: Crosshair,
+        accent: '#ff7a8a',
+        accent2: '#a78bfa',
+        preview: <AlienPreview />,
+        duration: '۵ تا ۱۰ دقیقه',
+        levels: '۱۲ موج + ۳ غول',
+        best: best.aliens,
         cats: ['3d'],
         isNew: true,
       },
@@ -214,7 +232,7 @@ export default function Landing() {
           <div className="hero__copy">
             <span className="section-kicker">
               <Sparkles size={14} />
-              هفت بازی تعاملی برای عاشقان آسمان
+              هشت بازی تعاملی برای عاشقان آسمان
             </span>
             <h1 id="hero-title" className="hero__title">
               آسمان را <span className="grad-gold">بازی کن</span>،
@@ -223,8 +241,8 @@ export default function Landing() {
             </h1>
             <p className="hero__lead">
               از مدار زمین و بارش‌های شهابی تا منظومه شمسی، فازهای ماه و صورت‌های فلکی؛
-              و حالا رانندگی سوم‌شخص روی ماه و پرواز در حلقه‌های کیوان. هفت بازی سه‌بعدی و دوبعدی
-              که نجوم را از روی کتاب به وسط آسمان می‌آورند — بدون نصب، بدون ثبت‌نام.
+              و حالا رانندگی سوم‌شخص در دهانه‌های ماه، پرواز در حلقه‌های کیوان و نبرد با بیگانگان!
+              هشت بازی سه‌بعدی و دوبعدی که نجوم را از روی کتاب به وسط آسمان می‌آورند — بدون نصب، بدون ثبت‌نام.
             </p>
             <div className="hero__cta">
               <a className="btn btn-primary btn-lg" href="#/zodiac">
@@ -237,8 +255,8 @@ export default function Landing() {
               </a>
             </div>
             <div className="hero__meta">
-              <span className="chip cyan"><Layers size={13} /> ۷ بازی تعاملی</span>
-              <span className="chip gold"><Orbit size={13} /> ۵ صحنه سه‌بعدی زنده</span>
+              <span className="chip cyan"><Layers size={13} /> ۸ بازی تعاملی</span>
+              <span className="chip gold"><Orbit size={13} /> ۶ صحنه سه‌بعدی زنده</span>
               <span className="chip ok"><Star size={13} /> رایگان و بدون نصب</span>
             </div>
           </div>
@@ -272,15 +290,15 @@ export default function Landing() {
         {/* ================= نوار آمار ================= */}
         <section className="stats-strip" aria-label="آمار رصدخانه">
           <div className="stat-item">
-            <span className="stat-item__num">۷</span>
+            <span className="stat-item__num">۸</span>
             <span className="stat-item__lbl">بازی تعاملی</span>
           </div>
           <div className="stat-item">
-            <span className="stat-item__num">۴۰+</span>
+            <span className="stat-item__num">۵۰+</span>
             <span className="stat-item__lbl">موضوع نجومی برای کشف</span>
           </div>
           <div className="stat-item">
-            <span className="stat-item__num">۵</span>
+            <span className="stat-item__num">۶</span>
             <span className="stat-item__lbl">صحنه سه‌بعدی با WebGL</span>
           </div>
           <div className="stat-item">
@@ -387,7 +405,7 @@ export default function Landing() {
               <span className="how-card__num">۰۱</span>
               <span className="how-card__icon"><Gamepad2 size={22} /></span>
               <h3>بازی‌ات را انتخاب کن</h3>
-              <p>هر بازی یک موضوع نجومی را با زبان تصویر و تعامل آموزش می‌دهد؛ از دایرةالبروج تا فازهای ماه.</p>
+              <p>هر بازی یک موضوع نجومی را با زبان تصویر و تعامل آموزش می‌دهد؛ از دایرةالبروج تا دهانه‌های ماه و نبرد در کهکشان.</p>
             </article>
             <article className="how-card">
               <span className="how-card__num">۰۲</span>
@@ -405,7 +423,7 @@ export default function Landing() {
           <div className="learn-note">
             <span className="learn-note__icon"><Users size={20} /></span>
             <p>
-              <strong>مناسب کلاس درس و خانه:</strong> هر هفت بازی بدون نصب و بدون اینترنت اضافه اجرا می‌شوند،
+              <strong>مناسب کلاس درس و خانه:</strong> هر هشت بازی بدون نصب و بدون اینترنت اضافه اجرا می‌شوند،
               هیچ داده‌ای از شما جمع‌آوری نمی‌کنند و رکوردها فقط روی همین دستگاه می‌مانند.
             </p>
           </div>

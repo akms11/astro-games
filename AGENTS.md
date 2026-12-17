@@ -4,7 +4,7 @@
 
 ## چیست؟
 
-سایت ایستای پنج بازی تعاملی نجوم با React 19، Vite 8، Three.js r187 و Canvas 2D. خروجی در `dist/` ساخته و با GitHub Actions روی GitHub Pages منتشر می‌شود. همه‌چیز سمت مرورگر اجرا می‌شود؛ هیچ سرور، تحلیل‌گر یا درخواست شبکه‌ای در زمان اجرا وجود ندارد.
+سایت ایستای هشت بازی تعاملی نجوم با React 19، Vite 8، Three.js r187 و Canvas 2D. خروجی در `dist/` ساخته و با GitHub Actions روی GitHub Pages منتشر می‌شود. همه‌چیز سمت مرورگر اجرا می‌شود؛ هیچ سرور، تحلیل‌گر یا درخواست شبکه‌ای در زمان اجرا وجود ندارد.
 
 ## دستورها
 
@@ -18,9 +18,9 @@ npm run check     # همان build (بررسی سریع سلامت)
 
 ## نقشهٔ کد
 
-- `src/App.jsx` — مسیرهای هش (`#/zodiac`، `#/meteor`، `#/solar`، `#/moon`، `#/constellation`، `#/rover`، `#/saturn`) با بارگذاری تنبل.
+- `src/App.jsx` — مسیرهای هش (`#/zodiac`، `#/meteor`، `#/solar`، `#/moon`، `#/constellation`، `#/rover`، `#/saturn`، `#/aliens`) با بارگذاری تنبل.
 - `src/landing/` — صفحهٔ اصلی، `SkyBackdrop.jsx` (آسمان پویا) و `previews.jsx` (پیش‌نمایش‌ها و اوریِری).
-- `src/engine/` — `three.js` (رندرر، بلوم، شیدرها، ستاره‌ها)، `textures.js` (بافت‌های رویه‌ای)، `orbit.js` (دوربین مداری)، `audio.js` (سنتز صدا).
+- `src/engine/` — `three.js` (رندرر، بلوم، شیدرها، ستاره‌ها)، `textures.js` (بافت‌های رویه‌ای)، `particles.js` (سیستم ذرات و محیط بازتابی)، `orbit.js` (دوربین مداری)، `audio.js` (سنتز صدا و موتور پیوسته).
 - `src/games/<game>/` — هر بازی: کامپوننت اصلی، صحنه، داده و اجزای همان بازی.
 - `src/components/ui.jsx` — اجزای مشترک (TopBar، IconButton، Modal، Toast، StarRating، ScoreRing، Confetti، GameLoader، ErrorBoundary).
 - `src/styles/` — `tokens.css`، `base.css`، `ui.css` و یک فایل برای هر بازی.
@@ -34,7 +34,7 @@ npm run check     # همان build (بررسی سریع سلامت)
 3. **توکن‌های طراحی:** رنگ/فاصله/شعاع را از `src/styles/tokens.css` بردارید و از کلاس‌های مشترک `ui.css` استفاده کنید.
 4. **آزادسازی منابع:** هر صحنهٔ سه‌بعدی یا حلقهٔ انیمیشن باید در cleanup هوک کامل `dispose` شود (سازگاری با StrictMode). شنونده‌های `window` را هم بردارید.
 5. **کارت‌های وسط‌چین با انیمیشن:** اگر عنصری `transform: translateX(-50%)` دارد، نباید انیمیشن `popIn` بگیرد (ترنسفورم کیفریم جای آن را می‌گیرد)؛ از `popInCenter` یا `popInCenterBoth` استفاده کنید.
-6. **رکوردها:** با `submitBest(gameId, mode, score)`/`getBest` از `src/utils/storage.js` (پیشوند `astro-games:v1:`) و اتصال به `getAllBest`.
+6. **رکوردها:** با `submitBest(gameId, mode, score)`/`getBest` از `src/utils/storage.js` (پیشوند `astro-games:v1:`) و اتصال به `getAllBest`. ماه‌نورد برای هر مأموریت (`best:rover:m1..m10` و `roverProgress`) و نبرد بیگانگان (`best:aliens:default`) رکورد جدا دارند.
 7. **حریم خصوصی:** هیچ اطلاعات شخصی، مسیر محلی، ایمیل یا داده‌ای از دستگاه کاربر در کد، مستندات یا کامیت‌ها قرار ندهید. کامیت‌ها با ایمیل noreply گیت‌هاب انجام شوند.
 8. **دسترس‌پذیری:** دکمه‌های آیکونی `aria-label` و `title` فارسی داشته باشند؛ `prefers-reduced-motion` رعایت شود.
 
