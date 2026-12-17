@@ -127,9 +127,24 @@ function terrainNormal(x, z, out) {
 /* ============================================================
    ساخت صحنه
 ============================================================ */
+/** بافت سایهٔ نرم تماسی زیر جسم */
+function makeBlobTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 3, 64, 64, 62);
+  gr.addColorStop(0, 'rgba(0,0,0,0.62)');
+  gr.addColorStop(0.5, 'rgba(0,0,0,0.34)');
+  gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
 export function createRoverScene(container, callbacks = {}) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x0a1020, 0.00155);
+  scene.fog = new THREE.FogExp2(0x070b16, 0.00115);
 
   const camera = new THREE.PerspectiveCamera(54, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 2600);
   const renderer = createRenderer(container);
@@ -181,17 +196,17 @@ export function createRoverScene(container, callbacks = {}) {
       void main() {
         vec3 dir = normalize(vDir);
         float h = clamp(dir.y, -0.25, 1.0);
-        vec3 dayZ = vec3(0.02, 0.052, 0.17);
-        vec3 dayH = vec3(0.19, 0.29, 0.54);
-        vec3 nightZ = vec3(0.002, 0.004, 0.015);
-        vec3 nightH = vec3(0.01, 0.017, 0.05);
+        vec3 dayZ = vec3(0.004, 0.009, 0.032);
+        vec3 dayH = vec3(0.045, 0.065, 0.14);
+        vec3 nightZ = vec3(0.001, 0.002, 0.008);
+        vec3 nightH = vec3(0.006, 0.01, 0.03);
         vec3 zc = mix(nightZ, dayZ, uDayK);
         vec3 hc = mix(nightH, dayH, uDayK);
         vec3 col = mix(hc, zc, pow(smoothstep(0.0, 0.8, h), 0.55));
         float sd = max(dot(dir, uSunDir), 0.0);
         col += vec3(1.0, 0.4, 0.16) * pow(sd, 3.0) * (0.34 * uTwilight) * (1.0 - smoothstep(0.0, 0.5, h));
         col += vec3(1.0, 0.78, 0.5) * pow(sd, 48.0) * (0.62 * uDayK + 0.22);
-        col += vec3(0.12, 0.19, 0.34) * exp(-pow(h / 0.06, 2.0)) * (0.14 + 0.34 * uDayK);
+        col += vec3(0.08, 0.12, 0.22) * exp(-pow(h / 0.055, 2.0)) * (0.08 + 0.2 * uDayK);
         if (dir.y < 0.0) {
           vec3 below = vec3(0.014, 0.018, 0.032) + hc * 0.22 * uDayK;
           col = mix(col, below, smoothstep(0.0, -0.16, dir.y));
@@ -443,7 +458,7 @@ export function createRoverScene(container, callbacks = {}) {
       vertexColors: true,
       map: regolith,
       bumpMap: regolith,
-      bumpScale: 1.05,
+      bumpScale: 0.6,
       roughness: 0.97,
       metalness: 0.03,
       envMap: env,
@@ -637,7 +652,14 @@ export function createRoverScene(container, callbacks = {}) {
 
   const rover = new THREE.Group();
   scene.add(rover);
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: hullTex, roughness: 0.36, metalness: 0.55, envMap: env, envMapIntensity: 1.15 });
+  const roverBlob = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.4, 6.4),
+    new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.5, depthWrite: false })
+  );
+  roverBlob.rotation.x = -Math.PI / 2;
+  roverBlob.renderOrder = 1;
+  scene.add(roverBlob);
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: hullTex, roughness: 0.44, metalness: 0.42, envMap: env, envMapIntensity: 0.95 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x232b3c, roughness: 0.42, metalness: 0.66, envMap: env, envMapIntensity: 0.85 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xe0aa3a, roughness: 0.28, metalness: 0.88, envMap: env, envMapIntensity: 1.4 });
   const foilMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: foilTex, bumpMap: foilTex, bumpScale: 0.4, roughness: 0.38, metalness: 0.78, envMap: env, envMapIntensity: 1.45 });
@@ -1035,10 +1057,10 @@ export function createRoverScene(container, callbacks = {}) {
   const cam = {
     yaw: 0,
     pitch: 0.15,
-    dist: 10.2,
+    dist: 11.0,
     wantYaw: 0,
     wantPitch: 0.15,
-    wantDist: 10.2,
+    wantDist: 11.0,
     pos: new THREE.Vector3(0, 8, -14),
     look: new THREE.Vector3(0, 2, 2),
     shake: 0,
@@ -1053,7 +1075,7 @@ export function createRoverScene(container, callbacks = {}) {
   const qTilt = new THREE.Quaternion();
   const normalV = new THREE.Vector3();
   const sunDir = new THREE.Vector3();
-  const fogDay = new THREE.Color('#4d6490');
+  const fogDay = new THREE.Color('#131c33');
   const fogNight = new THREE.Color('#070c1a');
   const fogCol = new THREE.Color();
   const sunColNoon = new THREE.Color('#fff3dd');
@@ -1215,11 +1237,12 @@ export function createRoverScene(container, callbacks = {}) {
     cam.wantYaw = 0;
     cam.pitch = 0.15;
     cam.wantPitch = 0.15;
-    cam.dist = 10.2;
-    cam.wantDist = 10.2;
+    cam.dist = 11.0;
+    cam.wantDist = 11.0;
     cam.shake = 0;
     cam.dragging = false;
     cam.dragMoved = 0;
+    cam.releaseAt = 0;
 
     const fx = Math.sin(state.yaw);
     const fz = Math.cos(state.yaw);
@@ -1265,15 +1288,15 @@ export function createRoverScene(container, callbacks = {}) {
       if (s.speed > 0.2) s.speed = Math.max(0, s.speed - 21 * dt);
       else s.speed = Math.max(MAX_R, s.speed + 8 * throttle * dt);
     } else {
-      const dec = (1.8 + Math.abs(s.speed) * 0.32) * dt;
+      const dec = (1.15 + Math.abs(s.speed) * 0.2) * dt;
       if (Math.abs(s.speed) <= dec) s.speed = 0;
       else s.speed -= Math.sign(s.speed) * dec;
     }
 
     if (s.grounded) {
-      const speedFactor = clamp(Math.abs(s.speed) / 2.2, 0, 1) * (1 - 0.36 * clamp(Math.abs(s.speed) / 18, 0, 1));
-      const dirSign = s.speed >= 0 ? 1 : -1;
-      s.yaw -= s.steerSmooth * 2.0 * speedFactor * dirSign * dt;
+      const speedFactor = clamp(Math.abs(s.speed) / 1.6, 0.28, 1) * (1 - 0.36 * clamp(Math.abs(s.speed) / 18, 0, 1));
+      // چرخش به راستِ صفحه (دوربین پشت خودرو): yaw منفی = چرخش دماغه به راست
+      s.yaw -= s.steerSmooth * 2.25 * speedFactor * dt;
     }
 
     const fx = Math.sin(s.yaw);
@@ -1324,6 +1347,7 @@ export function createRoverScene(container, callbacks = {}) {
     const smooth = 1 - Math.exp(-9 * dt);
     rover.quaternion.slerp(tmpQ, smooth);
     rover.position.set(s.px, s.py, s.pz);
+    roverBlob.position.set(s.px, terrainHeight(s.px, s.pz) + 0.07, s.pz);
 
     // چرخ‌ها
     const roll = (s.speed / WHEEL_R) * dt;
@@ -1374,7 +1398,7 @@ export function createRoverScene(container, callbacks = {}) {
       if (c.collected) continue;
       const dx = s.px - c.x;
       const dz = s.pz - c.z;
-      if (dx * dx + dz * dz < 3.5 * 3.5 && Math.abs(s.py - c.y) < 5.5) {
+      if (dx * dx + dz * dz < 4.4 * 4.4 && Math.abs(s.py - c.y) < 5.5) {
         c.collected = true;
         c.group.visible = false;
         s.collected += 1;
@@ -1473,13 +1497,13 @@ export function createRoverScene(container, callbacks = {}) {
     sunLight.position.set(s.px + sunDir.x * 95, s.py + sunDir.y * 95 + 10, s.pz + sunDir.z * 95);
     targetPos.set(s.px, s.py, s.pz);
     sunLight.target.position.copy(targetPos);
-    sunLight.intensity = 0.04 + 2.2 * dayK;
+    sunLight.intensity = 0.04 + 2.45 * dayK;
     const warmth = 1 - smoothstep(0.0, 0.42, elev);
     sunLight.color.copy(sunColNoon).lerp(sunColWarm, warmth * 0.85);
     sunLight.visible = dayK > 0.01;
 
     nightFill.intensity = (1 - dayK) * 0.65;
-    hemi.intensity = 0.16 + 0.24 * dayK;
+    hemi.intensity = 0.17 + 0.27 * dayK;
     hemi.color.copy(hemiSkyNight).lerp(hemiSkyDay, dayK);
     hemi.groundColor.copy(hemiGndNight).lerp(hemiGndDay, dayK);
 
@@ -1498,7 +1522,7 @@ export function createRoverScene(container, callbacks = {}) {
     headGlows.forEach((g) => {
       g.material.opacity = dark * 0.85;
       g.visible = dark > 0.03;
-      if (g.visible) g.scale.setScalar(1.3 + dark * 0.35 + Math.random() * 0.08);
+      if (g.visible) g.scale.setScalar(1.3 + dark * 0.35 + Math.sin(s.time * 6.5 + g.position.x * 3) * 0.045);
     });
     headMat.emissiveIntensity = 0.35 + dark * 2.8;
     tailMat.emissiveIntensity = 0.3 + dark * 1.6 + (input.throttle < -0.05 ? 1.4 : 0);
@@ -1551,8 +1575,8 @@ export function createRoverScene(container, callbacks = {}) {
 
   function updateCamera(dt) {
     const s = state;
-    if (!cam.dragging) {
-      if (Math.abs(s.speed) > 1.4) cam.wantYaw = damp(cam.wantYaw, 0, 1.6, dt);
+    if (!cam.dragging && s.time - (cam.releaseAt || 0) > 2.2) {
+      if (Math.abs(s.speed) > 1.2) cam.wantYaw = damp(cam.wantYaw, 0, 0.85, dt);
     }
     cam.yaw = damp(cam.yaw, cam.wantYaw, 7, dt);
     cam.pitch = damp(cam.pitch, cam.wantPitch, 7, dt);
@@ -1597,6 +1621,7 @@ export function createRoverScene(container, callbacks = {}) {
   function onDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     cam.dragging = true;
+    cam.releaseAt = state.time;
     cam.lastX = e.clientX;
     cam.lastY = e.clientY;
     cam.dragMoved = 0;
@@ -1619,6 +1644,7 @@ export function createRoverScene(container, callbacks = {}) {
   function onUp(e) {
     if (!cam.dragging) return;
     cam.dragging = false;
+    cam.releaseAt = state.time;
     try {
       dom.releasePointerCapture(e.pointerId);
     } catch {
@@ -1925,6 +1951,16 @@ export function createRoverScene(container, callbacks = {}) {
         samplesTotal: state.samplesTotal,
         missionId: state.missionId,
         activeCrater: state.lastActiveCrater,
+      };
+    },
+    getCameraBasis() {
+      camera.updateMatrixWorld();
+      const e = camera.matrixWorld.elements;
+      return {
+        pos: [e[12], e[13], e[14]],
+        right: [e[0], e[1], e[2]],
+        up: [e[4], e[5], e[6]],
+        forward: [-e[8], -e[9], -e[10]],
       };
     },
     dispose() {
