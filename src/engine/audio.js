@@ -226,3 +226,122 @@ export const sounds = {
   reveal: () => play((ac) => chord(ac, [392, 523.25, 659.25, 783.99], { type: 'sine', dur: 0.3, gain: 0.055, step: 0.05 })),
   tickGood: () => play((ac) => tone(ac, { freq: 880, type: 'sine', dur: 0.05, gain: 0.035 })),
 };
+
+/* ============================================================
+   افکت‌های بازی‌های سوم‌شخص
+============================================================ */
+
+Object.assign(sounds, {
+  crystal: (chain = 1) => {
+    const base = 660;
+    play((ac) => {
+      const steps = [0, 4, 7, 12, 16];
+      for (let i = 0; i < 3; i++) {
+        const semi = steps[Math.min(steps.length - 1, (chain - 1 + i) % steps.length)] + Math.floor((chain - 1) / 4) * 0;
+        const f = base * Math.pow(2, semi / 12);
+        tone(ac, { freq: f, type: 'sine', dur: 0.12, gain: 0.055, when: i * 0.045, release: 0.14 });
+        tone(ac, { freq: f * 2, type: 'sine', dur: 0.08, gain: 0.02, when: i * 0.045 + 0.02 });
+      }
+    });
+  },
+  jump: () => play((ac) => {
+    tone(ac, { freq: 420, type: 'triangle', dur: 0.14, gain: 0.06, slideFrom: 280, slideTo: 720, release: 0.08 });
+    noise(ac, { dur: 0.12, gain: 0.025, freq: 900, sweepTo: 2200, q: 0.8 });
+  }),
+  land: () => play((ac) => {
+    tone(ac, { freq: 120, type: 'sine', dur: 0.14, gain: 0.08, slideTo: 60, release: 0.1 });
+    noise(ac, { dur: 0.16, gain: 0.04, freq: 260, q: 0.8, type: 'lowpass' });
+  }),
+  boost: () => play((ac) => {
+    noise(ac, { dur: 0.6, gain: 0.045, freq: 500, sweepTo: 3200, q: 0.7 });
+    tone(ac, { freq: 160, type: 'sawtooth', dur: 0.45, gain: 0.035, slideTo: 520, lowpass: 900, release: 0.15 });
+  }),
+  gate: (chain = 1) => play((ac) => {
+    const f = 523.25 * Math.pow(2, Math.min(chain - 1, 8) / 12);
+    tone(ac, { freq: f, type: 'triangle', dur: 0.16, gain: 0.07, release: 0.12 });
+    tone(ac, { freq: f * 1.5, type: 'sine', dur: 0.18, gain: 0.05, when: 0.055, release: 0.14 });
+    tone(ac, { freq: f * 2, type: 'sine', dur: 0.2, gain: 0.03, when: 0.11, release: 0.16 });
+  }),
+  orb: (chain = 1) => play((ac) => {
+    const f = 987.77 * Math.pow(2, Math.min(chain - 1, 8) / 12);
+    tone(ac, { freq: f, type: 'sine', dur: 0.09, gain: 0.04, release: 0.12 });
+    tone(ac, { freq: f * 1.335, type: 'sine', dur: 0.1, gain: 0.03, when: 0.035 });
+  }),
+  hit: () => play((ac) => {
+    noise(ac, { dur: 0.35, gain: 0.09, freq: 520, sweepTo: 120, q: 0.7, type: 'lowpass' });
+    tone(ac, { freq: 150, type: 'sawtooth', dur: 0.24, gain: 0.07, slideTo: 55, lowpass: 600, release: 0.15 });
+  }),
+  missGate: () => play((ac) => {
+    tone(ac, { freq: 330, type: 'triangle', dur: 0.16, gain: 0.055, slideTo: 196, release: 0.1 });
+  }),
+  shieldDown: () => play((ac) => {
+    tone(ac, { freq: 440, type: 'sawtooth', dur: 0.32, gain: 0.06, slideTo: 110, lowpass: 800, release: 0.2 });
+    noise(ac, { dur: 0.45, gain: 0.06, freq: 900, sweepTo: 180, q: 0.8 });
+  }),
+  missionWin: () => play((ac) => {
+    const seq = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093];
+    seq.forEach((f, i) => tone(ac, { freq: f, type: 'triangle', dur: 0.2, gain: 0.07, when: i * 0.095 }));
+    chord(ac, [523.25, 783.99, 1046.5, 1567.98, 2093], { type: 'sine', dur: 0.75, gain: 0.05, step: 0.02, when: seq.length * 0.095 + 0.05 });
+    noise(ac, { dur: 0.7, gain: 0.025, freq: 5000, sweepTo: 9500, q: 1.2, when: 0.35 });
+  }),
+});
+
+/* ---------- صدای پیوستهٔ موتور (برای بازی‌های سوم‌شخص) ---------- */
+
+let engineNodes = null;
+
+export function startEngine({ base = 58, range = 60, gain = 0.028, type = 'sawtooth' } = {}) {
+  const ac = getCtx();
+  if (!ac) return;
+  stopEngine();
+  try {
+    const osc = ac.createOscillator();
+    const osc2 = ac.createOscillator();
+    osc.type = type;
+    osc2.type = 'triangle';
+    osc.frequency.value = base;
+    osc2.frequency.value = base * 2.01;
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 240;
+    filter.Q.value = 1.1;
+    const g = ac.createGain();
+    g.gain.value = 0.0001;
+    osc.connect(filter);
+    osc2.connect(filter);
+    filter.connect(g);
+    g.connect(master);
+    osc.start();
+    osc2.start();
+    engineNodes = { ac, osc, osc2, filter, g, base, range, gain };
+  } catch {
+    engineNodes = null;
+  }
+}
+
+export function updateEngine(level = 0, extra = 0) {
+  if (!engineNodes) return;
+  const { ac, osc, osc2, filter, g, base, range, gain } = engineNodes;
+  const t = ac.currentTime;
+  const l = Math.max(0, Math.min(1, level));
+  const e = Math.max(0, Math.min(1, extra));
+  const target = muted ? 0.0001 : gain * (0.5 + l * 0.8 + e * 0.55);
+  osc.frequency.setTargetAtTime(base + l * range + e * 26, t, 0.09);
+  osc2.frequency.setTargetAtTime((base + l * range) * 2.01, t, 0.09);
+  filter.frequency.setTargetAtTime(210 + l * 640 + e * 520, t, 0.09);
+  g.gain.setTargetAtTime(Math.max(0.0001, target), t, 0.1);
+}
+
+export function stopEngine() {
+  if (!engineNodes) return;
+  try {
+    const { ac, osc, osc2, g } = engineNodes;
+    const t = ac.currentTime;
+    g.gain.setTargetAtTime(0.0001, t, 0.05);
+    osc.stop(t + 0.45);
+    osc2.stop(t + 0.45);
+  } catch {
+    /* بی‌صدا */
+  }
+  engineNodes = null;
+}

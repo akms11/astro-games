@@ -8,6 +8,7 @@ import {
   Hand,
   Layers,
   Moon,
+  Navigation,
   Orbit,
   Play,
   Rocket,
@@ -24,6 +25,8 @@ import {
   HeroOrrery,
   MeteorPreview,
   MoonPreview,
+  RoverPreview,
+  SaturnPreview,
   SolarPreview,
   ZodiacPreview,
 } from './previews.jsx';
@@ -131,6 +134,41 @@ export default function Landing() {
         cats: ['2d'],
         isNew: true,
       },
+      {
+        id: 'rover',
+        href: '#/rover',
+        title: 'ماه‌نورد',
+        subtitle: 'رانندگی سوم‌شخص روی ماه با چرخهٔ شب و روز',
+        desc: 'فرمان ماه‌نورد را در دست بگیر، از میان دهانه‌ها و تپه‌های ماه بگذر و ۲۴ کریستال یخی را پیش از پایان زمان جمع کن؛ در شب چراغ‌ها روشن می‌شوند و کریستال‌ها می‌درخشند.',
+        tags: ['سه‌بعدی', 'سوم‌شخص', 'شب و روز', 'موبایل'],
+        icon: Rocket,
+        accent: '#7fd4ff',
+        accent2: '#ffd166',
+        preview: <RoverPreview />,
+        duration: '۲ تا ۳ دقیقه',
+        levels: 'مأموریت ۱۵۰ ثانیه‌ای',
+        best: best.rover,
+        cats: ['3d'],
+        isNew: true,
+        featured: true,
+      },
+      {
+        id: 'saturn',
+        href: '#/saturn',
+        title: 'بال‌های کیوان',
+        subtitle: 'پرواز سوم‌شخص در حلقه‌های کیوان',
+        desc: 'با سفینهٔ فضایی در مداری دور کیوان پرواز کن، از میان دروازه‌های نورانی بگذر، غبار ستاره‌ای را جمع کن، از شهاب‌سنگ‌ها جا خالی بده و شبِ سایهٔ کیوان را تجربه کن.',
+        tags: ['سه‌بعدی', 'سوم‌شخص', 'شب و روز'],
+        icon: Navigation,
+        accent: '#ffd166',
+        accent2: '#a78bfa',
+        preview: <SaturnPreview />,
+        duration: '۱ تا ۲ دقیقه',
+        levels: '۲ طول مأموریت',
+        best: best.saturn,
+        cats: ['3d'],
+        isNew: true,
+      },
     ];
   }, [best]);
 
@@ -176,7 +214,7 @@ export default function Landing() {
           <div className="hero__copy">
             <span className="section-kicker">
               <Sparkles size={14} />
-              پنج بازی تعاملی برای عاشقان آسمان
+              هفت بازی تعاملی برای عاشقان آسمان
             </span>
             <h1 id="hero-title" className="hero__title">
               آسمان را <span className="grad-gold">بازی کن</span>،
@@ -185,8 +223,8 @@ export default function Landing() {
             </h1>
             <p className="hero__lead">
               از مدار زمین و بارش‌های شهابی تا منظومه شمسی، فازهای ماه و صورت‌های فلکی؛
-              پنج بازی سه‌بعدی و دوبعدی که نجوم را از روی کتاب به وسط آسمان می‌آورند.
-              بدون نصب، بدون ثبت‌نام — فقط مرورگرت را باز کن.
+              و حالا رانندگی سوم‌شخص روی ماه و پرواز در حلقه‌های کیوان. هفت بازی سه‌بعدی و دوبعدی
+              که نجوم را از روی کتاب به وسط آسمان می‌آورند — بدون نصب، بدون ثبت‌نام.
             </p>
             <div className="hero__cta">
               <a className="btn btn-primary btn-lg" href="#/zodiac">
@@ -199,8 +237,8 @@ export default function Landing() {
               </a>
             </div>
             <div className="hero__meta">
-              <span className="chip cyan"><Layers size={13} /> ۵ بازی تعاملی</span>
-              <span className="chip gold"><Orbit size={13} /> ۳ صحنه سه‌بعدی زنده</span>
+              <span className="chip cyan"><Layers size={13} /> ۷ بازی تعاملی</span>
+              <span className="chip gold"><Orbit size={13} /> ۵ صحنه سه‌بعدی زنده</span>
               <span className="chip ok"><Star size={13} /> رایگان و بدون نصب</span>
             </div>
           </div>
@@ -234,7 +272,7 @@ export default function Landing() {
         {/* ================= نوار آمار ================= */}
         <section className="stats-strip" aria-label="آمار رصدخانه">
           <div className="stat-item">
-            <span className="stat-item__num">۵</span>
+            <span className="stat-item__num">۷</span>
             <span className="stat-item__lbl">بازی تعاملی</span>
           </div>
           <div className="stat-item">
@@ -242,7 +280,7 @@ export default function Landing() {
             <span className="stat-item__lbl">موضوع نجومی برای کشف</span>
           </div>
           <div className="stat-item">
-            <span className="stat-item__num">۳</span>
+            <span className="stat-item__num">۵</span>
             <span className="stat-item__lbl">صحنه سه‌بعدی با WebGL</span>
           </div>
           <div className="stat-item">
@@ -367,7 +405,7 @@ export default function Landing() {
           <div className="learn-note">
             <span className="learn-note__icon"><Users size={20} /></span>
             <p>
-              <strong>مناسب کلاس درس و خانه:</strong> هر پنج بازی بدون نصب و بدون اینترنت اضافه اجرا می‌شوند،
+              <strong>مناسب کلاس درس و خانه:</strong> هر هفت بازی بدون نصب و بدون اینترنت اضافه اجرا می‌شوند،
               هیچ داده‌ای از شما جمع‌آوری نمی‌کنند و رکوردها فقط روی همین دستگاه می‌مانند.
             </p>
           </div>

@@ -23,6 +23,14 @@ const GAME_ROUTES = {
     title: 'خط‌نگار آسمان',
     component: lazy(() => import('./games/constellation/ConstellationGame.jsx')),
   },
+  rover: {
+    title: 'ماه‌نورد',
+    component: lazy(() => import('./games/rover/RoverGame.jsx')),
+  },
+  saturn: {
+    title: 'بال‌های کیوان',
+    component: lazy(() => import('./games/saturn/SaturnGame.jsx')),
+  },
 };
 
 const BASE_TITLE = 'رصدخانه بازی‌ها | بازی‌های آموزشی نجوم';

@@ -437,3 +437,148 @@ export function HeroOrrery() {
 export function faCount(n) {
   return toFa(n);
 }
+
+/* ---------- پیش‌نمایش ۶: ماه‌نورد ---------- */
+
+export function RoverPreview() {
+  return (
+    <svg className="pv-svg" viewBox="0 0 360 184" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="rp-sky" x1="0" y1="0" x2="1" y2="0.4">
+          <stop offset="0%" stopColor="#2a5596" />
+          <stop offset="48%" stopColor="#13254c" />
+          <stop offset="100%" stopColor="#050818" />
+        </linearGradient>
+        <radialGradient id="rp-sun" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#fff7d6" />
+          <stop offset="45%" stopColor="#ffd166" />
+          <stop offset="100%" stopColor="rgba(255,170,70,0)" />
+        </radialGradient>
+        <radialGradient id="rp-earth" cx="38%" cy="35%" r="70%">
+          <stop offset="0%" stopColor="#bfe9ff" />
+          <stop offset="50%" stopColor="#3f8fe0" />
+          <stop offset="100%" stopColor="#12386e" />
+        </radialGradient>
+        <linearGradient id="rp-ground" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#5b6070" />
+          <stop offset="100%" stopColor="#191d29" />
+        </linearGradient>
+        <linearGradient id="rp-beam" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stopColor="rgba(111,214,255,.85)" />
+          <stop offset="100%" stopColor="rgba(111,214,255,0)" />
+        </linearGradient>
+      </defs>
+      <rect width="360" height="184" fill="url(#rp-sky)" />
+      {/* خورشید و زمین */}
+      <circle cx="38" cy="42" r="34" fill="url(#rp-sun)" className="pv-pulse-slow" />
+      <circle cx="38" cy="42" r="9" fill="#fff3c4" />
+      <circle cx="302" cy="36" r="11" fill="url(#rp-earth)" />
+      <circle cx="302" cy="36" r="15" fill="none" stroke="rgba(111,214,255,.3)" strokeWidth="1.5" />
+      {/* ستاره‌های نیمهٔ شب */}
+      {[[256, 22, 1.4], [332, 60, 1.2], [278, 70, 1], [342, 28, 1.3], [236, 54, 0.9], [318, 84, 1]].map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill="#dbe8ff" className="pv-tw" style={{ animationDelay: `${i * 0.4}s` }} />
+      ))}
+      {/* افق و تپه‌های ماه */}
+      <path d="M0 128 Q 46 108 96 124 Q 150 142 204 118 Q 262 98 314 122 Q 340 132 360 120 L360 184 L0 184 Z" fill="url(#rp-ground)" />
+      <path d="M0 128 Q 46 108 96 124 Q 150 142 204 118 Q 262 98 314 122 Q 340 132 360 120" fill="none" stroke="rgba(200,220,255,.35)" strokeWidth="1.4" />
+      <path d="M0 152 Q 70 140 132 150 Q 220 164 300 146 Q 334 140 360 148 L360 184 L0 184 Z" fill="#12151f" />
+      {/* پرتوهای کریستال */}
+      {[[84, 124], [250, 112], [322, 122]].map(([x, y], i) => (
+        <g key={i} className="rp-beam" style={{ animationDelay: `${i * 0.5}s` }}>
+          <rect x={x - 2.4} y={y - 56} width="4.8" height="56" fill="url(#rp-beam)" opacity="0.75" />
+          <circle cx={x} cy={y} r="7" fill="rgba(111,214,255,.28)" />
+          <circle cx={x} cy={y} r="3" fill="#bff2ff" />
+        </g>
+      ))}
+      {/* ماه‌نورد */}
+      <g transform="translate(128 126) scale(1.28)">
+        <ellipse cx="42" cy="34" rx="54" ry="7" fill="rgba(0,0,0,.4)" />
+        <path d="M78 16 L128 26 L128 40 L78 26 Z" fill="rgba(255,236,170,.16)" />
+        <rect x="8" y="8" width="66" height="13" rx="4" fill="#e8ecf4" />
+        <rect x="18" y="0" width="38" height="10" rx="3" fill="#cfd6e2" />
+        <rect x="22" y="-6" width="28" height="6" rx="2" fill="#1a2a5c" />
+        <rect x="44" y="-22" width="3" height="18" fill="#1a2130" />
+        <circle cx="45.5" cy="-24" r="4" fill="#cfd6e2" />
+        <circle cx="46" cy="-33" r="2.6" fill="#ff9a3c" className="pv-pulse" />
+        {[14, 34, 54, 70].map((x, i) => (
+          <g key={i}>
+            <circle cx={x} cy="26" r="10" fill="#0d1119" stroke="#3a4356" strokeWidth="2.4" />
+            <circle cx={x} cy="26" r="3.6" fill="#b9c2d0" />
+          </g>
+        ))}
+        <circle cx="12" cy="15" r="3" fill="#fff3c4" />
+        <circle cx="70" cy="15" r="3" fill="#fff3c4" />
+      </g>
+    </svg>
+  );
+}
+
+/* ---------- پیش‌نمایش ۷: بال‌های کیوان ---------- */
+
+export function SaturnPreview() {
+  const gates = [
+    { x: 148, y: 104, r: 23 },
+    { x: 212, y: 86, r: 15 },
+    { x: 254, y: 76, r: 10 },
+    { x: 284, y: 70, r: 6.5 },
+  ];
+  return (
+    <svg className="pv-svg" viewBox="0 0 360 184" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="stp-bg" cx="60%" cy="30%" r="85%">
+          <stop offset="0%" stopColor="#101c48" />
+          <stop offset="60%" stopColor="#070d26" />
+          <stop offset="100%" stopColor="#03050f" />
+        </radialGradient>
+        <linearGradient id="stp-planet" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#f2e2b8" />
+          <stop offset="45%" stopColor="#d9b97c" />
+          <stop offset="100%" stopColor="#8f6c40" />
+        </linearGradient>
+        <linearGradient id="stp-ring" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="rgba(240,222,184,.25)" />
+          <stop offset="50%" stopColor="rgba(246,230,196,.9)" />
+          <stop offset="100%" stopColor="rgba(200,170,120,.35)" />
+        </linearGradient>
+        <radialGradient id="stp-orb" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#fff6d0" />
+          <stop offset="55%" stopColor="#ffc14d" />
+          <stop offset="100%" stopColor="rgba(255,180,60,0)" />
+        </radialGradient>
+      </defs>
+      <rect width="360" height="184" fill="url(#stp-bg)" />
+      {[[30, 30, 1.3], [64, 58, 1], [110, 24, 1.2], [190, 30, 1.4], [240, 22, 1], [320, 36, 1.3], [40, 140, 1.2], [60, 108, 0.9], [140, 162, 1.1], [300, 150, 1.2], [330, 120, 0.9], [16, 78, 1]].map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill="#dbe8ff" className="pv-tw" style={{ animationDelay: `${i * 0.35}s` }} />
+      ))}
+      {/* کیوان و حلقه‌ها */}
+      <g transform="rotate(-18 300 86)">
+        <ellipse cx="300" cy="86" rx="120" ry="26" fill="none" stroke="url(#stp-ring)" strokeWidth="9" opacity="0.85" />
+        <ellipse cx="300" cy="86" rx="104" ry="21" fill="none" stroke="rgba(240,222,184,.4)" strokeWidth="2.4" />
+        <ellipse cx="300" cy="86" rx="132" ry="30" fill="none" stroke="rgba(240,222,184,.22)" strokeWidth="3.4" />
+        <circle cx="300" cy="86" r="52" fill="url(#stp-planet)" />
+        <path d="M258 66 q42 -8 84 2 M252 80 q48 -6 96 4 M252 96 q48 8 96 -2 M262 110 q38 10 76 0" fill="none" stroke="rgba(120,86,48,.28)" strokeWidth="3" strokeLinecap="round" />
+        <ellipse cx="300" cy="86" rx="120" ry="26" fill="none" stroke="url(#stp-ring)" strokeWidth="4" opacity="0.9" strokeDasharray="120 400" strokeDashoffset="-14" />
+      </g>
+      {/* دروازه‌ها */}
+      {gates.map((g, i) => (
+        <g key={i} className="stp-gate" style={{ animationDelay: `${i * 0.35}s` }}>
+          <circle cx={g.x} cy={g.y} r={g.r + 6} fill="rgba(111,214,255,.14)" />
+          <circle cx={g.x} cy={g.y} r={g.r} fill="none" stroke="#7fe4ff" strokeWidth={Math.max(1.6, g.r * 0.16)} />
+        </g>
+      ))}
+      {/* غبار ستاره‌ای */}
+      {[[126, 120], [134, 110], [170, 104], [178, 96], [196, 92], [230, 84], [244, 80], [266, 75], [276, 72]].map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r="9" fill="url(#stp-orb)" opacity="0.85" />
+      ))}
+      {/* سفینه */}
+      <g className="stp-ship" transform="translate(74 122)">
+        <ellipse cx="18" cy="24" rx="16" ry="4" fill="rgba(111,214,255,.3)" className="stp-flame" />
+        <path d="M0 4 L20 10 L0 16 L7 10 Z" fill="#eef2f8" />
+        <path d="M-14 2 L12 10 L-14 18 L-6 10 Z" fill="#dfe6f2" />
+        <path d="M-4 10 L12 10 L12 12 L-4 12 Z" fill="#e0aa3a" />
+        <circle cx="12" cy="10" r="5" fill="rgba(111,214,255,.5)" className="stp-flame" />
+        <circle cx="12" cy="10" r="2.4" fill="#dff7ff" />
+      </g>
+    </svg>
+  );
+}
