@@ -582,3 +582,121 @@ export function SaturnPreview() {
     </svg>
   );
 }
+
+/* ---------- پیش‌نمایش ۸: نبرد بیگانگان ---------- */
+
+export function AlienPreview() {
+  return (
+    <svg className="pv-svg" viewBox="0 0 360 184" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="ap-bg" cx="65%" cy="22%" r="90%">
+          <stop offset="0%" stopColor="#3a1f6a" />
+          <stop offset="45%" stopColor="#170f3c" />
+          <stop offset="100%" stopColor="#06040f" />
+        </radialGradient>
+        <linearGradient id="ap-planet" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#e8c79a" />
+          <stop offset="35%" stopColor="#c08a9a" />
+          <stop offset="68%" stopColor="#7a5fb8" />
+          <stop offset="100%" stopColor="#4a3a8a" />
+        </linearGradient>
+        <linearGradient id="ap-ground" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#3a2a66" />
+          <stop offset="100%" stopColor="#100a24" />
+        </linearGradient>
+        <radialGradient id="ap-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#9ff0ff" />
+          <stop offset="60%" stopColor="rgba(111,214,255,.5)" />
+          <stop offset="100%" stopColor="rgba(111,214,255,0)" />
+        </radialGradient>
+        <radialGradient id="ap-eye" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#e8ffb0" />
+          <stop offset="100%" stopColor="#8dff2a" />
+        </radialGradient>
+      </defs>
+      <rect width="360" height="184" fill="url(#ap-bg)" />
+      {/* ستاره‌ها */}
+      {[[20, 22, 1.2], [58, 48, 1], [96, 18, 1.4], [140, 40, 1], [178, 16, 1.2], [212, 52, 0.9], [236, 24, 1.3], [330, 20, 1.1], [346, 72, 1], [16, 84, 0.9], [240, 150, 1.1], [318, 160, 1]].map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill="#e6e0ff" className="pv-tw" style={{ animationDelay: `${i * 0.33}s` }} />
+      ))}
+      {/* سیارهٔ حلقه‌دار */}
+      <g className="ap-planet" transform="rotate(-16 292 44)">
+        <ellipse cx="292" cy="44" rx="64" ry="14" fill="none" stroke="rgba(232,199,154,.75)" strokeWidth="5" />
+        <ellipse cx="292" cy="44" rx="52" ry="11" fill="none" stroke="rgba(190,140,220,.5)" strokeWidth="2.4" />
+        <circle cx="292" cy="44" r="28" fill="url(#ap-planet)" />
+        <path d="M266 38 q26 -6 52 1 M264 48 q28 6 56 -1 M272 58 q20 5 40 0" fill="none" stroke="rgba(60,36,110,.4)" strokeWidth="2.4" />
+        <ellipse cx="292" cy="44" rx="62" ry="13.5" fill="none" stroke="rgba(255,225,180,.55)" strokeWidth="2" strokeDasharray="60 500" strokeDashoffset="-30" />
+      </g>
+      <circle cx="96" cy="40" r="18" fill="url(#ap-glow)" opacity="0.18" />
+      {/* افق و حصار انرژی */}
+      <path d="M0 128 Q 60 112 120 122 Q 190 132 250 114 Q 310 100 360 118 L360 184 L0 184 Z" fill="url(#ap-ground)" />
+      <path d="M0 128 Q 60 112 120 122 Q 190 132 250 114 Q 310 100 360 118" fill="none" stroke="rgba(140,110,255,.5)" strokeWidth="1.4" />
+      <path d="M0 150 Q 80 136 160 146 Q 250 156 360 134 L360 184 L0 184 Z" fill="#150e30" />
+      <path d="M0 152 Q 80 138 160 148 Q 250 158 360 136" fill="none" stroke="rgba(95,230,255,.35)" strokeWidth="1.6" strokeDasharray="6 8" />
+      {/* بلورهای بیگانه */}
+      {[[188, 126, 10, '#5cf0d8'], [228, 116, 13, '#c06bff'], [328, 110, 9, '#5cf0d8']].map(([x, y, h, c], i) => (
+        <g key={i}>
+          <path d={`M${x} ${y} l${-3.5} ${-h} l3.5 ${-4} l3.5 4 Z`} fill={c} opacity="0.85" />
+          <path d={`M${x + 6} ${y} l-2.4 ${-h * 0.65} l2.4 -3 l2.4 3 Z`} fill={c} opacity="0.55" />
+          <circle cx={x} cy={y - h * 0.5} r={h * 0.9} fill={c} opacity="0.1" />
+        </g>
+      ))}
+      {/* غول سنگی */}
+      <g className="ap-alien ap-alien--slow" style={{ animationDelay: '0.5s' }}>
+        <ellipse cx="318" cy="134" rx="26" ry="5" fill="rgba(0,0,0,.45)" />
+        <path d="M296 132 L300 104 Q318 92 336 104 L340 132 Z" fill="#3a3158" stroke="#5a4e86" strokeWidth="1.4" />
+        <path d="M300 104 L292 112 L296 122 L304 114 Z M336 104 L344 112 L340 122 L332 114 Z" fill="#2c2648" />
+        <path d="M306 120 l4 6 l4 -6 Z M326 118 l4 6 l4 -6 Z" fill="#ff7a2a" className="pv-pulse" />
+        <circle cx="310" cy="108" r="3" fill="#ffb15a" />
+        <circle cx="326" cy="108" r="3" fill="#ffb15a" />
+        <path d="M312 100 l4 -9 l4 8 Z" fill="#ff7a2a" opacity="0.85" />
+      </g>
+      {/* کمانه‌دار پرنده */}
+      <g className="ap-alien" style={{ animationDelay: '0.1s' }}>
+        <ellipse cx="252" cy="80" rx="12" ry="3" fill="rgba(0,0,0,.3)" />
+        <path d="M240 78 Q252 62 264 78 Q252 86 240 78 Z" fill="#2aa6a0" stroke="#6ff0e0" strokeWidth="1.2" />
+        <circle cx="252" cy="77" r="4" fill="url(#ap-eye)" />
+        {[-6, -2, 2, 6].map((dx, i) => (
+          <path key={i} d={`M${252 + dx} 84 q${dx * 0.5} 8 ${dx * 0.3} 12`} fill="none" stroke="#8a55d8" strokeWidth="2" strokeLinecap="round" />
+        ))}
+        <path d="M270 82 L274 80.5 L270.5 84 Z" fill="#b8ff5a" className="pv-pulse" />
+      </g>
+      {/* خزندهٔ بنفش */}
+      <g className="ap-alien" style={{ animationDelay: '0.3s' }}>
+        <ellipse cx="212" cy="136" rx="18" ry="4" fill="rgba(0,0,0,.45)" />
+        <ellipse cx="212" cy="124" rx="14" ry="8.5" fill="#7a44c8" />
+        <path d="M200 120 Q212 112 224 120 Q212 118 200 120 Z" fill="#3a2660" />
+        {[[199, 130], [206, 132], [218, 132], [225, 130]].map(([x, y], i) => (
+          <path key={i} d={`M${x} ${y} l${i < 2 ? -4 : 4} 8`} stroke="#2a2440" strokeWidth="2.6" strokeLinecap="round" />
+        ))}
+        <circle cx="207" cy="122" r="2.2" fill="url(#ap-eye)" />
+        <circle cx="217" cy="122" r="2.2" fill="url(#ap-eye)" />
+        <path d="M206 128 l-2 5 l4 -2 Z M218 128 l2 5 l-4 -2 Z" fill="#2a2440" />
+      </g>
+      {/* شلیک پلاسما */}
+      {[0, 1, 2].map((i) => (
+        <g key={i} className="ap-bolt" style={{ animationDelay: `${i * 0.38}s` }}>
+          <circle cx="112" cy="118" r="7" fill="url(#ap-glow)" />
+          <rect x="104" y="116.6" width="20" height="2.8" rx="1.4" fill="#bff6ff" />
+        </g>
+      ))}
+      {/* مکانیکال بازیکن */}
+      <g transform="translate(46 104)">
+        <ellipse cx="28" cy="34" rx="24" ry="5" fill="rgba(0,0,0,.5)" />
+        <ellipse cx="10" cy="30" rx="6" ry="7" fill="#6fe4ff" opacity="0.5" className="ap-flame" />
+        <path d="M4 18 L30 12 L48 20 L44 30 L16 32 L2 26 Z" fill="#e6ebf6" stroke="#9fb2d8" strokeWidth="1.2" />
+        <path d="M8 22 L40 18 L42 23 L12 27 Z" fill="#d9a43a" />
+        <rect x="18" y="6" width="18" height="10" rx="3" fill="#dfe6f4" />
+        <rect x="23" y="9" width="10" height="4" rx="1.5" fill="#5fe6ff" />
+        <rect x="28" y="12" width="22" height="4.6" rx="2" fill="#1b2236" />
+        <rect x="46" y="11" width="7" height="6.6" rx="1.6" fill="#d9a43a" />
+        <rect x="22" y="0" width="3" height="9" rx="1" fill="#1a2130" />
+        <circle cx="23.5" cy="0" r="1.8" fill="#ff6b7a" className="pv-pulse" />
+        <path d="M30 28 l6 6 l4 -6 Z" fill="#6fe4ff" opacity="0.85" className="ap-flame" />
+        <circle cx="56" cy="14" r="8" fill="url(#ap-glow)" opacity="0.8" />
+      </g>
+      {/* نوار پایین */}
+      <rect x="0" y="170" width="360" height="14" fill="rgba(6,4,15,.55)" />
+    </svg>
+  );
+}

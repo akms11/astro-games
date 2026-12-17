@@ -1,32 +1,46 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Circle,
   CircleHelp,
   Clock,
+  Compass,
   Flame,
+  Flag,
   Gem,
   Info,
   Lightbulb,
-  Moon,
+  Lock,
+  MapPin,
   Navigation,
   Rocket,
   RotateCcw,
-  Shield,
   Sparkles,
   Star,
   Sun,
+  Target,
   Trophy,
   Volume2,
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { createRoverScene, ROVER_TOTAL_CRYSTALS } from './roverScene.js';
+import { createRoverScene } from './roverScene.js';
+import { ROVER_MISSIONS, CRATER_BY_ID } from './roverData.js';
 import { sounds, setMuted } from '../../engine/audio.js';
-import { getBest, getMutedPref, setMutedPref, submitBest } from '../../utils/storage.js';
+import {
+  addDiscovered,
+  getBest,
+  getDiscovered,
+  getMutedPref,
+  loadJSON,
+  saveJSON,
+  setMutedPref,
+  submitBest,
+} from '../../utils/storage.js';
 import { formatClock, toFa } from '../../utils/format.js';
 import {
   Confetti,
@@ -38,10 +52,20 @@ import {
   TopBar,
 } from '../../components/ui.jsx';
 
-const MISSION_TIME = 150;
+const PROGRESS_KEY = 'roverProgress';
+const DISCOVERY_GAME = 'roverCraters';
+const TOTAL_CRATERS = Object.keys(CRATER_BY_ID).length;
+
+function loadProgress() {
+  const p = loadJSON(PROGRESS_KEY, null);
+  if (p && typeof p === 'object' && typeof p.unlocked === 'number') {
+    return { unlocked: Math.min(ROVER_MISSIONS.length, Math.max(1, Math.floor(p.unlocked))), stars: p.stars && typeof p.stars === 'object' ? p.stars : {} };
+  }
+  return { unlocked: 1, stars: {} };
+}
 
 /* ============================================================
-   عقربهٔ روز/شب (گیج آسمان)
+   عقربهٔ روز/شب
 ============================================================ */
 function SkyDial({ dayTime }) {
   const a = dayTime * Math.PI * 2;
@@ -73,67 +97,122 @@ function SkyDial({ dayTime }) {
 }
 
 function skyLabel(dayTime) {
-  const t = dayTime;
-  const elev = Math.sin(t * Math.PI * 2);
+  const elev = Math.sin(dayTime * Math.PI * 2);
   if (elev > 0.32) return 'روز ماه';
-  if (elev > 0.02) return t < 0.25 ? 'بامداد' : 'غروب';
-  if (elev > -0.16) return t < 0.5 ? 'شفق غروب' : 'شفق طلوع';
+  if (elev > 0.02) return dayTime < 0.25 ? 'بامداد' : 'غروب';
+  if (elev > -0.16) return dayTime < 0.5 ? 'شفق غروب' : 'شفق طلوع';
   return 'شب ماه';
 }
 
-/* ============================================================
-   مودال شروع
-============================================================ */
-function RoverStartModal({ onStart, onExit }) {
-  const best = getBest('rover', 'default');
+function StarsRow({ value = 0, size = 12 }) {
   return (
-    <Modal label="شروع بازی ماه‌نورد" hideClose wide>
+    <span className="rv-stars" aria-label={`${value} از ۳ ستاره`}>
+      {[1, 2, 3].map((i) => (
+        <Star key={i} size={size} className={i <= value ? 'on' : 'off'} fill={i <= value ? 'currentColor' : 'none'} />
+      ))}
+    </span>
+  );
+}
+
+/* ============================================================
+   مودال انتخاب مأموریت
+============================================================ */
+function MissionSelectModal({ progress, discoveredCount, defaultIndex, onStart, onExit }) {
+  const [sel, setSel] = useState(defaultIndex);
+  const mission = ROVER_MISSIONS[sel];
+  const unlocked = progress.unlocked;
+  const totalStars = Object.values(progress.stars || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+
+  return (
+    <Modal label="انتخاب مأموریت ماه‌نورد" hideClose wide>
       <div className="modal-icon"><Rocket size={24} /></div>
       <h2 className="modal-title">ماه‌نورد</h2>
       <p className="modal-sub">
-        فرمان ماه‌نورد را در دست بگیر و روی سطح ناهموار ماه، در میان دهانه‌ها و تپه‌ها،
-        ۲۴ کریستال یخی را پیدا کن و جمع کن. خورشید در آسمان می‌چرخد و مأموریت را از روز به شب
-        و دوباره به بامداد می‌رساند؛ در تاریکی، چراغ‌های ماه‌نورد روشن می‌شوند و کریستال‌ها می‌درخشند.
+        پهنهٔ بزرگ ماه با <b>۳۰ دهانهٔ نام‌دار</b> در انتظار توست؛ به دهانه‌هایی که به نام دانشمندان و مشاهیر
+        نام‌گذاری شده‌اند سفر کن، از هر هدف نمونه بردار، کریستال‌های یخی را جمع کن و با چرخهٔ شب و روز ماه هم‌سفر شو.
       </p>
 
-      <div className="rv-brief">
-        <div className="rv-brief__item">
-          <span className="rv-brief__icon cyan"><Gem size={17} /></span>
-          <div><strong>۲۴ کریستال یخی</strong><small>هر کریستال ۱۰۰ امتیاز؛ اگر پشت سر هم جمع کنی ضریب تا ×۵ بالا می‌رود</small></div>
+      <div className="rv-progress-row">
+        <span className="chip gold"><Trophy size={12} /> {toFa(totalStars)} از {toFa(ROVER_MISSIONS.length * 3)} ستاره</span>
+        <span className="chip cyan"><MapPin size={12} /> {toFa(discoveredCount)} از {toFa(TOTAL_CRATERS)} دهانه کشف‌شده</span>
+        <span className="chip"><Flag size={12} /> {toFa(progress.unlocked)} از {toFa(ROVER_MISSIONS.length)} مأموریت باز</span>
+      </div>
+
+      <div className="rv-missions" role="listbox" aria-label="فهرست مأموریت‌ها">
+        {ROVER_MISSIONS.map((m, i) => {
+          const locked = i + 1 > unlocked;
+          const stars = progress.stars?.[m.id] || 0;
+          const best = getBest('rover', m.id);
+          return (
+            <button
+              key={m.id}
+              type="button"
+              role="option"
+              aria-selected={sel === i}
+              disabled={locked}
+              className={`rv-mission ${sel === i ? 'selected' : ''} ${locked ? 'locked' : ''}`}
+              onClick={() => {
+                if (locked) return;
+                sounds.select();
+                setSel(i);
+              }}
+            >
+              <span className="rv-mission__num">{locked ? <Lock size={14} /> : toFa(i + 1)}</span>
+              <span className="rv-mission__body">
+                <strong>{m.title}</strong>
+                <small>{toFa(m.targets.length)} نمونه • {toFa(m.crystals)} کریستال • {toFa(m.time)} ثانیه</small>
+              </span>
+              <span className="rv-mission__meta">
+                {locked ? <small>قفل</small> : <StarsRow value={stars} />}
+                {!locked && best > 0 && <small className="rv-mission__best">{toFa(best)}</small>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="rv-mission-detail">
+        <div className="rv-mission-detail__head">
+          <h3><MapPin size={16} /> مأموریت {toFa(sel + 1)}: {mission.title}</h3>
+          <span className="chip gold"><Clock size={12} /> {toFa(mission.time)} ثانیه</span>
         </div>
-        <div className="rv-brief__item">
-          <span className="rv-brief__icon gold"><Clock size={17} /></span>
-          <div><strong>۱۵۰ ثانیه مأموریت</strong><small>اگر همه را جمع کنی، ثانیه‌های باقی‌مانده ×۵ امتیاز جایزه دارد</small></div>
-        </div>
-        <div className="rv-brief__item">
-          <span className="rv-brief__icon violet"><Sun size={17} /></span>
-          <div><strong>چرخهٔ شب و روز</strong><small>خورشید می‌چرخد، زمین در آسمان می‌درخشد و شب‌ها چراغ‌ها روشن می‌شوند</small></div>
+        <p>{mission.desc}</p>
+        <div className="rv-mission-detail__targets">
+          {mission.targets.map((id) => {
+            const c = CRATER_BY_ID[id];
+            return (
+              <span key={id} className="rv-target-chip">
+                <Target size={12} />
+                <span><b>{c.fa}</b><small>{c.en}</small></span>
+              </span>
+            );
+          })}
+          <span className="rv-target-chip rv-target-chip--gem">
+            <Gem size={12} />
+            <span><b>{toFa(mission.crystals)} کریستال یخی</b><small>در مسیر مأموریت</small></span>
+          </span>
         </div>
       </div>
 
       <ul className="tip-list rv-controls-tips">
         <li>
           <Navigation size={15} />
-          <span><strong>کیبورد:</strong> W یا ↑ گاز • S یا ↓ ترمز/عقب • A/D یا ←/→ فرمان • Space پرش • Shift بوست</span>
+          <span><strong>کیبورد:</strong> W/↑ گاز • S/↓ ترمز • A/D فرمان • Space پرش • Shift بوست</span>
         </li>
         <li>
           <Zap size={15} />
-          <span><strong>موبایل:</strong> دکمه‌های فرمان سمت چپ و گاز، بوست و پرش سمت راست صفحه هستند.</span>
+          <span><strong>موبایل:</strong> فرمان سمت چپ؛ گاز، بوست و پرش سمت راست؛ کشیدن روی صحنه دوربین را می‌چرخاند.</span>
         </li>
         <li>
-          <Sparkles size={15} />
-          <span><strong>دوربین:</strong> با کشیدن انگشت یا ماوس روی صحنه دوربین را بچرخان و با چرخ ماوس نزدیک‌تر شو.</span>
+          <Sun size={15} />
+          <span><strong>چرخهٔ شب و روز:</strong> خورشید می‌گردد، در شب چراغ‌ها روشن و کریستال‌ها درخشان‌تر می‌شوند.</span>
         </li>
       </ul>
 
-      {best > 0 && (
-        <div className="rv-start-best"><Trophy size={14} /> بهترین رکورد شما: <b>{toFa(best)}</b></div>
-      )}
-
       <div className="modal-actions">
-        <button type="button" className="btn btn-primary btn-lg" onClick={onStart}>
+        <button type="button" className="btn btn-primary btn-lg" onClick={() => onStart(sel)}>
           <Rocket size={18} />
-          شروع مأموریت
+          شروع مأموریت {toFa(sel + 1)}
         </button>
         {onExit && (
           <button type="button" className="btn btn-ghost" onClick={onExit}>
@@ -154,8 +233,8 @@ function RoverHelpModal({ onClose }) {
       <div className="modal-icon"><BookOpen size={24} /></div>
       <h2 className="modal-title">راهنمای ماه‌نورد</h2>
       <p className="modal-sub">
-        ماه‌نورد یک مرورگر سوم‌شخص روی ماه است: با آن روی دهانه‌های برخوردی و تپه‌های خاکستری ماه رانندگی می‌کنی،
-        کریستال‌های یخی را جمع می‌کنی و هم‌زمان چرخهٔ شبانه‌روز ماه را تجربه می‌کنی.
+        ماه‌نورد یک ماجراجویی سوم‌شخص روی پهنهٔ ماه است: روی دشت‌ها و دهانه‌های برخوردی رانندگی می‌کنی،
+        به دهانه‌های نام‌دار سفر می‌کنی، از هر هدف نمونه می‌گیری و کریستال‌های یخی را جمع می‌کنی.
       </p>
 
       <div className="s-help-grid">
@@ -164,17 +243,19 @@ function RoverHelpModal({ onClose }) {
           <ul className="tip-list s-help-list">
             <li><span><strong>گاز و ترمز:</strong> W / ↑ برای جلو رفتن، S / ↓ برای ترمز و دنده‌عقب.</span></li>
             <li><span><strong>فرمان:</strong> A / D یا ← / → برای چرخش به چپ و راست.</span></li>
-            <li><span><strong>پرش و بوست:</strong> Space برای پریدن از روی دهانه‌ها، Shift برای بوست سریع (نوار آبی انرژی).</span></li>
-            <li><span><strong>موبایل:</strong> دو دکمهٔ فرمان سمت چپ و دکمه‌های گاز، پرش و بوست سمت راست صفحه.</span></li>
+            <li><span><strong>پرش و بوست:</strong> Space برای پریدن، Shift برای بوست سریع (نوار آبی انرژی).</span></li>
+            <li><span><strong>دوربین:</strong> با کشیدن ماوس یا انگشت روی صحنه بچرخان و با چرخ ماوس نزدیک‌تر شو.</span></li>
+            <li><span><strong>موبایل:</strong> دو دکمهٔ فرمان سمت چپ و گاز، پرش و بوست سمت راست صفحه.</span></li>
           </ul>
         </div>
         <div>
-          <h4 className="modal-section-title"><Gem size={14} /> امتیاز و ضریب</h4>
+          <h4 className="modal-section-title"><Gem size={14} /> امتیاز و مأموریت</h4>
           <ul className="tip-list s-help-list">
-            <li><span>هر کریستال ۱۰۰ امتیاز دارد. اگر در کمتر از ۶ ثانیه کریستال بعدی را بگیری، ضریب امتیاز یکی بالا می‌رود (تا ×۵).</span></li>
-            <li><span>هر کریستال ۲۲٪ انرژی بوست را هم پر می‌کند.</span></li>
-            <li><span>عقربهٔ بالای صفحه نزدیک‌ترین کریستال باقی‌مانده را نشان می‌دهد؛ ستون‌های نورانی کریستال‌ها از دور هم دیده می‌شوند.</span></li>
-            <li><span>اگر همهٔ ۲۴ کریستال را جمع کنی، هر ثانیهٔ باقی‌مانده ۵ امتیاز جایزه دارد.</span></li>
+            <li><span><strong>نمونه‌برداری:</strong> در هر مأموریت به دهانه‌های هدف برو و روی سکوی نورانی توقف کن؛ هر نمونه ۴۰۰ امتیاز × ضریب دارد.</span></li>
+            <li><span><strong>کریستال یخی:</strong> هر کریستال ۱۰۰ امتیاز × ضریب دارد و ۲۰٪ انرژی بوست را پر می‌کند.</span></li>
+            <li><span><strong>ضریب پیوسته:</strong> اگر در کمتر از ۶ ثانیه نمونه یا کریستال بعدی را بگیری، ضریب یکی بالا می‌رود (تا ×۵).</span></li>
+            <li><span><strong>پایان مأموریت:</strong> با نمونه‌برداری از همهٔ اهداف مأموریت کامل می‌شود؛ ثانیه‌های باقی‌مانده ۴ امتیاز جایزه دارند و مأموریت بعدی باز می‌شود.</span></li>
+            <li><span><strong>دهانه‌های نام‌دار:</strong> وقتی وارد هر دهانه شوی کارت اطلاعات آن با نام دانشمند یا مشاهیر و نکتهٔ علمی‌اش نمایش داده می‌شود.</span></li>
           </ul>
         </div>
       </div>
@@ -182,10 +263,10 @@ function RoverHelpModal({ onClose }) {
       <h4 className="modal-section-title"><Sun size={14} /> چرا شب و روز ماه این‌طور است؟</h4>
       <p className="s-help-text">
         یک شبانه‌روز کامل در ماه حدود ۲۹٫۵ روز زمینی طول می‌کشد؛ یعنی حدود دو هفته روز و دو هفته شب!
-        در این بازی این چرخه برای هیجان بیشتر در حدود دو دقیقه فشرده شده است. در روز، نور خورشید سطح خاکستری ماه را
+        در این بازی این چرخه برای هیجان بیشتر در حدود دو دقیقه و نیم فشرده شده است. در روز، نور خورشید سطح خاکستری ماه را
         روشن می‌کند و در شب، ماه‌نورد با چراغ‌های خودش جلو را روشن نگه می‌دارد. زمین در آسمان ماه همیشه تقریباً
         در یک نقطه می‌ماند و هرگز طلوع و غروب نمی‌کند، چون ماه همیشه یک طرفش را به سوی زمین دارد.
-        دهانه‌های ماه هم در اثر برخورد شهاب‌سنگ‌ها در طول میلیاردها سال شکل گرفته‌اند.
+        دهانه‌های ماه در اثر برخورد شهاب‌سنگ‌ها شکل گرفته‌اند و نام بسیاری از آن‌ها یادگار دانشمندان، فیلسوفان و اخترشناسان است.
       </p>
       <div className="modal-actions modal-actions--center">
         <button type="button" className="btn btn-primary" onClick={onClose}>متوجه شدم</button>
@@ -197,15 +278,22 @@ function RoverHelpModal({ onClose }) {
 /* ============================================================
    مودال پایان
 ============================================================ */
-function RoverEndModal({ stats, onRestart, onExit }) {
-  const { score, collected, maxChain, elapsed, bonus, isRecord, best, stars, reason } = stats;
-  const rank = stars === 3 ? 'فرماندهٔ ماه‌نورد' : stars === 2 ? 'کاوشگرِ چابک ماه' : 'رانندهٔ تازه‌کار';
-  const message =
-    stars === 3
-      ? 'همهٔ کریستال‌ها را درو کردی و ماه را زیر چرخ‌هایت گذاشتی؛ یک فرماندهٔ واقعی ماه‌نوردی!'
+function RoverEndModal({ stats, onRestart, onNext, onMissions, onExit }) {
+  const { score, collected, crystalsTotal, samples, samplesTotal, maxChain, elapsed, bonus, isRecord, best, stars, success, mission, hasNext } = stats;
+  const rank = success
+    ? stars === 3
+      ? 'فرماندهٔ ماه‌نورد'
       : stars === 2
-        ? 'مأموریت خوبی بود! کریستال‌های بیشتری جمع کن و ضریب را بالا نگه دار تا به فرماندهی برسی.'
-        : 'روی ماه رانندگی کردی و با دهانه‌ها و شب ماه آشنا شدی؛ یک بار دیگر با مسیر بهتر امتحان کن!';
+        ? 'کاوشگرِ کوشای ماه'
+        : 'رانندهٔ تازه‌کار ماه'
+    : 'کاوشگرِ نیمه‌راه';
+  const message = success
+    ? stars === 3
+      ? 'همهٔ نمونه‌ها و کریستال‌ها را درو کردی و مأموریت را بی‌نقص به پایان رساندی؛ یک فرماندهٔ واقعی ماه‌نوردی!'
+      : stars === 2
+        ? 'مأموریت با موفقیت کامل شد! برای سه‌ستاره‌شدن کریستال‌های بیشتری جمع کن و زمان را بهتر مدیریت کن.'
+        : 'نمونه‌ها را جمع کردی و مأموریت کامل شد؛ یک بار دیگر سریع‌تر و کامل‌تر امتحان کن!'
+    : 'زمان مأموریت تمام شد؛ مأموریت را با مسیر کوتاه‌تر و بوست به‌موقع دوباره امتحان کن!';
   return (
     <>
       <Modal label="نتیجه مأموریت ماه‌نورد" hideClose wide>
@@ -223,36 +311,47 @@ function RoverEndModal({ stats, onRestart, onExit }) {
             <span className="stat-box__lbl">امتیاز کل</span>
           </div>
           <div className="stat-box">
-            <span className="stat-box__num cyan">{toFa(collected)} از {toFa(ROVER_TOTAL_CRYSTALS)}</span>
+            <span className="stat-box__num gold">{toFa(samples)} از {toFa(samplesTotal)}</span>
+            <span className="stat-box__lbl">نمونهٔ دهانه‌ها</span>
+          </div>
+          <div className="stat-box">
+            <span className="stat-box__num cyan">{toFa(collected)} از {toFa(crystalsTotal)}</span>
             <span className="stat-box__lbl">کریستال یخی</span>
           </div>
           <div className="stat-box">
             <span className="stat-box__num green">×{toFa(maxChain)}</span>
-            <span className="stat-box__lbl">بیشترین ضریب پیوسته</span>
-          </div>
-          <div className="stat-box">
-            <span className="stat-box__num coral">{formatClock(elapsed)}</span>
-            <span className="stat-box__lbl">زمان رانندگی</span>
+            <span className="stat-box__lbl">بیشترین ضریب</span>
           </div>
         </div>
 
         <div className="m-recap">
           <div className="m-recap__best" style={{ justifyContent: 'center' }}>
-            <span className="chip gold"><Trophy size={12} /> بهترین رکورد شما: <b>{toFa(Math.max(best, score))}</b></span>
+            <span className="chip gold"><Trophy size={12} /> بهترین رکورد این مأموریت: <b>{toFa(Math.max(best, score))}</b></span>
             {bonus > 0 && <span className="chip ok"><Sparkles size={12} /> جایزهٔ زمان باقی‌مانده: <b>+{toFa(bonus)}</b></span>}
-            <span className="chip"><Info size={12} /> {reason === 'all' ? 'همهٔ کریستال‌ها جمع شدند' : 'پایان زمان مأموریت'}</span>
+            <span className="chip"><Clock size={12} /> زمان سفر: <b>{formatClock(elapsed)}</b></span>
+            <span className="chip"><Info size={12} /> {mission.title} • {success ? 'مأموریت کامل شد' : 'زمان تمام شد'}</span>
           </div>
         </div>
 
         <div className="modal-actions modal-actions--center">
-          <button type="button" className="btn btn-primary btn-lg" onClick={onRestart}>
+          {success && hasNext && (
+            <button type="button" className="btn btn-primary btn-lg" onClick={onNext}>
+              <Flag size={17} />
+              مأموریت بعدی
+            </button>
+          )}
+          <button type="button" className={`btn ${success && hasNext ? 'btn-ghost' : 'btn-primary btn-lg'}`} onClick={onRestart}>
             <RotateCcw size={17} />
-            مأموریت دوباره
+            {success ? 'تلاش دوباره' : 'مأموریت دوباره'}
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onMissions}>
+            <Compass size={16} />
+            انتخاب مأموریت
           </button>
           {onExit && <button type="button" className="btn btn-ghost" onClick={onExit}>بازگشت به رصدخانه</button>}
         </div>
       </Modal>
-      <div className="z-confetti-fixed" aria-hidden="true"><Confetti count={60} /></div>
+      <div className="z-confetti-fixed" aria-hidden="true"><Confetti count={success ? 60 : 20} /></div>
     </>
   );
 }
@@ -270,7 +369,7 @@ function HoldButton({ className, label, onHold, children, disabled }) {
   return (
     <button
       type="button"
-      className={`rv-tbtn ${className || ''} ${activeRef.current ? 'is-down' : ''}`}
+      className={`rv-tbtn ${className || ''}`}
       aria-label={label}
       disabled={disabled}
       onPointerDown={(e) => {
@@ -313,18 +412,40 @@ export default function RoverGame({ onExit }) {
   const [sceneReady, setSceneReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
   const [phase, setPhase] = useState('start'); // start | playing | ended
+  const [progress, setProgress] = useState(loadProgress);
+  const [discoveredCount, setDiscoveredCount] = useState(() => getDiscovered(DISCOVERY_GAME).length);
+  const [selectedMission, setSelectedMission] = useState(() => {
+    const p = loadProgress();
+    return Math.min(p.unlocked - 1, ROVER_MISSIONS.length - 1);
+  });
+  const [missionIndex, setMissionIndex] = useState(0);
+  const mission = ROVER_MISSIONS[missionIndex];
   const [score, setScore] = useState(0);
   const [collected, setCollected] = useState(0);
+  const [samples, setSamples] = useState(0);
+  const [sampledIds, setSampledIds] = useState({});
   const [chain, setChain] = useState(1);
   const [comboTimer, setComboTimer] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(MISSION_TIME);
+  const [timeLeft, setTimeLeft] = useState(30);
   const [snap, setSnap] = useState({
     speed: 0,
     boost: 1,
     boosting: false,
-    dayTime: 0.12,
+    dayTime: 0.09,
     dayK: 1,
+    collected: 0,
+    crystalsTotal: 12,
+    samples: 0,
+    samplesTotal: 0,
+    chain: 1,
+    comboTimer: 0,
     nearest: null,
+    objective: null,
+    labels: [],
+    activeCrater: null,
+    px: 0,
+    pz: 0,
+    yaw: 0,
     grounded: true,
   });
   const [maxChain, setMaxChain] = useState(1);
@@ -334,19 +455,28 @@ export default function RoverGame({ onExit }) {
   const [muted, setMutedState] = useState(() => getMutedPref());
   const [toast, setToast] = useState(null);
   const [touchUI, setTouchUI] = useState(false);
+  const [craterCard, setCraterCard] = useState(null);
 
   const scoreRef = useRef(0);
   const collectedRef = useRef(0);
+  const samplesRef = useRef(0);
   const maxChainRef = useRef(1);
-  const timeLeftRef = useRef(MISSION_TIME);
+  const timeLeftRef = useRef(30);
   const elapsedRef = useRef(0);
   const endedRef = useRef(false);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const missionRef = useRef(mission);
+  const missionIndexRef = useRef(missionIndex);
+  missionIndexRef.current = missionIndex;
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
   const popupIdRef = useRef(0);
   const popupTimers = useRef([]);
   const toastTimerRef = useRef(null);
+  const cardTimerRef = useRef(null);
   const controlsRef = useRef({ up: false, down: false, left: false, right: false, boost: false });
+  const discoveredRef = useRef(null);
 
   const showToast = useCallback((message, type = 'info', dur = 2200) => {
     clearTimeout(toastTimerRef.current);
@@ -365,7 +495,6 @@ export default function RoverGame({ onExit }) {
     });
   }, []);
 
-  /* تشخیص رابط لمسی */
   useEffect(() => {
     const check = () => {
       const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -376,7 +505,6 @@ export default function RoverGame({ onExit }) {
     return () => window.removeEventListener('resize', check);
   }, []);
 
-  /* ---------- اعمال ورودی‌ها روی صحنه ---------- */
   const applyInput = useCallback(() => {
     const c = controlsRef.current;
     const throttle = (c.up ? 1 : 0) + (c.down ? -1 : 0);
@@ -384,36 +512,83 @@ export default function RoverGame({ onExit }) {
     apiRef.current?.setInput({ throttle, steer, boost: c.boost });
   }, []);
 
+  const addPopup = useCallback((text, combo = false) => {
+    const id = ++popupIdRef.current;
+    setPopups((p) => [...p.slice(-4), { id, text, combo }]);
+    const tm = setTimeout(() => setPopups((p) => p.filter((q) => q.id !== id)), 1100);
+    popupTimers.current.push(tm);
+  }, []);
+
+  const clearCardTimer = () => {
+    clearTimeout(cardTimerRef.current);
+    cardTimerRef.current = null;
+  };
+
+  const showCraterCard = useCallback((crater, extra = '') => {
+    setCraterCard({ crater, extra });
+    clearCardTimer();
+    cardTimerRef.current = setTimeout(() => setCraterCard(null), 7200);
+  }, []);
+
   /* ---------- پایان مأموریت ---------- */
   const endMission = useCallback(
     (reason) => {
       if (endedRef.current) return;
       endedRef.current = true;
-      const bonus = reason === 'all' ? Math.floor(timeLeftRef.current) * 5 : 0;
+      const m = missionRef.current;
+      const success = reason === 'mission';
+      const bonus = success ? Math.floor(timeLeftRef.current) * 4 : 0;
       const finalScore = scoreRef.current + bonus;
-      const c = collectedRef.current;
-      const stars = c >= ROVER_TOTAL_CRYSTALS || finalScore >= 2600 ? 3 : c >= 14 || finalScore >= 1500 ? 2 : 1;
-      const { best, isRecord } = submitBest('rover', 'default', finalScore);
+      const col = collectedRef.current;
+      const crystalsAll = col >= m.crystals;
+      const stars = success ? (crystalsAll && timeLeftRef.current > 12 ? 3 : crystalsAll || timeLeftRef.current > 0 ? 2 : 1) : crystalsAll ? 2 : 1;
+      const { best, isRecord } = submitBest('rover', m.id, finalScore);
+
+      const idx = missionIndexRef.current;
+      const hasNext = idx + 1 < ROVER_MISSIONS.length;
+      const nextUnlocked = success && hasNext && progressRef.current.unlocked < idx + 2;
+      const nextProgress = {
+        unlocked: nextUnlocked ? idx + 2 : progressRef.current.unlocked,
+        stars: { ...progressRef.current.stars, [m.id]: Math.max(progressRef.current.stars?.[m.id] || 0, stars) },
+      };
+      saveJSON(PROGRESS_KEY, nextProgress);
+      setProgress(nextProgress);
+
       apiRef.current?.setRunning(false);
       apiRef.current?.stopEngine();
       apiRef.current?.setInput({ throttle: 0, steer: 0, boost: false });
       controlsRef.current = { up: false, down: false, left: false, right: false, boost: false };
       setEndStats({
         score: finalScore,
-        collected: c,
+        collected: col,
+        crystalsTotal: m.crystals,
+        samples: samplesRef.current,
+        samplesTotal: m.targets.length,
         maxChain: maxChainRef.current,
         elapsed: Math.round(elapsedRef.current),
         bonus,
         isRecord,
         best,
         stars,
-        reason,
+        success,
+        mission: m,
+        hasNext,
       });
       setPhase('ended');
-      sounds.missionWin();
-      if (isRecord) setTimeout(() => sounds.record(), 800);
+      clearCardTimer();
+      setCraterCard(null);
+      if (success) {
+        sounds.missionWin();
+        if (nextUnlocked) {
+          setTimeout(() => sounds.unlock(), 700);
+          showToast('مأموریت بعدی باز شد!', 'success', 2600);
+        }
+      } else {
+        sounds.wrong();
+      }
+      if (isRecord) setTimeout(() => sounds.record(), 900);
     },
-    []
+    [showToast]
   );
 
   cbRef.current = {
@@ -427,18 +602,38 @@ export default function RoverGame({ onExit }) {
         setMaxChain(ch);
       }
       if (ch >= 2) sounds.starSparkle();
-      const id = ++popupIdRef.current;
-      setPopups((p) => [...p.slice(-4), { id, text: `+${toFa(gained)}${ch > 1 ? ` ×${toFa(ch)}` : ''}`, chain: ch }]);
-      const tm = setTimeout(() => setPopups((p) => p.filter((q) => q.id !== id)), 950);
-      popupTimers.current.push(tm);
+      addPopup(`+${toFa(gained)}${ch > 1 ? ` ×${toFa(ch)}` : ''}`, ch > 1);
     },
-    onAllCollected: () => {
-      setTimeout(() => {
-        if (phaseRef.current === 'playing') endMission('all');
-      }, 550);
+    onSample: ({ craterId, crater, gained, chain: ch, collected: smpCol, total }) => {
+      scoreRef.current += gained;
+      samplesRef.current = smpCol;
+      setScore(scoreRef.current);
+      setSamples(smpCol);
+      setSampledIds((prev) => ({ ...prev, [craterId]: true }));
+      if (ch > maxChainRef.current) {
+        maxChainRef.current = ch;
+        setMaxChain(ch);
+      }
+      addPopup(`نمونه +${toFa(gained)}${ch > 1 ? ` ×${toFa(ch)}` : ''}`, true);
+      if (crater) showCraterCard(crater, 'نمونه‌برداری انجام شد');
+      if (smpCol >= total) {
+        showToast('همهٔ نمونه‌ها جمع شد — مأموریت کامل شد!', 'success', 2400);
+        setTimeout(() => {
+          if (phaseRef.current === 'playing') endMission('mission');
+        }, 1000);
+      }
+    },
+    onCraterEnter: (crater) => {
+      if (phaseRef.current !== 'playing') return;
+      const fresh = addDiscovered(DISCOVERY_GAME, crater.id);
+      if (!discoveredRef.current) discoveredRef.current = new Set(fresh);
+      else discoveredRef.current.add(crater.id);
+      setDiscoveredCount(fresh.length);
+      showCraterCard(crater);
+      sounds.discover();
     },
     onBoundary: () => {
-      if (phaseRef.current === 'playing') showToast('به لبهٔ منطقهٔ کاوش رسیدی؛ مسیرت را برگردان', 'info', 2000);
+      if (phaseRef.current === 'playing') showToast('به لبهٔ پهنهٔ کاوش رسیدی؛ مسیرت را برگردان', 'info', 2000);
     },
     onTick: (dt) => {
       elapsedRef.current += dt;
@@ -462,7 +657,8 @@ export default function RoverGame({ onExit }) {
     try {
       sceneApi = createRoverScene(container, {
         onCollect: (d) => cbRef.current.onCollect(d),
-        onAllCollected: () => cbRef.current.onAllCollected(),
+        onSample: (d) => cbRef.current.onSample(d),
+        onCraterEnter: (c) => cbRef.current.onCraterEnter(c),
         onBoundary: () => cbRef.current.onBoundary(),
         onTick: (dt) => cbRef.current.onTick(dt),
         onSnapshot: (s) => cbRef.current.onSnapshot(s),
@@ -485,37 +681,52 @@ export default function RoverGame({ onExit }) {
   useEffect(
     () => () => {
       clearTimeout(toastTimerRef.current);
+      clearTimeout(cardTimerRef.current);
       popupTimers.current.forEach((t) => clearTimeout(t));
     },
     []
   );
 
   /* ---------- شروع مأموریت ---------- */
-  const startMission = useCallback(() => {
-    sounds.unlock();
-    scoreRef.current = 0;
-    collectedRef.current = 0;
-    maxChainRef.current = 1;
-    timeLeftRef.current = MISSION_TIME;
-    elapsedRef.current = 0;
-    endedRef.current = false;
-    controlsRef.current = { up: false, down: false, left: false, right: false, boost: false };
-    setScore(0);
-    setCollected(0);
-    setChain(1);
-    setComboTimer(0);
-    setMaxChain(1);
-    setTimeLeft(MISSION_TIME);
-    setPopups([]);
-    setEndStats(null);
-    setPhase('playing');
-    const api = apiRef.current;
-    if (api) {
-      api.setInput({ throttle: 0, steer: 0, boost: false });
-      api.startMission();
-    }
-    showToast('مأموریت آغاز شد — کریستال‌های یخی را پیدا کن!', 'info', 2400);
-  }, [showToast]);
+  const startMission = useCallback(
+    (index) => {
+      const safeIdx = Math.max(0, Math.min(ROVER_MISSIONS.length - 1, typeof index === 'number' ? index : missionIndexRef.current));
+      const m = ROVER_MISSIONS[safeIdx];
+      sounds.unlock();
+      missionRef.current = m;
+      missionIndexRef.current = safeIdx;
+      setMissionIndex(safeIdx);
+      setSelectedMission(safeIdx);
+      scoreRef.current = 0;
+      collectedRef.current = 0;
+      samplesRef.current = 0;
+      maxChainRef.current = 1;
+      timeLeftRef.current = m.time;
+      elapsedRef.current = 0;
+      endedRef.current = false;
+      controlsRef.current = { up: false, down: false, left: false, right: false, boost: false };
+      setScore(0);
+      setCollected(0);
+      setSamples(0);
+      setSampledIds({});
+      setChain(1);
+      setComboTimer(0);
+      setMaxChain(1);
+      setTimeLeft(m.time);
+      setPopups([]);
+      setEndStats(null);
+      setCraterCard(null);
+      clearCardTimer();
+      setPhase('playing');
+      const api = apiRef.current;
+      if (api) {
+        api.setInput({ throttle: 0, steer: 0, boost: false });
+        api.startMission({ missionId: m.id });
+      }
+      showToast(`مأموریت ${toFa(safeIdx + 1)}: ${m.title}`, 'info', 2800);
+    },
+    [showToast]
+  );
 
   /* ---------- کیبورد ---------- */
   useEffect(() => {
@@ -554,7 +765,6 @@ export default function RoverGame({ onExit }) {
     };
   }, [phase, applyInput]);
 
-  /* هنگام پایان یا توقف، دکمه‌های لمسی رها شوند */
   useEffect(() => {
     if (phase !== 'playing') {
       controlsRef.current = { up: false, down: false, left: false, right: false, boost: false };
@@ -578,7 +788,7 @@ export default function RoverGame({ onExit }) {
   const handleReset = useCallback(() => {
     if (phase !== 'playing') return;
     sounds.whoosh();
-    startMission();
+    startMission(missionIndexRef.current);
   }, [phase, startMission]);
 
   const handleHelp = useCallback(() => {
@@ -587,10 +797,13 @@ export default function RoverGame({ onExit }) {
   }, []);
 
   /* ---------- مقادیر نمایشی ---------- */
-  const near = snap.nearest;
-  const guideAngle = near ? (near.angle * 180) / Math.PI : 0;
-  const speedKmh = Math.round(snap.speed * 3.6 * 1.0); // نمایش ساده
+  const objective = snap.objective;
+  const guideAngle = objective ? (objective.angle * 180) / Math.PI : 0;
+  const speedKmh = Math.round(snap.speed * 3.6);
   const lowTime = phase === 'playing' && timeLeft <= 20;
+  const activeCraterObj = snap.activeCrater ? CRATER_BY_ID[snap.activeCrater] : null;
+  const labels = useMemo(() => (phase === 'playing' ? snap.labels || [] : []), [snap.labels, phase]);
+  const objectiveCrater = mission.targets.some((id) => id === snap.activeCrater);
 
   return (
     <div className="app-root rover-root">
@@ -615,7 +828,8 @@ export default function RoverGame({ onExit }) {
         {phase === 'playing' && (
           <>
             <StatChip tone="gold" icon={<Star size={13} />} label="امتیاز" value={toFa(score)} />
-            <StatChip tone="cyan" icon={<Gem size={13} />} label="کریستال" value={`${toFa(collected)}/${toFa(ROVER_TOTAL_CRYSTALS)}`} />
+            <StatChip tone="cyan" icon={<Gem size={13} />} label="کریستال" value={`${toFa(collected)}/${toFa(mission.crystals)}`} />
+            <StatChip tone={samples === mission.targets.length ? 'ok' : ''} icon={<Target size={13} />} label="نمونه" value={`${toFa(samples)}/${toFa(mission.targets.length)}`} />
             <StatChip tone={lowTime ? 'bad' : ''} icon={<Clock size={13} />} label="زمان" value={formatClock(Math.ceil(timeLeft))} />
             {chain > 1 && <StatChip tone="gold" icon={<Flame size={13} />} label="ضریب" value={`×${toFa(chain)}`} />}
             <span className={`chip rv-sky-chip ${snap.dayK > 0.5 ? 'gold' : 'violet'}`} title="چرخهٔ شب و روز ماه">
@@ -642,89 +856,207 @@ export default function RoverGame({ onExit }) {
               <span>در حال فرود روی ماه…</span>
             </div>
           )}
+
+          {/* برچسب‌های سه‌بعدی دهانه‌های نام‌دار */}
+          {phase === 'playing' && (
+            <div className="rv-labels" aria-hidden="true">
+              {labels.map((l) => {
+                const c = CRATER_BY_ID[l.id];
+                if (!c) return null;
+                return (
+                  <div
+                    key={l.id}
+                    className={`rv-label ${l.target ? 'is-target' : ''} ${l.sampled ? 'is-sampled' : ''} ${l.near ? 'is-near' : ''} ${snap.activeCrater === l.id ? 'is-active' : ''}`}
+                    style={{ left: `${l.x}px`, top: `${l.y}px` }}
+                  >
+                    <span className="rv-label__pin">
+                      {l.sampled ? <CheckCircle2 size={12} /> : l.target ? <Target size={12} /> : <MapPin size={12} />}
+                    </span>
+                    <span className="rv-label__text">
+                      <b>{c.fa}</b>
+                      <small>{c.en}</small>
+                    </span>
+                    <span className="rv-label__dist">{toFa(l.dist)} م</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* فهرست اهداف مأموریت */}
+          {phase === 'playing' && (
+            <div className="rv-objectives panel">
+              <div className="rv-objectives__head">
+                <Flag size={14} />
+                <span>مأموریت {toFa(missionIndex + 1)}: {mission.title}</span>
+              </div>
+              <ul>
+                {mission.targets.map((id) => {
+                  const c = CRATER_BY_ID[id];
+                  const done = !!sampledIds[id];
+                  const dist = Math.round(Math.hypot(c.x - snap.px, c.z - snap.pz));
+                  return (
+                    <li key={id} className={done ? 'is-done' : ''}>
+                      {done ? <CheckCircle2 size={14} /> : <Circle size={14} />}
+                      <span className="rv-objectives__name">
+                        <b>{c.fa}</b>
+                        <small>{c.en}</small>
+                      </span>
+                      <span className="rv-objectives__dist">{done ? 'نمونه گرفته شد' : `${toFa(dist)} م`}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="rv-objectives__foot">
+                <Gem size={12} />
+                <span>کریستال‌ها: {toFa(collected)} از {toFa(mission.crystals)}</span>
+              </div>
+            </div>
+          )}
+
+          {/* کارت اطلاعات دهانه هنگام ورود */}
+          {phase === 'playing' && craterCard && (
+            <div className="rv-crater-card panel" role="status">
+              <button
+                type="button"
+                className="rv-crater-card__close"
+                aria-label="بستن کارت دهانه"
+                onClick={() => {
+                  clearCardTimer();
+                  setCraterCard(null);
+                }}
+              >
+                ×
+              </button>
+              <div className="rv-crater-card__kicker">
+                <MapPin size={13} />
+                دهانهٔ نام‌دار ماه
+                {craterCard.extra && <span className="rv-crater-card__stamp">{craterCard.extra}</span>}
+              </div>
+              <h3 className="rv-crater-card__title">
+                {craterCard.crater.fa}
+                <span>{craterCard.crater.en}</span>
+              </h3>
+              <div className="rv-crater-card__who"><Lightbulb size={13} /> {craterCard.crater.who}</div>
+              <p className="rv-crater-card__fact">{craterCard.crater.fact}</p>
+              <div className="rv-crater-card__meta">
+                <span>قطر دهانه: حدود {toFa(Math.round(craterCard.crater.r * 3))} کیلومتر</span>
+                <span>عمق: حدود {toFa(Math.round(craterCard.crater.d * 1.6 * 10) / 10)} کیلومتر</span>
+              </div>
+            </div>
+          )}
+
+          {/* راهنمای هدف بعدی */}
+          {phase === 'playing' && objective && (
+            <div className="rv-guide panel">
+              <span className="rv-guide__arrow" style={{ transform: `rotate(${guideAngle}deg)` }} aria-hidden="true">
+                <Navigation size={15} />
+              </span>
+              {objective.type === 'sample' ? (
+                <span>
+                  دهانهٔ هدف: <b>{CRATER_BY_ID[objective.craterId]?.fa}</b> • {toFa(Math.round(objective.dist))} متر
+                </span>
+              ) : (
+                <span>
+                  نزدیک‌ترین کریستال: <b>{toFa(Math.round(objective.dist))} متر</b>
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* جهش امتیاز */}
+          {phase === 'playing' && popups.length > 0 && (
+            <div className="rv-pops" aria-hidden="true">
+              {popups.map((p) => (
+                <span key={p.id} className={`rv-pop ${p.combo ? 'is-combo' : ''}`}>{p.text}</span>
+              ))}
+            </div>
+          )}
+
+          {/* نشانگر سرعت و انرژی بوست */}
+          {phase === 'playing' && (
+            <div className="rv-speedo panel">
+              <div className="rv-speedo__row">
+                <span className="rv-speedo__num">{toFa(speedKmh)}</span>
+                <span className="rv-speedo__unit">km/h</span>
+              </div>
+              <div className="rv-boost" title="انرژی بوست">
+                <span className="rv-boost__fill" style={{ width: `${Math.round(snap.boost * 100)}%` }} data-boosting={snap.boosting ? '1' : '0'} />
+              </div>
+              <div className="rv-speedo__lbl"><Zap size={11} /> بوست</div>
+            </div>
+          )}
+
+          {/* راهنمای کیبورد (دسکتاپ) */}
+          {phase === 'playing' && !touchUI && (
+            <div className="rv-keys">
+              <span><kbd>W</kbd><kbd>↑</kbd> گاز</span>
+              <span><kbd>S</kbd><kbd>↓</kbd> ترمز</span>
+              <span><kbd>A</kbd><kbd>D</kbd> فرمان</span>
+              <span><kbd>Space</kbd> پرش</span>
+              <span><kbd>Shift</kbd> بوست</span>
+            </div>
+          )}
+
+          {/* کنترل‌های لمسی */}
+          {phase === 'playing' && touchUI && (
+            <>
+              <div className="rv-touch rv-touch--left">
+                <HoldButton className="rv-tbtn--steer" label="فرمان به چپ" onHold={(v) => setControl('left', v)}>
+                  <ChevronLeft size={26} />
+                </HoldButton>
+                <HoldButton className="rv-tbtn--steer" label="فرمان به راست" onHold={(v) => setControl('right', v)}>
+                  <ChevronRight size={26} />
+                </HoldButton>
+              </div>
+              <div className="rv-touch rv-touch--right">
+                <div className="rv-touch__col">
+                  <HoldButton className="rv-tbtn--boost" label="بوست" onHold={(v) => setControl('boost', v)}>
+                    <Zap size={18} />
+                    <span>بوست</span>
+                  </HoldButton>
+                  <button type="button" className="rv-tbtn rv-tbtn--jump" aria-label="پرش" onPointerDown={(e) => { e.preventDefault(); handleJump(); }}>
+                    <Navigation size={18} />
+                    <span>پرش</span>
+                  </button>
+                </div>
+                <HoldButton className="rv-tbtn--gas" label="گاز" onHold={(v) => setControl('up', v)}>
+                  <span className="rv-gas-arrow">▲</span>
+                  <span>گاز</span>
+                </HoldButton>
+              </div>
+            </>
+          )}
         </div>
 
-        {/* راهنمای نزدیک‌ترین کریستال */}
-        {phase === 'playing' && near && (
-          <div className="rv-guide panel">
-            <span className="rv-guide__arrow" style={{ transform: `rotate(${guideAngle}deg)` }} aria-hidden="true">
-              <Navigation size={15} />
-            </span>
-            <span>نزدیک‌ترین کریستال:</span>
-            <b>{toFa(Math.round(near.dist))} متر</b>
-          </div>
-        )}
-
-        {/* جهش امتیاز */}
-        {phase === 'playing' && popups.length > 0 && (
-          <div className="rv-pops" aria-hidden="true">
-            {popups.map((p) => (
-              <span key={p.id} className={`rv-pop ${p.chain > 1 ? 'is-combo' : ''}`}>{p.text}</span>
-            ))}
-          </div>
-        )}
-
-        {/* نشانگر سرعت و انرژی بوست */}
+        {/* نوار پیشرفت کوچک پایین صفحه */}
         {phase === 'playing' && (
-          <div className="rv-speedo panel">
-            <div className="rv-speedo__row">
-              <span className="rv-speedo__num">{toFa(speedKmh)}</span>
-              <span className="rv-speedo__unit">km/h</span>
-            </div>
-            <div className="rv-boost" title="انرژی بوست">
-              <span className="rv-boost__fill" style={{ width: `${Math.round(snap.boost * 100)}%` }} data-boosting={snap.boosting ? '1' : '0'} />
-            </div>
-            <div className="rv-speedo__lbl"><Zap size={11} /> بوست</div>
+          <div className="rv-statusline panel">
+            <span><MapPin size={12} /> {activeCraterObj ? `${activeCraterObj.fa} (${activeCraterObj.en})` : mission.title}</span>
+            {objectiveCrater && <span className="rv-statusline__tag"><Target size={11} /> دهانهٔ هدف</span>}
+            {comboTimer > 0 && <span className="rv-statusline__combo"><Flame size={11} /> ×{toFa(chain)}</span>}
           </div>
-        )}
-
-        {/* راهنمای کیبورد (دسکتاپ) */}
-        {phase === 'playing' && !touchUI && (
-          <div className="rv-keys">
-            <span><kbd>W</kbd><kbd>↑</kbd> گاز</span>
-            <span><kbd>S</kbd><kbd>↓</kbd> ترمز</span>
-            <span><kbd>A</kbd><kbd>D</kbd> فرمان</span>
-            <span><kbd>Space</kbd> پرش</span>
-            <span><kbd>Shift</kbd> بوست</span>
-          </div>
-        )}
-
-        {/* کنترل‌های لمسی */}
-        {phase === 'playing' && touchUI && (
-          <>
-            <div className="rv-touch rv-touch--left">
-              <HoldButton className="rv-tbtn--steer" label="فرمان به چپ" onHold={(v) => setControl('left', v)}>
-                <ChevronLeft size={26} />
-              </HoldButton>
-              <HoldButton className="rv-tbtn--steer" label="فرمان به راست" onHold={(v) => setControl('right', v)}>
-                <ChevronRight size={26} />
-              </HoldButton>
-            </div>
-            <div className="rv-touch rv-touch--right">
-              <div className="rv-touch__col">
-                <HoldButton className="rv-tbtn--boost" label="بوست" onHold={(v) => setControl('boost', v)}>
-                  <Zap size={18} />
-                  <span>بوست</span>
-                </HoldButton>
-                <button type="button" className="rv-tbtn rv-tbtn--jump" aria-label="پرش" onPointerDown={(e) => { e.preventDefault(); handleJump(); }}>
-                  <Navigation size={18} />
-                  <span>پرش</span>
-                </button>
-              </div>
-              <HoldButton className="rv-tbtn--gas" label="گاز" onHold={(v) => setControl('up', v)}>
-                <ChevronRight size={0} />
-                <span className="rv-gas-arrow">▲</span>
-                <span>گاز</span>
-              </HoldButton>
-            </div>
-          </>
         )}
       </div>
 
       {/* مودال‌ها */}
-      {phase === 'start' && <RoverStartModal onStart={startMission} onExit={onExit} />}
+      {phase === 'start' && (
+        <MissionSelectModal
+          progress={progress}
+          discoveredCount={discoveredCount}
+          defaultIndex={selectedMission}
+          onStart={startMission}
+          onExit={onExit}
+        />
+      )}
       {phase === 'ended' && endStats && (
-        <RoverEndModal stats={endStats} onRestart={startMission} onExit={onExit} />
+        <RoverEndModal
+          stats={endStats}
+          onRestart={() => startMission(missionIndexRef.current)}
+          onNext={() => startMission(missionIndexRef.current + 1)}
+          onMissions={() => setPhase('start')}
+          onExit={onExit}
+        />
       )}
       {helpOpen && <RoverHelpModal onClose={() => setHelpOpen(false)} />}
       {toast && <Toast key={toast.id} toast={toast} />}

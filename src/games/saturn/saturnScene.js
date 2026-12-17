@@ -8,9 +8,11 @@ import {
   createStarfield,
   createMilkyWay,
   createNebula,
+  createAtmosphereMaterial,
   disposeScene,
   disposeRenderer,
 } from '../../engine/three.js';
+import { makeParticleSystem, makeEnvironment } from '../../engine/particles.js';
 import {
   makePlanetTexture,
   makeRingTexture,
@@ -77,6 +79,12 @@ export function createSaturnScene(container, callbacks = {}) {
   const glowTex = makeGlowTexture(128);
   const haloTex = makeHaloTexture(256);
   const dotTex = makeDotTexture(32);
+  const env = makeEnvironment(renderer, {
+    top: '#070c24',
+    horizon: '#c8a878',
+    bottom: '#1a1420',
+    sun: '#fff0d0',
+  });
 
   /* ---------- جهت خورشید (ثابت در فضا) ---------- */
   const sunDir = new THREE.Vector3(0.8, 0.32, 0.5).normalize();
@@ -173,6 +181,13 @@ export function createSaturnScene(container, callbacks = {}) {
     new THREE.MeshStandardMaterial({ map: saturnTex, roughness: 0.96, metalness: 0.0, emissive: 0x1a1206, emissiveIntensity: 0.35 })
   );
   saturnGroup.add(saturnMesh);
+  // هالهٔ جوی دور کیوان
+  const saturnAtmo = new THREE.Mesh(
+    new THREE.SphereGeometry(SATURN_R * 1.045, 48, 32),
+    createAtmosphereMaterial(0xf0d2a0, 3.2, 0.65)
+  );
+  saturnAtmo.material.uniforms.uSunDir.value.copy(sunDir);
+  saturnGroup.add(saturnAtmo);
   // هالهٔ جوی ملایم دور کیوان
   const saturnHalo = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: haloTex, color: 0xffd9a0, transparent: true, opacity: 0.17, blending: THREE.AdditiveBlending, depthWrite: false })
@@ -297,11 +312,12 @@ export function createSaturnScene(container, callbacks = {}) {
   /* ---------- سفینه ---------- */
   const ship = new THREE.Group();
   scene.add(ship);
-  const hullMat = new THREE.MeshStandardMaterial({ color: 0xeef2f8, roughness: 0.28, metalness: 0.65 });
-  const hullDark = new THREE.MeshStandardMaterial({ color: 0x1a2133, roughness: 0.45, metalness: 0.6 });
-  const goldTrim = new THREE.MeshStandardMaterial({ color: 0xe0aa3a, roughness: 0.3, metalness: 0.85, emissive: 0x5a3c08, emissiveIntensity: 0.4 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0a2030, roughness: 0.08, metalness: 0.7, emissive: 0x2f9fd0, emissiveIntensity: 0.55 });
-  const engineMat = new THREE.MeshStandardMaterial({ color: 0x2a3348, roughness: 0.4, metalness: 0.7 });
+  const wingLights = [];
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0xeef2f8, roughness: 0.26, metalness: 0.68, envMap: env, envMapIntensity: 1.15 });
+  const hullDark = new THREE.MeshStandardMaterial({ color: 0x1a2133, roughness: 0.42, metalness: 0.62, envMap: env, envMapIntensity: 0.75 });
+  const goldTrim = new THREE.MeshStandardMaterial({ color: 0xe0aa3a, roughness: 0.28, metalness: 0.88, emissive: 0x5a3c08, emissiveIntensity: 0.4, envMap: env, envMapIntensity: 1.35 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0a2030, roughness: 0.08, metalness: 0.7, emissive: 0x2f9fd0, emissiveIntensity: 0.55, envMap: env, envMapIntensity: 1.5 });
+  const engineMat = new THREE.MeshStandardMaterial({ color: 0x2a3348, roughness: 0.38, metalness: 0.72, envMap: env, envMapIntensity: 0.75 });
 
   {
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.4, 2.3, 14), hullMat);
@@ -355,6 +371,28 @@ export function createSaturnScene(container, callbacks = {}) {
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 1.0), hullDark);
     canopy.position.set(0, -0.26, 0.1);
     ship.add(canopy);
+    // کپسول‌های ورودی کنار بال‌ها و آنتن دماغه
+    [-1, 1].forEach((sgn) => {
+      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 1.1), hullDark);
+      pod.position.set(sgn * 1.46, -0.17, -0.22);
+      pod.rotation.y = sgn * 0.2;
+      ship.add(pod);
+      const podRing = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.06, 0.14), goldTrim);
+      podRing.position.set(sgn * 1.52, -0.17, 0.12);
+      podRing.rotation.y = sgn * 0.2;
+      ship.add(podRing);
+      const tipLight = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), new THREE.MeshBasicMaterial({ color: sgn < 0 ? 0xff5a6a : 0x6dff9a }));
+      tipLight.position.set(sgn * 2.36, 0.24, -0.76);
+      ship.add(tipLight);
+      wingLights.push(tipLight);
+    });
+    const noseAntenna = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.022, 0.72, 6), hullDark);
+    noseAntenna.position.set(0, 0.3, 2.0);
+    noseAntenna.rotation.x = -0.55;
+    ship.add(noseAntenna);
+    const antennaTip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), goldTrim);
+    antennaTip.position.set(0, 0.49, 2.3);
+    ship.add(antennaTip);
   }
   ship.scale.setScalar(1.36);
 
@@ -377,6 +415,12 @@ export function createSaturnScene(container, callbacks = {}) {
     flames.push({ flame, glow });
   });
 
+  /* ---------- ذرات دنبالهٔ موتور و برخوردها ---------- */
+  const trailCyan = makeParticleSystem(scene, { count: 220, color: 0x7fe8ff, additive: true, alphaScale: 0.85, pointScale: 120, gravity: 0 });
+  const trailGold = makeParticleSystem(scene, { count: 150, color: 0xffc46b, additive: true, alphaScale: 0.9, pointScale: 120, gravity: 0 });
+  const sparksGold = makeParticleSystem(scene, { count: 170, color: 0xffd166, additive: true, alphaScale: 1, pointScale: 140, gravity: 2.6 });
+  const iceSparks = makeParticleSystem(scene, { count: 170, color: 0xbfe8ff, additive: true, alphaScale: 1, pointScale: 140, gravity: 3.4 });
+
   /* ---------- اجسام مأموریت: دروازه‌ها، غبار ستاره‌ای، شهاب‌سنگ‌ها ---------- */
   const gateGeo = new THREE.TorusGeometry(GATE_RADIUS, 0.34, 10, 56);
   const orbGeo = new THREE.OctahedronGeometry(0.54, 0);
@@ -392,7 +436,7 @@ export function createSaturnScene(container, callbacks = {}) {
     g.computeVertexNormals();
     return g;
   })();
-  const astMat = new THREE.MeshStandardMaterial({ color: 0x9a9088, roughness: 0.95, metalness: 0.04, flatShading: true });
+  const astMat = new THREE.MeshStandardMaterial({ color: 0x9a9088, roughness: 0.92, metalness: 0.05, flatShading: true, envMap: env, envMapIntensity: 0.35 });
 
   let gates = [];
   let orbs = [];
@@ -674,6 +718,44 @@ export function createSaturnScene(container, callbacks = {}) {
       glow.material.opacity = 0.65 + Math.random() * 0.2;
     });
 
+    // دنبالهٔ ذره‌ای موتور (فقط هنگام پرواز)
+    if (dt > 0 && st.running) {
+      for (let side = -1; side <= 1; side += 2) {
+        tmpV.set(side * 0.79, -0.07, -2.66).applyQuaternion(ship.quaternion).add(shipPos);
+        trailCyan.spawn({
+          x: tmpV.x,
+          y: tmpV.y,
+          z: tmpV.z,
+          vx: -fTmp.x * st.speed * 0.18 + (Math.random() - 0.5) * 1.4,
+          vy: (Math.random() - 0.5) * 1.3,
+          vz: -fTmp.z * st.speed * 0.18 + (Math.random() - 0.5) * 1.4,
+          life: 0.4 + Math.random() * 0.25,
+          size: (st.boosting ? 1.4 : 0.95) + Math.random() * 0.45,
+          grow: st.boosting ? -0.6 : -0.5,
+          drag: 0.8,
+        });
+        if (st.boosting) {
+          trailGold.spawn({
+            x: tmpV.x,
+            y: tmpV.y,
+            z: tmpV.z,
+            vx: -fTmp.x * st.speed * 0.24 + (Math.random() - 0.5) * 2.2,
+            vy: (Math.random() - 0.5) * 2.0,
+            vz: -fTmp.z * st.speed * 0.24 + (Math.random() - 0.5) * 2.2,
+            life: 0.3 + Math.random() * 0.2,
+            size: 0.9 + Math.random() * 0.4,
+            grow: -0.45,
+            drag: 1.0,
+          });
+        }
+      }
+      // چشمک چراغ نوک بال‌ها
+      for (let i = 0; i < wingLights.length; i++) {
+        const k = 0.7 + 0.5 * Math.abs(Math.sin(st.time * 3.4 + i * Math.PI));
+        wingLights[i].scale.setScalar(k);
+      }
+    }
+
     // چرخهٔ روز و شب بر اساس جایگاه سفینه دور کیوان
     const rel = ((th - sunAz) % TAU + TAU) % TAU;
     const sunDot = Math.cos(rel); // ۱ در سمت روز، −۱ پشت کیوان
@@ -742,6 +824,9 @@ export function createSaturnScene(container, callbacks = {}) {
         const d = Math.hypot(oxAt - g.ox, oyAt - g.oy);
         if (d <= PASS_RADIUS) {
           g.state = 1;
+          if (g.mesh) {
+            sparksGold.burst({ x: g.mesh.position.x, y: g.mesh.position.y, z: g.mesh.position.z, n: 30, speed: 9, life: 0.75, size: 1.05, grow: 0.9, up: 0, spread: 1.4, drag: 1.5 });
+          }
           st.gatesPassed += 1;
           st.chain = Math.min(8, st.chain + 1);
           const gained = 100 * st.chain;
@@ -766,6 +851,7 @@ export function createSaturnScene(container, callbacks = {}) {
       if (tmpV.distanceToSquared(shipPos) < 2.9 * 2.9) {
         o.taken = true;
         st.orbsTaken += 1;
+        sparksGold.burst({ x: tmpV.x, y: tmpV.y, z: tmpV.z, n: 14, speed: 5.5, life: 0.55, size: 0.95, grow: 0.8, up: 0.5, spread: 1.4, drag: 1.4 });
         if (orbMesh) {
           tmpV2.set(0, 0, 0);
           const m4 = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -788,6 +874,7 @@ export function createSaturnScene(container, callbacks = {}) {
         const hitR = a.r + 1.55;
         if (tmpV.distanceToSquared(shipPos) < hitR * hitR) {
           a.taken = true;
+          iceSparks.burst({ x: tmpV.x, y: tmpV.y, z: tmpV.z, n: 34, speed: 11, life: 0.85, size: 1.15, grow: 0.9, up: 0, spread: 1.4, drag: 1.2 });
           if (astMesh) {
             astMesh.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
             astMesh.instanceMatrix.needsUpdate = true;
@@ -904,6 +991,10 @@ export function createSaturnScene(container, callbacks = {}) {
     } else {
       ship.visible = true;
     }
+    trailCyan.update(dt);
+    trailGold.update(dt);
+    sparksGold.update(dt);
+    iceSparks.update(dt);
     updateCamera(dt);
     field.material.uniforms.uTime.value = state.time;
     milky.material.uniforms.uTime.value = state.time;
@@ -998,6 +1089,7 @@ export function createSaturnScene(container, callbacks = {}) {
       stopEngine();
       ro.disconnect();
       window.removeEventListener('resize', onResize);
+      env.dispose?.();
       disposeScene(scene);
       disposeRenderer(renderer);
     },
