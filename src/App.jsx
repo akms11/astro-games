@@ -35,6 +35,10 @@ const GAME_ROUTES = {
     title: 'نبرد بیگانگان',
     component: lazy(() => import('./games/aliens/AliensGame.jsx')),
   },
+  blackhole: {
+    title: 'لبهٔ افق',
+    component: lazy(() => import('./games/blackhole/BlackholeGame.jsx')),
+  },
 };
 
 const BASE_TITLE = 'رصدخانه بازی‌ها | بازی‌های آموزشی نجوم';

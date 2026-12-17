@@ -17,6 +17,7 @@ import './styles/constellation.css';
 import './styles/rover.css';
 import './styles/saturn.css';
 import './styles/aliens.css';
+import './styles/blackhole.css';
 
 import App from './App.jsx';
 import { unlockAudio, setMuted } from './engine/audio.js';

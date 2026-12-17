@@ -22,6 +22,7 @@ import {
 import SkyBackdrop from './SkyBackdrop.jsx';
 import {
   AlienPreview,
+  BlackholePreview,
   BrandMark,
   ConstellationPreview,
   HeroOrrery,
@@ -100,7 +101,6 @@ export default function Landing() {
         levels: '۲ حالت',
         best: best.solar,
         cats: ['3d'],
-        isNew: true,
       },
       {
         id: 'moon',
@@ -117,7 +117,6 @@ export default function Landing() {
         levels: '۲ حالت',
         best: best.moon,
         cats: ['3d'],
-        isNew: true,
       },
       {
         id: 'constellation',
@@ -134,56 +133,74 @@ export default function Landing() {
         levels: '۸ مرحله',
         best: best.constellation,
         cats: ['2d'],
-        isNew: true,
-      },
-      {
-        id: 'rover',
-        href: '#/rover',
-        title: 'ماه‌نورد',
-        subtitle: 'رانندگی سوم‌شخص در پهنهٔ ماه با ۳۰ دهانهٔ نام‌دار',
-        desc: 'در ۱۰ مأموریت به دهانه‌های نام‌دار ماه سفر کن، از دهانه‌های هدف نمونه بردار و کریستال‌های یخی را جمع کن؛ هر دهانه به نام دانشمندی یا مشاهیری نام‌گذاری شده و کارت علمی‌اش را می‌بینی.',
-        tags: ['سه‌بعدی', 'سوم‌شخص', '۱۰ مأموریت', '۳۰ دهانه'],
-        icon: Rocket,
-        accent: '#7fd4ff',
-        accent2: '#ffd166',
-        preview: <RoverPreview />,
-        duration: '۳ تا ۵ دقیقه',
-        levels: '۱۰ مأموریت',
-        best: best.rover,
-        cats: ['3d'],
-        isNew: true,
-      },
-      {
-        id: 'saturn',
-        href: '#/saturn',
-        title: 'بال‌های کیوان',
-        subtitle: 'پرواز سوم‌شخص در حلقه‌های کیوان',
-        desc: 'با سفینهٔ فضایی در مداری دور کیوان پرواز کن، از میان دروازه‌های نورانی بگذر، غبار ستاره‌ای را جمع کن، از شهاب‌سنگ‌ها جا خالی بده و شبِ سایهٔ کیوان را تجربه کن.',
-        tags: ['سه‌بعدی', 'سوم‌شخص', 'شب و روز'],
-        icon: Navigation,
-        accent: '#ffd166',
-        accent2: '#a78bfa',
-        preview: <SaturnPreview />,
-        duration: '۱ تا ۲ دقیقه',
-        levels: '۲ طول مأموریت',
-        best: best.saturn,
-        cats: ['3d'],
-        isNew: true,
       },
       {
         id: 'aliens',
         href: '#/aliens',
         title: 'نبرد بیگانگان',
-        subtitle: 'نبرد سوم‌شخص با امواج بیگانگان در سیاره‌ای ناشناخته',
-        desc: 'با مکانیکال شناور خود در برابر ۱۲ موج بیگانه بایست؛ خزنده‌ها، کمانه‌دارهای اسیدی و سه غول غول‌آسا را با سلاح پلاسما و دَش شکست بده و ضریب امتیاز را تا ×۸ بالا ببر.',
-        tags: ['سه‌بعدی', 'سوم‌شخص', '۱۲ موج', '۳ غول'],
+        subtitle: 'نبرد سوم‌شخص در میدان باز سیاره‌ای ناشناخته',
+        desc: 'آزادانه در میدان بگرد، سه کندوی بیگانه را پیدا و نابود کن، نگهبانان غول‌سنگی و گله‌های خزنده و کمانه‌دار را درو کن و در پایان ملکهٔ کندو و سالار بیگانگان را شکست بده؛ شلیک سریع، دَش، رادار و ضریب امتیاز تا ×۸!',
+        tags: ['سه‌بعدی', 'سوم‌شخص', 'میدان باز', '۳ کندو'],
         icon: Crosshair,
         accent: '#ff7a8a',
         accent2: '#a78bfa',
         preview: <AlienPreview />,
         duration: '۵ تا ۱۰ دقیقه',
-        levels: '۱۲ موج + ۳ غول',
+        levels: '۳ کندو + ۲ غول',
         best: best.aliens,
+        cats: ['3d'],
+        isNew: true,
+        featured: true,
+      },
+      {
+        id: 'rover',
+        href: '#/rover',
+        title: 'ماه‌نورد',
+        subtitle: 'رانندگی سوم‌شخص در پهنهٔ ماه با ۳۸ دهانهٔ نام‌دار',
+        desc: 'در ۱۲ مأموریت به دهانه‌های نام‌دار ماه سفر کن، از دهانه‌های هدف نمونه بردار و کریستال‌های یخی را جمع کن؛ از میان آن‌ها دهانه‌های دانشمندان ایرانی مانند بیرونی، ابن سینا، خوارزمی، نصیرالدین طوسی، الغ‌بیگ، فرغانی، ابوالوفای بوزجانی و خیام با نشان سبز مشخص شده‌اند.',
+        tags: ['سه‌بعدی', 'سوم‌شخص', '۱۲ مأموریت', 'دانشمندان ایرانی'],
+        icon: Rocket,
+        accent: '#7fd4ff',
+        accent2: '#ffd166',
+        preview: <RoverPreview />,
+        duration: '۳ تا ۶ دقیقه',
+        levels: '۱۲ مأموریت',
+        best: best.rover,
+        cats: ['3d'],
+        isNew: true,
+      },
+      {
+        id: 'blackhole',
+        href: '#/blackhole',
+        title: 'لبهٔ افق',
+        subtitle: 'شبیه‌سازی سیاه‌چاله و مأموریت کاوشگر مداری',
+        desc: 'شیدر رهگیری پرتو، نور را در میدان گرانشی سیاه‌چاله خم می‌کند تا قرص برافزایشی، سایه، حلقهٔ فوتونی و دوپلر نسبیتی را زنده ببینی؛ کاوشگر را در مدار نگه دار، ۱۶ بستهٔ داده را جمع کن و از افق رویداد نگذر!',
+        tags: ['شیدر نسبیتی', 'رهگیری پرتو', '۱۶ بستهٔ داده'],
+        icon: Orbit,
+        accent: '#ffb060',
+        accent2: '#a78bfa',
+        preview: <BlackholePreview />,
+        duration: '۳ تا ۶ دقیقه',
+        levels: '۱۶ بستهٔ داده',
+        best: best.blackhole,
+        cats: ['3d'],
+        isNew: true,
+        featured: true,
+      },
+      {
+        id: 'saturn',
+        href: '#/saturn',
+        title: 'بال‌های کیوان',
+        subtitle: 'پرواز آزاد و بی‌پایان در حلقه‌های کیوان',
+        desc: 'در یک سفر بی‌پایان دور کیوان آزادانه پرواز کن: از روی حلقه‌های یخی و شکاف کاسینی بگذر، تا نزدیکی سیاره پایین برو و از کنار میماس، انسلادوس، تیتان، کاوشگر کاسینی و دنباله‌دارها رد شو؛ غبار و حلقه‌های نورانی را جمع کن و در سایهٔ کیوان شبِ مداری را ببین.',
+        tags: ['سه‌بعدی', 'سوم‌شخص', 'سفر بی‌پایان', 'اجرام مهم'],
+        icon: Navigation,
+        accent: '#ffd166',
+        accent2: '#a78bfa',
+        preview: <SaturnPreview />,
+        duration: 'بی‌پایان',
+        levels: 'سفر آزاد',
+        best: best.saturn,
         cats: ['3d'],
         isNew: true,
       },
@@ -232,7 +249,7 @@ export default function Landing() {
           <div className="hero__copy">
             <span className="section-kicker">
               <Sparkles size={14} />
-              هشت بازی تعاملی برای عاشقان آسمان
+              نه بازی تعاملی برای عاشقان آسمان
             </span>
             <h1 id="hero-title" className="hero__title">
               آسمان را <span className="grad-gold">بازی کن</span>،
@@ -241,8 +258,8 @@ export default function Landing() {
             </h1>
             <p className="hero__lead">
               از مدار زمین و بارش‌های شهابی تا منظومه شمسی، فازهای ماه و صورت‌های فلکی؛
-              و حالا رانندگی سوم‌شخص در دهانه‌های ماه، پرواز در حلقه‌های کیوان و نبرد با بیگانگان!
-              هشت بازی سه‌بعدی و دوبعدی که نجوم را از روی کتاب به وسط آسمان می‌آورند — بدون نصب، بدون ثبت‌نام.
+              و حالا رانندگی سوم‌شخص در دهانه‌های ماه، پرواز بی‌پایان در حلقه‌های کیوان، نبرد در میدان باز بیگانگان
+              و نگاه به لبهٔ یک سیاه‌چاله! نه بازی سه‌بعدی و دوبعدی که نجوم را از روی کتاب به وسط آسمان می‌آورند — بدون نصب، بدون ثبت‌نام.
             </p>
             <div className="hero__cta">
               <a className="btn btn-primary btn-lg" href="#/zodiac">
@@ -255,8 +272,8 @@ export default function Landing() {
               </a>
             </div>
             <div className="hero__meta">
-              <span className="chip cyan"><Layers size={13} /> ۸ بازی تعاملی</span>
-              <span className="chip gold"><Orbit size={13} /> ۶ صحنه سه‌بعدی زنده</span>
+              <span className="chip cyan"><Layers size={13} /> ۹ بازی تعاملی</span>
+              <span className="chip gold"><Orbit size={13} /> ۷ صحنه سه‌بعدی زنده</span>
               <span className="chip ok"><Star size={13} /> رایگان و بدون نصب</span>
             </div>
           </div>
@@ -290,7 +307,7 @@ export default function Landing() {
         {/* ================= نوار آمار ================= */}
         <section className="stats-strip" aria-label="آمار رصدخانه">
           <div className="stat-item">
-            <span className="stat-item__num">۸</span>
+            <span className="stat-item__num">۹</span>
             <span className="stat-item__lbl">بازی تعاملی</span>
           </div>
           <div className="stat-item">
@@ -298,7 +315,7 @@ export default function Landing() {
             <span className="stat-item__lbl">موضوع نجومی برای کشف</span>
           </div>
           <div className="stat-item">
-            <span className="stat-item__num">۶</span>
+            <span className="stat-item__num">۷</span>
             <span className="stat-item__lbl">صحنه سه‌بعدی با WebGL</span>
           </div>
           <div className="stat-item">
@@ -405,7 +422,7 @@ export default function Landing() {
               <span className="how-card__num">۰۱</span>
               <span className="how-card__icon"><Gamepad2 size={22} /></span>
               <h3>بازی‌ات را انتخاب کن</h3>
-              <p>هر بازی یک موضوع نجومی را با زبان تصویر و تعامل آموزش می‌دهد؛ از دایرةالبروج تا دهانه‌های ماه و نبرد در کهکشان.</p>
+              <p>هر بازی یک موضوع نجومی را با زبان تصویر و تعامل آموزش می‌دهد؛ از دایرةالبروج و دهانه‌های ماه تا حلقه‌های کیوان و لبهٔ یک سیاه‌چاله.</p>
             </article>
             <article className="how-card">
               <span className="how-card__num">۰۲</span>
@@ -423,7 +440,7 @@ export default function Landing() {
           <div className="learn-note">
             <span className="learn-note__icon"><Users size={20} /></span>
             <p>
-              <strong>مناسب کلاس درس و خانه:</strong> هر هشت بازی بدون نصب و بدون اینترنت اضافه اجرا می‌شوند،
+              <strong>مناسب کلاس درس و خانه:</strong> هر نه بازی بدون نصب و بدون اینترنت اضافه اجرا می‌شوند،
               هیچ داده‌ای از شما جمع‌آوری نمی‌کنند و رکوردها فقط روی همین دستگاه می‌مانند.
             </p>
           </div>

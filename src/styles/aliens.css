@@ -778,3 +778,355 @@
     display: none;
   }
 }
+
+/* ============================================================
+   ۲٫۳٫۰: میدان باز، پنل اهداف، رادار و شلیک سریع
+   ============================================================ */
+
+.al-objectives {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 10;
+  width: 256px;
+  padding: 9px 11px 8px;
+  border-radius: 16px;
+  background: rgba(8, 10, 28, 0.76);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+  animation: fadeIn 0.35s ease both;
+}
+.al-objectives__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+.al-objectives__head span {
+  color: #fff;
+}
+.al-objectives__head b {
+  margin-inline-start: auto;
+  font-size: 10px;
+  color: var(--ink-dim);
+  font-weight: 600;
+}
+.al-objectives ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.al-objectives li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+.al-objectives li > svg {
+  flex-shrink: 0;
+  color: #ff7ad0;
+}
+.al-objectives li.is-done > svg {
+  color: var(--green);
+}
+.al-objectives li.is-done .al-objectives__name {
+  color: #a9f0d3;
+  text-decoration: line-through;
+  text-decoration-color: rgba(79, 224, 168, 0.45);
+}
+.al-objectives__name {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.al-objectives__bar {
+  width: 56px;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 107, 208, 0.18);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.al-objectives__bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #c04ad8, #ff7ad0);
+  transition: width 0.15s linear;
+}
+.al-objectives__ok {
+  font-size: 9.5px;
+  color: var(--green);
+  flex-shrink: 0;
+}
+.al-objectives__foot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(150, 178, 255, 0.12);
+  font-size: 10.5px;
+  color: var(--imperial, #ffe1a1);
+  color: #ffe1a1;
+}
+.al-objectives__foot svg {
+  color: var(--gold);
+}
+
+/* ---------- رادار ---------- */
+
+.al-radar {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 10;
+  width: 132px;
+  height: 132px;
+  padding: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(14, 24, 52, 0.72), rgba(5, 8, 22, 0.82));
+  border: 1px solid rgba(111, 214, 255, 0.32);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 22px rgba(111, 214, 255, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: none;
+  overflow: visible;
+}
+.al-radar svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.al-radar__bg {
+  fill: rgba(4, 8, 22, 0.4);
+}
+.al-radar__ring {
+  fill: none;
+  stroke: rgba(111, 214, 255, 0.28);
+  stroke-width: 0.8;
+}
+.al-radar__ring--dim {
+  stroke: rgba(111, 214, 255, 0.14);
+  stroke-dasharray: 2 3;
+}
+.al-radar__cross {
+  stroke: rgba(111, 214, 255, 0.14);
+  stroke-width: 0.7;
+}
+.al-radar__north {
+  fill: none;
+  stroke: rgba(111, 214, 255, 0.5);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.al-radar__player {
+  fill: #9ff4ff;
+  filter: drop-shadow(0 0 3px rgba(111, 214, 255, 0.9));
+}
+.al-radar__hive {
+  fill: #ff6ad5;
+  filter: drop-shadow(0 0 4px rgba(255, 106, 213, 0.9));
+  animation: alRadarPulse 1.8s ease-in-out infinite;
+}
+.al-radar__hiveRing {
+  fill: none;
+  stroke: rgba(255, 106, 213, 0.55);
+  stroke-width: 1;
+  animation: alRadarRing 1.8s ease-out infinite;
+}
+@keyframes alRadarPulse {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes alRadarRing {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.7);
+    transform-origin: center;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+    transform-origin: center;
+  }
+}
+.al-radar__dot--crawler {
+  fill: #b8ff5a;
+}
+.al-radar__dot--spitter {
+  fill: #5cf0e0;
+}
+.al-radar__dot--brute {
+  fill: #ffb15a;
+  filter: drop-shadow(0 0 3px rgba(255, 177, 90, 0.8));
+}
+.al-radar__dot--boss {
+  fill: #ff5a6a;
+  filter: drop-shadow(0 0 4px rgba(255, 90, 106, 0.95));
+}
+.al-radar__bossRing {
+  fill: none;
+  stroke: rgba(255, 90, 106, 0.7);
+  stroke-width: 1.1;
+  animation: alRadarRing 1.2s ease-out infinite;
+}
+.al-radar__lbl {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: rgba(6, 10, 24, 0.85);
+  border: 1px solid rgba(111, 214, 255, 0.25);
+  font-size: 9px;
+  font-weight: 700;
+  color: #bfe9ff;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+/* ---------- شلیک سریع و بنر کندو ---------- */
+
+.al-over {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: rgba(8, 16, 36, 0.78);
+  border: 1px solid rgba(111, 214, 255, 0.45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #d9f7ff;
+  box-shadow: 0 0 16px rgba(111, 214, 255, 0.22);
+}
+.al-over svg {
+  color: var(--cyan);
+}
+.al-over__bar {
+  width: 56px;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(111, 214, 255, 0.16);
+  overflow: hidden;
+}
+.al-over__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #3fb8ea, #bff6ff);
+  transition: width 0.1s linear;
+}
+
+.al-banner--hive .al-banner__title {
+  color: #ffd9f0;
+  text-shadow: 0 0 28px rgba(255, 106, 213, 0.7), 0 3px 14px rgba(0, 0, 0, 0.85);
+  animation-duration: 2.8s;
+}
+.al-banner--hive {
+  animation-duration: 2.8s;
+}
+.al-banner--hive .al-banner__sub {
+  color: #ffc2ee;
+}
+.al-boss.is-overlord {
+  border-color: rgba(255, 90, 106, 0.55);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45), 0 0 30px rgba(255, 70, 90, 0.22);
+}
+.al-boss.is-overlord .al-boss__fill {
+  background: linear-gradient(90deg, #ff3a5a, #ff7a5a 55%, #ffd166);
+}
+.al-boss.is-queen .al-boss__fill {
+  background: linear-gradient(90deg, #c04ad8, #ff6ad5 55%, #ffd166);
+}
+.al-joy__thumb.is-shown {
+  box-shadow: 0 0 26px rgba(140, 232, 255, 0.75);
+}
+
+@media (max-width: 860px) {
+  .al-objectives {
+    top: 8px;
+    left: 8px;
+    width: min(186px, calc(100% - 118px));
+    padding: 6px 8px;
+    border-radius: 13px;
+  }
+  .al-objectives__head {
+    font-size: 10px;
+    margin-bottom: 4px;
+    gap: 4px;
+  }
+  .al-objectives__head b {
+    font-size: 9px;
+  }
+  .al-objectives li {
+    font-size: 9.5px;
+    gap: 4px;
+  }
+  .al-objectives__name {
+    font-size: 10px;
+  }
+  .al-objectives__bar {
+    width: 38px;
+    height: 4px;
+  }
+  .al-objectives__ok {
+    font-size: 8.5px;
+  }
+  .al-objectives__foot {
+    font-size: 9px;
+    margin-top: 5px;
+    padding-top: 4px;
+  }
+  .al-radar {
+    top: 8px;
+    right: 8px;
+    width: 92px;
+    height: 92px;
+  }
+  .al-radar__lbl {
+    font-size: 8px;
+    bottom: -4px;
+  }
+  .al-boss {
+    top: 112px;
+    width: calc(100% - 20px);
+  }
+  .al-banner {
+    top: 178px;
+  }
+  .al-banner--hive .al-banner__title {
+    font-size: 24px;
+  }
+  .al-over {
+    padding: 3px 8px;
+    font-size: 9.5px;
+  }
+  .al-over__bar {
+    width: 42px;
+  }
+}

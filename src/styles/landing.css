@@ -1244,3 +1244,88 @@
     transform: rotate(-16deg) translateY(-3px);
   }
 }
+
+/* ---------- انیمیشن‌های پیش‌نمایش لبهٔ افق ---------- */
+
+.bhp-glow {
+  animation: bhpGlow 4.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes bhpGlow {
+  0%,
+  100% {
+    opacity: 0.82;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+.bhp-front {
+  animation: bhpFront 3.4s ease-in-out infinite;
+}
+@keyframes bhpFront {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.bhp-back {
+  animation: bhpBack 3.4s ease-in-out infinite;
+}
+@keyframes bhpBack {
+  0%,
+  100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 0.88;
+  }
+}
+.bhp-spin {
+  animation: bhpSpin 16s linear infinite;
+  transform-box: fill-box;
+  transform-origin: 185px 88px;
+}
+@keyframes bhpSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.bhp-beacon {
+  animation: bhpFloat 3.2s ease-in-out infinite;
+}
+@keyframes bhpFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.bhp-probe {
+  animation: bhpDrift 5s ease-in-out infinite;
+}
+@keyframes bhpDrift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(5px, -3px);
+  }
+}
+.bhp-flame {
+  animation: apFlame 0.5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: right center;
+}

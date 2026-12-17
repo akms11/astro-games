@@ -128,8 +128,9 @@ function MissionSelectModal({ progress, discoveredCount, defaultIndex, onStart, 
       <div className="modal-icon"><Rocket size={24} /></div>
       <h2 className="modal-title">ماه‌نورد</h2>
       <p className="modal-sub">
-        پهنهٔ بزرگ ماه با <b>۳۰ دهانهٔ نام‌دار</b> در انتظار توست؛ به دهانه‌هایی که به نام دانشمندان و مشاهیر
-        نام‌گذاری شده‌اند سفر کن، از هر هدف نمونه بردار، کریستال‌های یخی را جمع کن و با چرخهٔ شب و روز ماه هم‌سفر شو.
+        پهنهٔ بزرگ ماه با <b>۳۸ دهانهٔ نام‌دار</b> در انتظار توست؛ از جمله دهانه‌های دانشمندان ایرانی مانند
+        <b> بیرونی، ابن سینا، خوارزمی، نصیرالدین طوسی، الغ‌بیگ، فرغانی، ابوالوفای بوزجانی و خیام</b>.
+        در ۱۲ مأموریت به دهانه‌های هدف سفر کن، نمونه بردار، کریستال‌های یخی را جمع کن و با چرخهٔ شب و روز ماه هم‌سفر شو.
       </p>
 
       <div className="rv-progress-row">
@@ -255,7 +256,7 @@ function RoverHelpModal({ onClose }) {
             <li><span><strong>کریستال یخی:</strong> هر کریستال ۱۰۰ امتیاز × ضریب دارد و ۲۰٪ انرژی بوست را پر می‌کند.</span></li>
             <li><span><strong>ضریب پیوسته:</strong> اگر در کمتر از ۶ ثانیه نمونه یا کریستال بعدی را بگیری، ضریب یکی بالا می‌رود (تا ×۵).</span></li>
             <li><span><strong>پایان مأموریت:</strong> با نمونه‌برداری از همهٔ اهداف مأموریت کامل می‌شود؛ ثانیه‌های باقی‌مانده ۴ امتیاز جایزه دارند و مأموریت بعدی باز می‌شود.</span></li>
-            <li><span><strong>دهانه‌های نام‌دار:</strong> وقتی وارد هر دهانه شوی کارت اطلاعات آن با نام دانشمند یا مشاهیر و نکتهٔ علمی‌اش نمایش داده می‌شود.</span></li>
+            <li><span><strong>دهانه‌های نام‌دار:</strong> وقتی وارد هر دهانه شوی کارت اطلاعات آن با نام دانشمند یا مشاهیر و نکتهٔ علمی‌اش نمایش داده می‌شود. دهانه‌های دانشمندان ایرانی (بیرونی، ابن سینا، خوارزمی، نصیرالدین طوسی، الغ‌بیگ، فرغانی، ابوالوفای بوزجانی و خیام) با نشان سبز مشخص شده‌اند.</span></li>
           </ul>
         </div>
       </div>
@@ -266,7 +267,7 @@ function RoverHelpModal({ onClose }) {
         در این بازی این چرخه برای هیجان بیشتر در حدود دو دقیقه و نیم فشرده شده است. در روز، نور خورشید سطح خاکستری ماه را
         روشن می‌کند و در شب، ماه‌نورد با چراغ‌های خودش جلو را روشن نگه می‌دارد. زمین در آسمان ماه همیشه تقریباً
         در یک نقطه می‌ماند و هرگز طلوع و غروب نمی‌کند، چون ماه همیشه یک طرفش را به سوی زمین دارد.
-        دهانه‌های ماه در اثر برخورد شهاب‌سنگ‌ها شکل گرفته‌اند و نام بسیاری از آن‌ها یادگار دانشمندان، فیلسوفان و اخترشناسان است.
+        دهانه‌های ماه در اثر برخورد شهاب‌سنگ‌ها شکل گرفته‌اند و نام بسیاری از آن‌ها یادگار دانشمندان، فیلسوفان و اخترشناسان است؛ در میان آن‌ها دهانه‌هایی هم به نام دانشمندان ایرانی مانند بیرونی، ابن سینا، خوارزمی، خواجه نصیرالدین طوسی، الغ‌بیگ، فرغانی، ابوالوفای بوزجانی و عمر خیام ثبت شده است.
       </p>
       <div className="modal-actions modal-actions--center">
         <button type="button" className="btn btn-primary" onClick={onClose}>متوجه شدم</button>
@@ -866,11 +867,11 @@ export default function RoverGame({ onExit }) {
                 return (
                   <div
                     key={l.id}
-                    className={`rv-label ${l.target ? 'is-target' : ''} ${l.sampled ? 'is-sampled' : ''} ${l.near ? 'is-near' : ''} ${snap.activeCrater === l.id ? 'is-active' : ''}`}
+                    className={`rv-label ${l.target ? 'is-target' : ''} ${l.sampled ? 'is-sampled' : ''} ${l.near ? 'is-near' : ''} ${c.iranian ? 'is-iranian' : ''} ${snap.activeCrater === l.id ? 'is-active' : ''}`}
                     style={{ left: `${l.x}px`, top: `${l.y}px` }}
                   >
                     <span className="rv-label__pin">
-                      {l.sampled ? <CheckCircle2 size={12} /> : l.target ? <Target size={12} /> : <MapPin size={12} />}
+                      {l.sampled ? <CheckCircle2 size={12} /> : c.iranian ? <Sparkles size={12} /> : l.target ? <Target size={12} /> : <MapPin size={12} />}
                     </span>
                     <span className="rv-label__text">
                       <b>{c.fa}</b>
@@ -899,7 +900,7 @@ export default function RoverGame({ onExit }) {
                     <li key={id} className={done ? 'is-done' : ''}>
                       {done ? <CheckCircle2 size={14} /> : <Circle size={14} />}
                       <span className="rv-objectives__name">
-                        <b>{c.fa}</b>
+                        <b>{c.fa}{c.iranian && <i className="rv-iran-chip">ایرانی</i>}</b>
                         <small>{c.en}</small>
                       </span>
                       <span className="rv-objectives__dist">{done ? 'نمونه گرفته شد' : `${toFa(dist)} م`}</span>
@@ -931,6 +932,7 @@ export default function RoverGame({ onExit }) {
               <div className="rv-crater-card__kicker">
                 <MapPin size={13} />
                 دهانهٔ نام‌دار ماه
+                {craterCard.crater.iranian && <span className="rv-crater-card__iran"><Sparkles size={11} /> دانشمند ایرانی</span>}
                 {craterCard.extra && <span className="rv-crater-card__stamp">{craterCard.extra}</span>}
               </div>
               <h3 className="rv-crater-card__title">
@@ -940,8 +942,16 @@ export default function RoverGame({ onExit }) {
               <div className="rv-crater-card__who"><Lightbulb size={13} /> {craterCard.crater.who}</div>
               <p className="rv-crater-card__fact">{craterCard.crater.fact}</p>
               <div className="rv-crater-card__meta">
-                <span>قطر دهانه: حدود {toFa(Math.round(craterCard.crater.r * 3))} کیلومتر</span>
-                <span>عمق: حدود {toFa(Math.round(craterCard.crater.d * 1.6 * 10) / 10)} کیلومتر</span>
+                {craterCard.crater.diameterKm ? (
+                  <span>قطر واقعی دهانه: حدود {toFa(Math.round(craterCard.crater.diameterKm))} کیلومتر</span>
+                ) : (
+                  <span>قطر دهانه: حدود {toFa(Math.round(craterCard.crater.r * 3))} کیلومتر</span>
+                )}
+                {craterCard.crater.side ? (
+                  <span>{craterCard.crater.side}</span>
+                ) : (
+                  <span>عمق: حدود {toFa(Math.round(craterCard.crater.d * 1.6 * 10) / 10)} کیلومتر</span>
+                )}
               </div>
             </div>
           )}
