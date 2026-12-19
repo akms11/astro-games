@@ -1,0 +1,457 @@
+/* ============================================================
+   بازی تازه: فلک بطلمیوس (مدل زمین‌مرکزی، فلک حامل و فلک تدویر)
+   ============================================================ */
+
+.geo-root {
+  background:
+    radial-gradient(900px 560px at 50% 0%, rgba(44, 38, 118, 0.42), transparent 70%),
+    radial-gradient(700px 480px at 10% 92%, rgba(120, 74, 30, 0.2), transparent 70%),
+    linear-gradient(180deg, #070a1d 0%, #03050e 100%);
+}
+.geo-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(10px, 2vw, 20px) clamp(10px, 2vw, 22px) 18px;
+}
+.geo-bg-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.7;
+  background-image:
+    radial-gradient(1.4px 1.4px at 10% 20%, rgba(230, 240, 255, 0.8), transparent),
+    radial-gradient(1.2px 1.2px at 88% 14%, rgba(230, 240, 255, 0.7), transparent),
+    radial-gradient(1px 1px at 30% 82%, rgba(230, 240, 255, 0.6), transparent),
+    radial-gradient(1.4px 1.4px at 94% 70%, rgba(230, 240, 255, 0.7), transparent),
+    radial-gradient(1px 1px at 62% 92%, rgba(230, 240, 255, 0.55), transparent);
+}
+.geo-wrap {
+  position: relative;
+  z-index: 1;
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
+  gap: clamp(10px, 1.8vw, 18px);
+  align-items: stretch;
+}
+
+/* ---------- تختهٔ نمودار ---------- */
+.geo-board {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px 12px 10px;
+  border-radius: var(--r-xl);
+  background: linear-gradient(168deg, rgba(15, 24, 60, 0.9), rgba(5, 9, 24, 0.94));
+  border: 1px solid rgba(255, 209, 102, 0.22);
+}
+.geo-planets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 2px 0 8px;
+  justify-content: center;
+}
+.geo-planet {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: rgba(6, 10, 26, 0.5);
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.geo-planet:hover {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--pc, var(--gold)) 45%, transparent);
+}
+.geo-planet.active {
+  color: var(--ink);
+  border-color: var(--pc, var(--gold));
+  background: color-mix(in srgb, var(--pc, var(--gold)) 16%, rgba(6, 10, 26, 0.6));
+  box-shadow: 0 8px 22px -14px var(--pc, var(--gold));
+}
+.geo-planet__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pc, var(--gold));
+  box-shadow: 0 0 8px var(--pc, var(--gold));
+}
+.geo-canvas-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 360px;
+  height: clamp(360px, 52vh, 540px);
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(150, 178, 255, 0.12);
+  background: #050a1c;
+}
+.geo-canvas-wrap {
+  position: absolute;
+  inset: 0;
+}
+.geo-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.geo-canvas-badge {
+  position: absolute;
+  top: 10px;
+  inset-inline-start: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: rgba(5, 9, 24, 0.72);
+  border: 1px solid rgba(150, 178, 255, 0.16);
+  font-size: 11px;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+.geo-progress {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 9px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(150, 178, 255, 0.16);
+  overflow: hidden;
+  pointer-events: none;
+}
+.geo-progress span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  box-shadow: 0 0 10px currentColor;
+  transition: width 0.12s linear;
+}
+.geo-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 9px;
+  flex-wrap: wrap;
+}
+.geo-play {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 209, 102, 0.5);
+  background: var(--gold-soft);
+  color: var(--gold);
+  cursor: pointer;
+}
+.geo-play.is-playing {
+  background: var(--gold);
+  color: #171006;
+}
+.geo-play:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.geo-speed {
+  flex: 1 1 180px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+.geo-speed b {
+  min-width: 36px;
+  text-align: center;
+  color: var(--gold);
+  font-size: 11.5px;
+  direction: ltr;
+}
+.geo-range {
+  flex: 1 1 auto;
+  min-width: 70px;
+  direction: ltr;
+  accent-color: var(--gold);
+}
+.geo-replay {
+  flex-shrink: 0;
+}
+.geo-chip {
+  font-size: 10.5px;
+  color: var(--ink-dim);
+}
+.geo-chip--motion.is-retro {
+  color: #ffb3bc;
+  border-color: rgba(255, 107, 122, 0.3);
+  background: rgba(255, 107, 122, 0.08);
+}
+
+/* ---------- پنل کنار: سیاره و دانشمندان ---------- */
+.geo-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100dvh - var(--topbar-h) - 46px);
+  border-radius: var(--r-xl);
+  background: linear-gradient(170deg, rgba(16, 26, 64, 0.9), rgba(5, 9, 24, 0.95));
+  border: 1px solid rgba(150, 178, 255, 0.18);
+  overflow: hidden;
+}
+.geo-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 8px 8px 0;
+  flex-shrink: 0;
+}
+.geo-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 8px;
+  border-radius: 12px 12px 0 0;
+  border: 1px solid transparent;
+  border-bottom: none;
+  background: rgba(6, 10, 26, 0.4);
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.geo-tab.active {
+  color: var(--gold);
+  background: rgba(12, 20, 48, 0.78);
+  border-color: rgba(255, 209, 102, 0.22);
+}
+.geo-side__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 13px 14px;
+  border-top: 1px solid rgba(150, 178, 255, 0.1);
+}
+.geo-info__head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.geo-orb {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 34% 30%, #fff9, transparent 46%), radial-gradient(circle at 62% 66%, var(--pa, var(--gold)), var(--pc, #888) 74%);
+  box-shadow: 0 0 18px -3px var(--pc, var(--gold));
+}
+.geo-info__head h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.3;
+}
+.geo-info__sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+.geo-badge {
+  margin-inline-start: auto;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--gold);
+  background: var(--gold-soft);
+  border: 1px solid rgba(255, 209, 102, 0.24);
+}
+.geo-info__summary {
+  margin: 9px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.9;
+  color: var(--ink-dim);
+}
+.geo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.geo-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(6, 10, 26, 0.5);
+  border: 1px solid rgba(150, 178, 255, 0.09);
+  min-width: 0;
+}
+.geo-cell span {
+  font-size: 9.5px;
+  color: var(--ink-faint);
+  line-height: 1.6;
+}
+.geo-cell b {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.65;
+}
+.geo-facts {
+  margin-top: 10px;
+}
+.geo-facts h4 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--cyan);
+}
+.geo-facts ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.geo-facts li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.85;
+  color: var(--ink-dim);
+}
+.geo-facts li svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--gold);
+}
+.geo-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(111, 214, 255, 0.07);
+  border: 1px solid rgba(111, 214, 255, 0.18);
+  color: var(--ink-dim);
+}
+.geo-note svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--cyan);
+}
+.geo-note p {
+  font-size: 11px;
+  line-height: 1.85;
+}
+
+/* ---------- دانشمندان ---------- */
+.geo-scientists__intro {
+  margin: 0 0 9px;
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--ink-dim);
+}
+.geo-scientist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.geo-scientist {
+  padding: 9px 10px;
+  border-radius: 13px;
+  background: rgba(6, 10, 26, 0.5);
+  border: 1px solid rgba(150, 178, 255, 0.1);
+  border-inline-start: 3px solid color-mix(in srgb, var(--sc, var(--gold)) 70%, transparent);
+}
+.geo-scientist__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.geo-scientist__head strong {
+  display: block;
+  font-size: 13px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.geo-scientist__head small {
+  display: block;
+  font-size: 9.5px;
+  color: var(--ink-faint);
+  direction: rtl;
+}
+.geo-stance {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--sc, var(--gold));
+  background: color-mix(in srgb, var(--sc, var(--gold)) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sc, var(--gold)) 32%, transparent);
+  white-space: nowrap;
+}
+.geo-scientist p {
+  font-size: 11.5px;
+  line-height: 1.85;
+  color: var(--ink-dim);
+}
+
+@media (max-width: 920px) {
+  .geo-wrap {
+    grid-template-columns: 1fr;
+  }
+  .geo-board,
+  .geo-side {
+    border-radius: 18px;
+  }
+  .geo-side {
+    max-height: none;
+  }
+  .geo-canvas-stage {
+    min-height: 300px;
+    height: clamp(300px, 44vh, 420px);
+  }
+  .geo-side__body {
+    max-height: 46vh;
+  }
+  .geo-info__head h3 {
+    font-size: 23px;
+  }
+  .geo-tab {
+    font-size: 11.5px;
+  }
+  .geo-planet {
+    padding: 4px 10px;
+    font-size: 11.5px;
+  }
+}

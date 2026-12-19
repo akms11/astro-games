@@ -11,11 +11,12 @@ npm run dev       # سرور توسعه روی پورت 3000
 npm run build     # خروجی تولید در dist/
 npm run preview   # نمایش خروجی تولید روی پورت 4173
 npm run check     # همان build برای بررسی سریع سلامت پروژه
+npm test          # آزمون‌های واحد Node (tests/*.test.js)
 ```
 
 ## ساختار کد
 
-- `src/App.jsx` — مسیریابی هش (`#/zodiac`، `#/meteor`، `#/solar`، `#/moon`، `#/constellation`) و بارگذاری تنبل با `React.lazy`. عنوان صفحه با تغییر مسیر عوض می‌شود.
+- `src/App.jsx` — مسیریابی هش دوازده بازی (`#/zodiac`، `#/meteor`، `#/solar`، `#/moon`، `#/constellation`، `#/rover`، `#/saturn`، `#/aliens`، `#/blackhole`، `#/skydome`، `#/navigation`، `#/geocentric`) و بارگذاری تنبل با `React.lazy`. عنوان صفحه با تغییر مسیر عوض می‌شود.
 - `src/landing/` — صفحهٔ اصلی، آسمان پویا (`SkyBackdrop.jsx`) و پیش‌نمایش‌های SVG و اوریِری (`previews.jsx`).
 - `src/engine/` — زیرساخت مشترک بازی‌ها:
   - `three.js` — ساخت رندرر، کامپوزر بلوم (`EffectComposer` + `UnrealBloomPass` + `OutputPass`)، شیدرهای خورشید/زمین/ابر/جو، ستاره‌ها و کهکشان.
@@ -24,8 +25,9 @@ npm run check     # همان build برای بررسی سریع سلامت پر�
   - `audio.js` — سنتز افکت‌های صوتی با Web Audio API.
 - `src/games/<game>/` — هر بازی: کامپوننت اصلی `*Game.jsx`، صحنه (`*Scene.js` یا `StarCanvas.js`) و دادهٔ همان بازی (`*Data.js`). صورت‌های فلکی با مختصات واقعی در `src/games/meteor/meteorData.js` نگهداری می‌شوند و بازی خط‌نگار از همان استفاده می‌کند.
 - `src/styles/` — `tokens.css` (متغیرهای طراحی)، `base.css`، `ui.css` و یک فایل برای هر بازی. همه در `src/main.jsx` وارد می‌شوند.
-- `src/utils/` — `format.js` (تبدیل اعداد و ساعت فارسی)، `math.js`، `storage.js` (رکوردها و تنظیمات در `localStorage` با پیشوند `astro-games:v1:`)، `noise.js`.
-- `docs/` — `VERSION`، `CHANGELOG.md`، `DESIGN.md`، `deployment.md`، `operations.md`، `agent-memory/`.
+- `src/utils/` — `format.js` (تبدیل اعداد و ساعت فارسی)، `math.js`، `storage.js` (رکوردها و تنظیمات در `localStorage` با پیشوند `astro-games:v1:`)، `noise.js`، `jalali.js` (تبدیل و قالب‌بندی تاریخ جلالی).
+- `tests/` — آزمون‌های واحد Node برای داده‌ها، تبدیل جلالی و منطق بازی‌ها (`npm test`).
+- `docs/` — `VERSION`، `CHANGELOG.md`، `DESIGN.md`، `TESTING.md`، `SEO.md`، `deployment.md`، `operations.md`، `agent-memory/`.
 
 ## قواعد کدنویسی
 
@@ -45,7 +47,8 @@ npm run check     # همان build برای بررسی سریع سلامت پر�
 ۴. رکورد را با `submitBest('<id>', '<mode>', score)` ذخیره کنید و در `getAllBest` در `src/utils/storage.js` به صفحهٔ اصلی وصل کنید.
 ۵. بازی را در `GAME_ROUTES` در `src/App.jsx` ثبت کنید و کارت آن را در `src/landing/Landing.jsx` (و در صورت نیاز پیش‌نمایش در `previews.jsx`) اضافه کنید. تعداد بازی‌ها و آمار صفحهٔ اصلی را به‌روز کنید.
 ۶. استایل `src/styles/<id>.css` را بسازید و در `main.jsx` import کنید.
-۷. نسخه را (minor) بالا ببرید، `docs/CHANGELOG.md`، `README.md` و `docs/DESIGN.md` را به‌روز کنید و با `npm run build` و آزمون مرورگر (دسکتاپ و موبایل) بررسی کنید.
+۷. آزمون داده/منطق بازی را در `tests/` اضافه کنید (و در صورت مسیر عمومی تازه، چک‌لیست `docs/SEO.md` را انجام دهید).
+۸. نسخه را (minor) بالا ببرید، `docs/CHANGELOG.md`، `README.md` و `docs/DESIGN.md` را به‌روز کنید و با `npm test`، `npm run build` و آزمون مرورگر (دسکتاپ و موبایل) بررسی کنید.
 
 ## نسخه‌گذاری و انتشار
 
@@ -59,9 +62,9 @@ npm run check     # همان build برای بررسی سریع سلامت پر�
   - ثبت شاخه‌ها در `docs/agent-memory/branches.md` نگهداری می‌شود.
 - پیام‌های کامیت از قالب Conventional Commits پیروی می‌کنند: `feat(zodiac): ...`، `fix(meteor): ...`، `docs: ...`.
 
-## آزمون دستی پیش از تحویل
+## آزمون پیش از تحویل
 
-- `npm run build` بدون خطا و هشدار غیرمنتظره تمام شود.
-- صفحهٔ اصلی و هر نه بازی در دسکتاپ (۱۴۴۰×۹۰۰ و ۱۳۶۶×۷۶۸) و موبایل (۳۹۰×۸۴۴) باز شوند و کنسول خطایی نداشته باشند.
+- `npm test` بدون شکست و `npm run build` بدون خطا و هشدار غیرمنتظره تمام شود.
+- آزمون مرورگری/دستی مسیرهای تغییریافته در دسکتاپ (۱۴۴۰×۹۰۰ و ۱۳۶۶×۷۶۸) و موبایل (۳۹۰×۸۴۴) انجام شود و کنسول خطایی نداشته باشد (جزئیات و شکاف CI در `docs/TESTING.md`).
 - در هر بازی: شروع، یک دور کامل، راهنما، پاسخ درست و غلط، پایان و ذخیرهٔ رکورد بررسی شود.
 - خروج از بازی با دکمهٔ خانه به صفحهٔ اصلی برگردد و عنوان صفحه عوض شود.
