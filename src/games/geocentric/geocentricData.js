@@ -229,6 +229,145 @@ export const STANCE_STYLES = {
   mixed: { fa: 'میانابین', color: '#a78bfa' },
 };
 
+/* ============================================================
+   مقایسهٔ چرخش محوری هشت سیاره (دورهٔ نجومی چرخش به دور محور)
+   عدد منفی = چرخش رجعی (در جهت مخالف گردش مداری)؛ برگرفته از داده‌های ناسا/IAU.
+   ============================================================ */
+export const EARTH_ROTATION_HOURS = 23.9345;
+
+export const AXIAL_ROTATIONS = [
+  {
+    id: 'mercury',
+    fa: 'عطارد',
+    en: 'Mercury',
+    color: '#d9d0c2',
+    accent: '#a9b4c8',
+    texture: 'mercury',
+    rotationHours: 1407.6,
+    periodFa: '۵۸٫۶ روز زمینی',
+    tiltDeg: 0.03,
+    sizeK: 0.31,
+    fact: 'عطارد در ۵۸٫۶ روز زمینی یک بار دور محور خود می‌چرخد؛ در نتیجه یک روز خورشیدی آن (۱۷۶ روز زمینی) دو برابر سالش (۸۸ روز) طول می‌کشد. رزونانس ۳:۲ با خورشید باعث شده سالش دقیقاً ۱٫۵ برابر دوران محوری‌اش باشد.',
+  },
+  {
+    id: 'venus',
+    fa: 'ناهید',
+    en: 'Venus',
+    color: '#f4d998',
+    accent: '#ffb347',
+    texture: 'venus',
+    rotationHours: -5832.5,
+    periodFa: '۲۴۳ روز زمینی (رجعی)',
+    tiltDeg: 177.36,
+    sizeK: 0.37,
+    fact: 'ناهید آهسته‌ترین چرخش محوری را دارد و برخلاف بیشتر سیارات در جهت مخالف (رجعی) می‌چرخد: خورشید از مغرب طلوع و از مشرق غروب می‌کند. یک روز ناهید (۲۴۳ روز زمینی) از سالش (۲۲۵ روز) طولانی‌تر است.',
+  },
+  {
+    id: 'earth',
+    fa: 'زمین',
+    en: 'Earth',
+    color: '#6fd6ff',
+    accent: '#3d9be0',
+    texture: 'earth',
+    rotationHours: 23.9345,
+    periodFa: '۲۳ ساعت و ۵۶ دقیقه',
+    tiltDeg: 23.44,
+    sizeK: 0.38,
+    fact: 'زمین در ۲۳ ساعت و ۵۶ دقیقه و ۴ ثانیه (یک روز نجومی) یک بار دور محور خود می‌چرخد؛ چون هم‌زمان دور خورشید هم پیش می‌رود، یک شبانه‌روز خورشیدی ۲۴ ساعت طول می‌کشد. کجی محور ۲۳٫۴۴ درجه‌ای فصل‌ها را می‌سازد.',
+  },
+  {
+    id: 'mars',
+    fa: 'مریخ',
+    en: 'Mars',
+    color: '#ff8a5c',
+    accent: '#ffb347',
+    texture: 'mars',
+    rotationHours: 24.6229,
+    periodFa: '۲۴ ساعت و ۳۷ دقیقه',
+    tiltDeg: 25.19,
+    sizeK: 0.34,
+    fact: 'طول روز مریخ ۲۴ ساعت و ۳۷ دقیقه است و کجی محورش (۲۵٫۲ درجه) کمی بیشتر از زمین است؛ به همین دلیل مریخ هم مانند زمین فصل‌های چهارگانه دارد، اما هر فصل آن نزدیک دو برابر فصل زمین طول می‌کشد.',
+  },
+  {
+    id: 'jupiter',
+    fa: 'مشتری',
+    en: 'Jupiter',
+    color: '#e0b98a',
+    accent: '#ffd166',
+    texture: 'jupiter',
+    rotationHours: 9.925,
+    periodFa: '۹ ساعت و ۵۶ دقیقه',
+    tiltDeg: 3.13,
+    sizeK: 0.62,
+    fact: 'مشتری با وجود بزرگی بسیار زیاد، تندروترین چرخش محوری منظومه را دارد: کمتر از ۱۰ ساعت برای یک دور! همین سرعت زیاد باعث شده مشتری در استوا برجسته و در قطب‌ها فشرده شود. جو آن «چرخش دیفرانسیلی» دارد؛ استوا سریع‌تر از عرض‌های بالا می‌چرخد.',
+  },
+  {
+    id: 'saturn',
+    fa: 'کیوان',
+    en: 'Saturn',
+    color: '#e8d3a0',
+    accent: '#ffd166',
+    texture: 'saturn',
+    rotationHours: 10.56,
+    periodFa: '۱۰ ساعت و ۳۳ دقیقه',
+    tiltDeg: 26.73,
+    sizeK: 0.55,
+    fact: 'کیوان پس از مشتری تندروترین چرخش محوری را دارد (حدود ۱۰ ساعت و ۳۳ دقیقه) و فشردگی قطبی آن یکی از آشکارترین‌هاست. کجی ۲۶٫۷ درجه‌ای محور باعث می‌شود حلقه‌هایش در طول سالِ ۲۹٫۵ ساله از دید ما باز و بسته شوند.',
+  },
+  {
+    id: 'uranus',
+    fa: 'اورانوس',
+    en: 'Uranus',
+    color: '#a9e4ee',
+    accent: '#6fd6ff',
+    texture: 'uranus',
+    rotationHours: -17.24,
+    periodFa: '۱۷ ساعت و ۱۴ دقیقه (رجعی)',
+    tiltDeg: 97.77,
+    sizeK: 0.43,
+    fact: 'محور اورانوس ۹۷٫۸ درجه کج است؛ عملاً روی پهلو می‌چرخد و در جهت رجعی می‌گردد. هر قطب آن حدود ۴۲ سال پیوسته رو به خورشید و ۴۲ سال در تاریکی است. این کجی شدید احتمالاً نتیجهٔ برخوردهای بزرگ در آغاز منظومه بوده است.',
+  },
+  {
+    id: 'neptune',
+    fa: 'نپتون',
+    en: 'Neptune',
+    color: '#6f9bff',
+    accent: '#3d6fe0',
+    texture: 'neptune',
+    rotationHours: 16.11,
+    periodFa: '۱۶ ساعت و ۶ دقیقه',
+    tiltDeg: 28.32,
+    sizeK: 0.42,
+    fact: 'نپتون در ۱۶ ساعت و ۶ دقیقه یک دور می‌چرخد و تندترین بادهای منظومه (بیش از ۲٬۰۰۰ کیلومتر بر ساعت) در جو آن می‌وزند. کجی محور ۲۸٫۳ درجه‌ای آن شبیه زمین و کیوان است.',
+  },
+];
+
+export const ROTATION_BY_ID = Object.fromEntries(AXIAL_ROTATIONS.map((p) => [p.id, p]));
+
+/** سرعت زاویه‌ای نسبی به زمین (زمین = ۱؛ بدون علامت جهت) */
+export function relativeRotationSpeed(p) {
+  return EARTH_ROTATION_HOURS / Math.abs(p.rotationHours);
+}
+
+/** سرعت زاویه‌ای واقعی بر حسب درجه بر ساعت (بدون علامت) */
+export function rotationRateDegPerHour(p) {
+  return 360 / Math.abs(p.rotationHours);
+}
+
+/** جهت چرخش محوری: مستقیم یا رجعی */
+export function rotationDirection(p) {
+  return p.rotationHours < 0 ? 'retrograde' : 'prograde';
+}
+
+export function rotationDirectionFa(p) {
+  return rotationDirection(p) === 'retrograde' ? 'رجعی (پسرو)' : 'مستقیم (پیشرو)';
+}
+
+/** نسبت شعاع نمایشی سیاره در مقایسهٔ چرخش (فشرده و خوانا) */
+export function rotationDisplayRadius(p) {
+  return 0.26 + (p.sizeK - 0.3) * 0.9;
+}
+
 /** موقعیت سیاره در لحظهٔ t (رادیان، در دستگاه ریاضی با محور y رو به بالا) */
 export function epicyclePosition(planet, t) {
   const cx = planet.deferentR * Math.cos(t);

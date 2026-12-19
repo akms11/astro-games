@@ -172,4 +172,172 @@ export const NAV_QUESTIONS = [
   },
 ];
 
+/* ============================================================
+   صحنه‌های سه‌بعدی گنبد آسمان برای هر پرسش
+   فصل (lambda خورشید)، ساعت خورشیدی محلی، عرض جغرافیایی ناظر و اجزای فعال را تعیین می‌کند.
+   ============================================================ */
+const POLAR_CONSTS = ['ursa-major', 'ursa-minor', 'cassiopeia'];
+
+export const NAV_SCENES = {
+  'moon-right': {
+    season: 'spring', time: 19.3, moonOffsetLon: 50, target: 'moon', fov: 54,
+    labels: ['moon'], highlightGuide: 'moon-right',
+  },
+  'moon-left': {
+    season: 'spring', time: 5.45, moonOffsetLon: -50, target: 'moon', fov: 54,
+    labels: ['moon'], highlightGuide: 'moon-left',
+  },
+  'full-moon-rise': {
+    season: 'spring', time: 18.2, moonOffsetLon: 180, look: { az: 98, alt: 14 }, fov: 70,
+    labels: ['moon'], highlightGuide: 'full-moon',
+  },
+  'moon-first-quarter': {
+    season: 'spring', time: 18.6, moonOffsetLon: 90, target: 'moon', fov: 60,
+    labels: ['moon'], highlightGuide: 'first-quarter',
+  },
+  'dipper-pointer': {
+    season: 'spring', time: 21, look: { az: 8, alt: 42 }, fov: 78,
+    constellations: ['ursa-major', 'ursa-minor', 'cassiopeia'], polaris: true, pointer: 'dipper',
+    labels: ['polaris', 'ursa-major', 'ursa-minor', 'cassiopeia'],
+  },
+  'dipper-shape': {
+    season: 'spring', time: 21, look: { az: 42, alt: 50 }, fov: 58,
+    constellations: ['ursa-major'],
+    labels: ['ursa-major'],
+  },
+  'polaris-dir': {
+    season: 'spring', time: 21, look: { az: 0, alt: 40 }, fov: 78,
+    constellations: ['ursa-major', 'ursa-minor', 'cassiopeia'], polaris: true, trails: true,
+    labels: ['polaris', 'ursa-minor', 'ursa-major', 'cassiopeia'],
+  },
+  'polaris-lat': {
+    season: 'spring', time: 21, look: { az: 0, alt: 40 }, fov: 78,
+    constellations: ['ursa-major', 'ursa-minor', 'cassiopeia'], polaris: true, trails: true,
+    labels: ['polaris', 'ursa-minor', 'ursa-major', 'cassiopeia'],
+  },
+  'polaris-const': {
+    season: 'spring', time: 21, look: { az: 0, alt: 36 }, fov: 58,
+    constellations: ['ursa-minor'], polaris: true,
+    labels: ['polaris', 'ursa-minor'],
+  },
+  'cassiopeia-opposite': {
+    season: 'spring', time: 21, look: { az: 0, alt: 42 }, fov: 90,
+    constellations: ['ursa-major', 'ursa-minor', 'cassiopeia'], polaris: true, pointer: 'opposite',
+    labels: ['polaris', 'cassiopeia', 'ursa-major'],
+  },
+  'pleiades-const': {
+    season: 'winter', time: 21, target: 'pleiades', fov: 58,
+    constellations: ['taurus'], pleiades: true,
+    labels: ['pleiades', 'taurus', 'aldebaran'],
+  },
+  'pleiades-type': {
+    season: 'winter', time: 21, target: 'pleiades', fov: 58,
+    constellations: ['taurus'], pleiades: true,
+    labels: ['pleiades', 'taurus', 'aldebaran'],
+  },
+  'orion-sirius': {
+    season: 'winter', time: 21, look: { az: 122, alt: 30 }, fov: 84,
+    constellations: ['orion', 'taurus', 'canis-major'], pointer: 'orion',
+    labels: ['orion', 'sirius', 'taurus'],
+  },
+  'crux-south': {
+    season: 'spring', time: 0, lat: -25, look: { az: 176, alt: 52 }, fov: 58,
+    constellations: [], crux: true, pointer: 'crux',
+    labels: ['crux'],
+  },
+  'venus-morning': {
+    season: 'spring', time: 5.25, venusOffsetLon: -34, target: 'venus', fov: 62,
+    labels: ['venus'],
+  },
+  'summer-triangle': {
+    season: 'summer', time: 22, target: 'triangle', fov: 86,
+    constellations: ['cygnus', 'lyra', 'aquila'], triangle: true,
+    labels: ['vega', 'deneb', 'altair', 'triangle'],
+  },
+};
+
+export function getNavScene(questionId) {
+  const base = {
+    season: 'spring', time: 21, lat: 35.7,
+    constellations: [], polaris: false, pointer: null, trails: false,
+    pleiades: false, crux: false, triangle: false,
+    labels: [], fov: 72,
+  };
+  return { ...base, ...(NAV_SCENES[questionId] || NAV_SCENES['dipper-pointer']) };
+}
+
+/** راهنمای آموزشی هر جسم قابل انتخاب در صحنه */
+export const NAV_GUIDES = {
+  moon: {
+    fa: 'ماه', en: 'Moon', color: '#e8efff',
+    text: 'ماه نور خورشید را بازمی‌تاباند؛ نیمهٔ رو به خورشید روشن است. از زمین، بخش روشنِ قابل‌دیدن به سمت خورشید اشاره دارد: هلال افزاینده پس از غروب در غرب (سمت روشن به راست)، هلال کاهنده پیش از طلوع در شرق (سمت روشن به چپ).',
+    guideKey: 'moon-right',
+  },
+  sun: {
+    fa: 'خورشید', en: 'Sun', color: '#ffd166',
+    text: 'خورشید در غرب (مغرب) غروب می‌کند. هنگام غروب، ماه بدر در سمت مقابل (مشرق) طلوع می‌کند؛ پس اگر ماه بدر را دیدی، خورشید تازه در مغرب غروب کرده است.',
+    guideKey: 'full-moon',
+  },
+  polaris: {
+    fa: 'ستارهٔ قطبی', en: 'Polaris', color: '#ffe2a0',
+    text: 'ستارهٔ قطبی تقریباً بالای محور چرخش زمین است و در نیم‌کرهٔ شمالی همواره به سمت شمال افق دیده می‌شود. ارتفاع آن از افق برابر عرض جغرافیایی ناظر است: در ایران حدود ۳۶ درجه. این ستاره نوک دستهٔ ملاقهٔ کوچک (دب اصغر) است.',
+  },
+  'ursa-major': {
+    fa: 'دب اکبر', en: 'Ursa Major', color: '#9fc2ff',
+    text: 'هفت ستارهٔ درخشان دب اکبر ملاقهٔ بزرگی را می‌سازند. خطِ دو ستارهٔ لبهٔ کاسه (مراق و دُبّه) اگر ۵ برابر امتداد یابد تقریباً به ستارهٔ قطبی می‌رسد؛ ساده‌ترین راه یافتن شمال. دب اکبر در ایران هیچ‌وقت غروب نمی‌کند.',
+  },
+  'ursa-minor': {
+    fa: 'دب اصغر', en: 'Ursa Minor', color: '#ffd9a0',
+    text: 'دب اصغر ملاقهٔ کوچکی در آسمان شمالی است و ستارهٔ قطبی در نوک دستهٔ آن قرار دارد. برخلاف دب اکبر، ستاره‌های کم‌نورتری دارد.',
+  },
+  cassiopeia: {
+    fa: 'ذات‌الکرسی', en: 'Cassiopeia', color: '#c9b8ff',
+    text: 'ذات‌الکرسی به شکل W یا M است و در سوی دیگر ستارهٔ قطبی، تقریباً مقابل دب اکبر قرار دارد. همراه این دو صورت فلکی، مانند عقربه‌های ساعت دور قطب شمال آسمان می‌چرخد و هرگز غروب نمی‌کند.',
+  },
+  pleiades: {
+    fa: 'خوشهٔ پروین (هفت‌خواهران)', en: 'Pleiades', color: '#bfe4ff',
+    text: 'پروین یک خوشهٔ باز ستارگان جوان (حدود ۱۰۰ میلیون سال) است که از یک ابر گازی زاده شده‌اند. با چشم غیرمسلح ۶ تا ۷ ستاره‌اش را می‌بینی و در صورت فلکی ثور (گاو)، نزدیک دبرانِ سرخ قرار دارد.',
+  },
+  taurus: {
+    fa: 'ثور (گاو)', en: 'Taurus', color: '#9fd0ff',
+    text: 'صورت فلکی ثور با ستارهٔ سرخ دبران و دو شاخ کشیده شناخته می‌شود. خوشهٔ پروین روی شانهٔ گاو قرار دارد و دبران را با فاصله‌ای حدود ۶۵ سال نوری از ما می‌بینیم.',
+  },
+  aldebaran: {
+    fa: 'دبران', en: 'Aldebaran', color: '#ffbe85',
+    text: 'دبران درخشان‌ترین ستارهٔ ثور و یک غول سرخ است؛ به‌خاطر رنگ نارنجی‌اش «چشم گاو» خوانده می‌شود و در صورت فلکی ثور، نزدیک خوشهٔ پروین قرار دارد.',
+  },
+  orion: {
+    fa: 'شکارچی (جبار)', en: 'Orion', color: '#9fd0ff',
+    text: 'شکارچی با دو شانهٔ درخشان (ابط‌الجوزا و بلاتریکس)، دو پای درخشان (ریجل و سیف) و سه ستارهٔ کمربند شناخته می‌شود. امتداد کمربند به سمت جنوب شرقی به ستارهٔ درخشان شباهنگ می‌رسد و در جهت مخالف به دبران.',
+  },
+  sirius: {
+    fa: 'شباهنگ (شعری یمانی)', en: 'Sirius', color: '#cfe2ff',
+    text: 'شباهنگ درخشان‌ترین ستارهٔ آسمان شب است و در صورت فلکی کلب اکبر (سگ بزرگ) می‌درخشد. امتداد کمربند شکارچی به سمت جنوب شرقی (پایین و چپ در نمای روبه‌جنوب) به آن می‌رسد.',
+  },
+  crux: {
+    fa: 'صلیب جنوبی', en: 'Crux', color: '#dbe6ff',
+    text: 'در نیم‌کرهٔ جنوبی، ستارهٔ قطبی دیده نمی‌شود. صلیب جنوبی با چهار ستارهٔ درخشانش شناخته می‌شود؛ امتداد محور بلند آن حدود ۴٫۵ برابر طولش به سمت قطب جنوب آسمانی می‌رسد و از آنجا جهت جنوب را می‌یابید.',
+  },
+  venus: {
+    fa: 'ناهید', en: 'Venus', color: '#ffe6ad',
+    text: 'ناهید درخشان‌ترین سیارهٔ آسمان است و همیشه نزدیک خورشید دیده می‌شود. اگر پیش از طلوع خورشید در شرق باشد «ستارهٔ بامداد» است و اگر پس از غروب در غرب دیده شود «ستارهٔ شام».',
+  },
+  vega: {
+    fa: 'وگا (نسر واقع)', en: 'Vega', color: '#eaf2ff',
+    text: 'وگا درخشان‌ترین ستارهٔ صورت فلکی شلیاق و یکی از سه گوشهٔ مثلث تابستانی است.',
+  },
+  deneb: {
+    fa: 'دِنَب (ذنب الدجاجه)', en: 'Deneb', color: '#fff4de',
+    text: 'دِنَب درخشان‌ترین ستارهٔ صورت فلکی دجاجه (قو) و دورترین ستارهٔ درخشان مثلث تابستانی از ماست.',
+  },
+  altair: {
+    fa: 'نسر طایر', en: 'Altair', color: '#eef3ff',
+    text: 'نسر طایر درخشان‌ترین ستارهٔ صورت فلکی عقاب و گوشهٔ جنوبی مثلث تابستانی است.',
+  },
+  triangle: {
+    fa: 'مثلث تابستانی', en: 'Summer Triangle', color: '#a9d8ff',
+    text: 'وگا (در شلیاق)، دِنَب (در قو) و نسر طایر (در عقاب) سه ستارهٔ درخشان مثلث تابستانی‌اند که شب‌های تابستان بالای سر ما قرار می‌گیرند.',
+  },
+};
+
 export const NAV_QUESTION_BY_ID = Object.fromEntries(NAV_QUESTIONS.map((q) => [q.id, q]));

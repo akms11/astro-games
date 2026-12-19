@@ -1,18 +1,25 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Atom,
   Award,
   BookOpen,
+  Bug,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Circle,
   CircleHelp,
   Clock,
   Crosshair,
   Flame,
+  Gauge,
   Globe2,
   Heart,
   Info,
+  Mountain,
   Navigation,
   Orbit,
+  Radiation,
   Rocket,
   RotateCcw,
   Shield,
@@ -20,9 +27,12 @@ import {
   Star,
   Sun,
   Target,
+  Thermometer,
   Trophy,
   Volume2,
   VolumeX,
+  Weight,
+  Wind,
   Zap,
 } from 'lucide-react';
 import { createAliensScene } from './aliensScene.js';
@@ -41,6 +51,35 @@ import {
 } from '../../components/ui.jsx';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const ENV_ICONS = {
+  atmosphere: Wind,
+  temperature: Thermometer,
+  pressure: Gauge,
+  composition: Atom,
+  surface: Mountain,
+  radiation: Radiation,
+  gravity: Weight,
+};
+const ENV_LABELS = {
+  atmosphere: 'نوع جو',
+  temperature: 'دما',
+  pressure: 'فشار سطح',
+  composition: 'ترکیب اصلی',
+  surface: 'شرایط سطح',
+  radiation: 'شدت پرتوافشانی',
+  gravity: 'گرانش',
+};
+function envRowsOf(planet) {
+  const e = planet && planet.envInfo;
+  if (!e) return [];
+  return Object.keys(ENV_LABELS).map((key) => ({
+    key,
+    label: ENV_LABELS[key],
+    value: e[key],
+    Icon: ENV_ICONS[key],
+  }));
+}
 
 /* ============================================================
    عقربهٔ روز/شب
@@ -131,6 +170,29 @@ function AliensStartModal({ onStart, onExit, planetId, setPlanetId }) {
             <div key={k}><span>{k}</span><b>{v}</b></div>
           ))}
         </div>
+        <div className="al-planet-info__env">
+          {envRowsOf(planet).map(({ key, label, value, Icon }) => (
+            <div key={key} className="al-envrow">
+              <span className="al-envrow__k"><Icon size={12} /> {label}</span>
+              <b>{value}</b>
+            </div>
+          ))}
+          {planet.envInfo?.source && <small className="al-planet-info__src">منبع داده‌ها: {planet.envInfo.source}</small>}
+        </div>
+        {planet.creature && (
+          <div className="al-creature-info">
+            <div className="al-creature-info__head">
+              <Bug size={14} />
+              <strong>بیگانگان این دنیا: {planet.creature.fa}</strong>
+            </div>
+            <p>{planet.creature.desc}</p>
+            <div className="al-creature-info__traits">
+              {planet.creature.traits.map((tr) => (
+                <span key={tr}>{tr}</span>
+              ))}
+            </div>
+          </div>
+        )}
         <ul className="al-planet-info__facts">
           {planet.facts.map((fact) => (
             <li key={fact}><Sparkles size={11} /> {fact}</li>
@@ -477,6 +539,11 @@ export default function AliensGame({ onExit }) {
   const [muted, setMutedState] = useState(() => getMutedPref());
   const [toast, setToast] = useState(null);
   const [touchUI, setTouchUI] = useState(false);
+  const [envOpen, setEnvOpen] = useState(true);
+  const planet = PLANET_BY_ID[planetId] || BATTLE_PLANETS[0];
+  useEffect(() => {
+    setEnvOpen(!touchUI);
+  }, [touchUI]);
 
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
@@ -826,7 +893,7 @@ export default function AliensGame({ onExit }) {
         : 'ملکهٔ کندو را شکست بده!';
 
   return (
-    <div className="app-root aliens-root">
+    <div className="app-root aliens-root" data-planet={planetId}>
       <TopBar
         title="نبرد بیگانگان"
         icon={<Crosshair size={20} />}
@@ -914,6 +981,37 @@ export default function AliensGame({ onExit }) {
 
             {/* رادار */}
             <Radar radar={snap.radar} />
+
+            {/* کارت محیط زیست دنیای نبرد (در میدان بازی) */}
+            <div className={`al-envcard panel ${envOpen ? 'is-open' : ''}`} style={{ '--pc': planet.color, '--pc2': planet.accent }}>
+              <button
+                type="button"
+                className="al-envcard__head"
+                onClick={() => { sounds.click(); setEnvOpen((v) => !v); }}
+                aria-expanded={envOpen}
+                title="نمایش یا بستن اطلاعات محیطی میدان نبرد"
+              >
+                <span className="al-envcard__title"><Globe2 size={13} /> محیط {planet.fa}</span>
+                <small>{planet.creature?.fa || ''}</small>
+                {envOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </button>
+              {envOpen && (
+                <div className="al-envcard__body">
+                  {envRowsOf(planet).map(({ key, label, value, Icon }) => (
+                    <div key={key} className="al-envcard__row">
+                      <span><Icon size={11} /> {label}</span>
+                      <b>{value}</b>
+                    </div>
+                  ))}
+                  {planet.creature && (
+                    <div className="al-envcard__creature">
+                      <Bug size={12} />
+                      <span>{planet.creature.desc}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* نوار جان غول */}
             {snap.boss && (

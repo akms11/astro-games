@@ -958,3 +958,76 @@ export function GeocentricPreview() {
     </svg>
   );
 }
+
+/* ---------- پیش‌نمایش سایه‌های ماه و خورشید (گرفتگی) ---------- */
+export function EclipsePreview() {
+  const rays = Array.from({ length: 22 }, (_, i) => {
+    const a = (i / 22) * Math.PI * 2 + 0.12;
+    const inner = 32;
+    const outer = 54 + (i % 3) * 9 + (i % 2) * 4;
+    return {
+      x1: 104 + Math.cos(a) * inner,
+      y1: 88 + Math.sin(a) * inner,
+      x2: 104 + Math.cos(a) * outer,
+      y2: 88 + Math.sin(a) * outer,
+      op: 0.28 + ((i * 7) % 5) * 0.1,
+    };
+  });
+  return (
+    <svg className="pv-svg" viewBox="0 0 360 184" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="ecl-bg" cx="50%" cy="46%" r="72%">
+          <stop offset="0%" stopColor="#101c4a" />
+          <stop offset="58%" stopColor="#070d24" />
+          <stop offset="100%" stopColor="#02040c" />
+        </radialGradient>
+        <radialGradient id="ecl-corona" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="rgba(255,248,224,.95)" />
+          <stop offset="34%" stopColor="rgba(255,224,164,.5)" />
+          <stop offset="68%" stopColor="rgba(170,195,255,.16)" />
+          <stop offset="100%" stopColor="rgba(140,170,255,0)" />
+        </radialGradient>
+        <radialGradient id="ecl-earth" cx="36%" cy="34%" r="72%">
+          <stop offset="0%" stopColor="#c4ecff" />
+          <stop offset="38%" stopColor="#3f9be2" />
+          <stop offset="100%" stopColor="#0c2a54" />
+        </radialGradient>
+        <linearGradient id="ecl-shadow" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="rgba(120,140,255,.42)" />
+          <stop offset="100%" stopColor="rgba(120,140,255,0)" />
+        </linearGradient>
+        <linearGradient id="ecl-umbra" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="rgba(255,209,102,.55)" />
+          <stop offset="100%" stopColor="rgba(255,150,60,.05)" />
+        </linearGradient>
+      </defs>
+      <rect width="360" height="184" fill="url(#ecl-bg)" />
+      {[[20, 24, 1], [56, 140, 0.8], [88, 28, 0.8], [160, 26, 0.9], [214, 152, 0.8], [332, 28, 1], [342, 140, 0.8], [300, 166, 0.7], [34, 86, 0.8], [250, 20, 0.8], [190, 166, 0.7], [308, 86, 0.7]].map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill="#dfe8ff" className="pv-tw" style={{ animationDelay: `${i * 0.36}s` }} />
+      ))}
+      {/* تاج خورشید و لکهٔ ماه */}
+      <circle cx="104" cy="88" r="78" fill="url(#ecl-corona)" className="pv-pulse-slow" />
+      {rays.map((r, i) => (
+        <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke="#fff1cf" strokeOpacity={r.op} strokeWidth="2.2" strokeLinecap="round" />
+      ))}
+      <circle cx="104" cy="88" r="30" fill="rgba(255,244,214,.92)" />
+      <circle cx="104" cy="88" r="32" fill="#070b18" />
+      <circle cx="104" cy="88" r="32" fill="none" stroke="rgba(255,226,160,.55)" strokeWidth="1.4" />
+      <circle cx="84" cy="78" r="5" fill="rgba(255,247,226,.65)" />
+      {/* مخروط نیم‌سایه و اُمبرا تا زمین */}
+      <polygon points="136,62 268,22 268,154 136,114" fill="url(#ecl-shadow)" />
+      <polygon points="136,82 268,72 268,104 136,94" fill="url(#ecl-umbra)" />
+      <line x1="136" y1="88" x2="276" y2="88" stroke="rgba(255,209,102,.45)" strokeWidth="1.2" strokeDasharray="5 5" />
+      {/* زمین */}
+      <circle cx="274" cy="88" r="30" fill="rgba(111,214,255,.18)" className="pv-pulse-slow" />
+      <circle cx="274" cy="88" r="24" fill="url(#ecl-earth)" />
+      <path d="M258 80 q 8 -7 15 -1 q 7 5 -1 10 q -10 4 -14 -9 Z" fill="rgba(95,200,140,.62)" />
+      <path d="M284 92 q 7 2 6 9 q -5 5 -10 -2 Z" fill="rgba(95,200,140,.5)" />
+      <circle cx="258" cy="84" r="6.5" fill="rgba(8,10,22,.9)" />
+      <circle cx="258" cy="84" r="6.5" fill="none" stroke="rgba(255,209,102,.85)" strokeWidth="1.4" strokeDasharray="2.4 2.2" />
+      {/* برچسب‌های کوچک */}
+      <text x="104" y="164" textAnchor="middle" fontFamily="var(--font-body)" fontSize="10" fontWeight="700" fill="#ffe2a0">کامل</text>
+      <text x="274" y="152" textAnchor="middle" fontFamily="var(--font-body)" fontSize="10" fontWeight="700" fill="#cfe8ff">زمین</text>
+    </svg>
+  );
+}

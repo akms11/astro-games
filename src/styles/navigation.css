@@ -392,3 +392,303 @@
     font-size: 10px;
   }
 }
+
+/* ============================================================
+   گنبد سه‌بعدی آسمان (نسخهٔ ۲٫۶٫۰)
+   ============================================================ */
+.nav3d-visual {
+  gap: 8px;
+}
+.nav3d-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 390px;
+  height: clamp(390px, 52vh, 520px);
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(150, 178, 255, 0.16);
+  background: #02040c;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.02), 0 18px 40px -26px rgba(0, 0, 0, 0.8);
+}
+.nav3d-container {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+}
+.nav3d-container:active {
+  cursor: grabbing;
+}
+.nav3d-overlay {
+  z-index: 7;
+}
+.nav3d-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 3px 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid color-mix(in srgb, var(--lc, var(--cyan)) 52%, transparent);
+  background: rgba(5, 9, 24, 0.72);
+  color: #f2f6ff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.7;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.nav3d-label:hover,
+.nav3d-label.is-active {
+  background: rgba(12, 20, 48, 0.9);
+  transform: translate(-50%, -56%) scale(1.04);
+  box-shadow: 0 6px 18px -8px var(--lc, var(--cyan));
+  z-index: 4;
+}
+.nav3d-label__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lc, var(--cyan));
+  box-shadow: 0 0 8px var(--lc, var(--cyan));
+  flex-shrink: 0;
+}
+.nav3d-hint {
+  position: absolute;
+  z-index: 6;
+  top: 8px;
+  inset-inline-start: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background: rgba(6, 10, 26, 0.62);
+  border: 1px solid rgba(150, 178, 255, 0.14);
+  color: var(--ink-dim);
+  font-size: 9.5px;
+  line-height: 1.7;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.nav3d-hint svg {
+  color: var(--cyan);
+  flex-shrink: 0;
+}
+.nav3d-vignette {
+  z-index: 4;
+}
+.nav3d-tip {
+  position: absolute;
+  z-index: 6;
+  bottom: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: rgba(6, 10, 26, 0.66);
+  border: 1px solid rgba(150, 178, 255, 0.14);
+  color: var(--ink-dim);
+  font-size: 10px;
+  line-height: 1.7;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.nav3d-tip svg {
+  color: var(--gold);
+}
+.nav3d-guide {
+  position: absolute;
+  z-index: 9;
+  bottom: 50px;
+  inset-inline-start: 8px;
+  width: min(340px, calc(100% - 16px));
+  padding: 9px 11px 10px;
+  border-radius: 14px;
+  background: linear-gradient(165deg, rgba(13, 21, 52, 0.94), rgba(5, 9, 24, 0.96));
+  border: 1px solid color-mix(in srgb, var(--gc, var(--cyan)) 42%, rgba(150, 178, 255, 0.14));
+  box-shadow: var(--shadow-1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: popIn 0.25s var(--ease-out) both;
+}
+.nav3d-guide__close {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(150, 178, 255, 0.1);
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+.nav3d-guide__close:hover {
+  color: var(--ink);
+}
+.nav3d-guide__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline-end: 26px;
+  line-height: 1.6;
+}
+.nav3d-guide__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gc, var(--cyan));
+  box-shadow: 0 0 10px var(--gc, var(--cyan));
+  flex-shrink: 0;
+}
+.nav3d-guide__head strong {
+  font-size: 12.5px;
+  color: var(--gc, var(--cyan));
+}
+.nav3d-guide__head small {
+  font-size: 9.5px;
+  color: var(--ink-faint);
+  direction: ltr;
+}
+.nav3d-guide p {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.9;
+  color: var(--ink-dim);
+}
+.nav3d-controls {
+  position: absolute;
+  z-index: 10;
+  bottom: 8px;
+  inset-inline: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 14px;
+  background: rgba(6, 10, 26, 0.8);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.nav3d-play,
+.nav3d-reset {
+  width: 29px;
+  height: 29px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 209, 102, 0.45);
+  background: var(--gold-soft);
+  color: var(--gold);
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.nav3d-reset {
+  border-color: rgba(150, 178, 255, 0.26);
+  background: rgba(150, 178, 255, 0.08);
+  color: var(--ink-dim);
+}
+.nav3d-play:hover,
+.nav3d-reset:hover {
+  transform: scale(1.06);
+  color: var(--ink);
+}
+.nav3d-play.is-playing {
+  background: var(--gold);
+  color: #171006;
+}
+.nav3d-range {
+  flex: 1 1 auto;
+  min-width: 0;
+  direction: ltr;
+  accent-color: var(--gold);
+}
+.nav3d-time {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+
+@media (max-width: 900px) {
+  .nav3d-wrap {
+    min-height: 330px;
+    height: clamp(330px, 46vh, 440px);
+    border-radius: 15px;
+  }
+  .nav3d-label {
+    font-size: 10px;
+    padding: 2px 7px;
+  }
+  .nav3d-hint {
+    display: none;
+  }
+  .nav3d-guide {
+    width: calc(100% - 14px);
+    inset-inline-start: 7px;
+    bottom: 48px;
+    padding: 8px 9px;
+  }
+  .nav3d-guide p {
+    font-size: 10.5px;
+    line-height: 1.8;
+  }
+  .nav3d-tip {
+    font-size: 9.5px;
+    bottom: 50px;
+  }
+  .nav3d-controls {
+    inset-inline: 6px;
+    bottom: 6px;
+    padding: 4px 6px;
+    gap: 6px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .nav-wrap {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    align-items: start;
+  }
+  .nav-visual__caption {
+    display: none;
+  }
+  .nav3d-wrap {
+    flex: none;
+    min-height: 0;
+    height: 262px;
+  }
+  .nav3d-guide {
+    max-height: 46%;
+    overflow-y: auto;
+  }
+  .nav-stage {
+    padding: 8px 12px 12px;
+  }
+  .nav-visual {
+    min-height: 0;
+    padding: 9px 10px 8px;
+  }
+  .nav-quiz {
+    padding: 12px 13px;
+  }
+}

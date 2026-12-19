@@ -2,13 +2,20 @@ import React, { useCallback, useEffect, useReducer, useRef, useState } from 'rea
 import {
   Award,
   BookOpen,
+  CalendarDays,
   CheckCircle2,
   CircleHelp,
   Clock,
   Compass,
+  Eye,
+  EyeOff,
   Globe2,
   Info,
+  Layers,
   Lightbulb,
+  Orbit,
+  Pause,
+  Play,
   RotateCcw,
   Sparkles,
   Star,
@@ -19,10 +26,25 @@ import {
   XCircle,
 } from 'lucide-react';
 import { createSolarScene } from './SolarScene.js';
-import { BODIES, BODY_BY_ID, SOLAR_MODES } from './solarData.js';
+import {
+  BODIES,
+  BODY_BY_ID,
+  INFO_BY_ID,
+  SOLAR_MODES,
+  COMETS,
+  COMET_BY_ID,
+  KUIPER_BELT,
+  OORT_CLOUD,
+  jalaliToJulianDay,
+  julianDayFromGregorian,
+  cometHeliocentricAu,
+  cometEarthDistanceAu,
+  displayRadiusForAu,
+} from './solarData.js';
 import { sounds, setMuted } from '../../engine/audio.js';
 import { getBest, getMutedPref, setMutedPref, submitBest } from '../../utils/storage.js';
-import { formatClock, toFa } from '../../utils/format.js';
+import { formatClock, toFa, toFaInt } from '../../utils/format.js';
+import { gregorianToJalali, formatJalali, JALALI_MONTHS } from '../../utils/jalali.js';
 import { shuffle } from '../../utils/math.js';
 import {
   Confetti,
@@ -52,20 +74,25 @@ function SolarOverlay({
   useEffect(() => subscribeView(() => force()), [subscribeView]);
   if (!api) return null;
   const screens = api.getBodyScreens();
+  const region = (api.getState && api.getState().region) || 'inner';
 
   return (
     <div className="scene-overlay s-overlay">
       {screens.map((s) => {
         if (!s.visible) return null;
-        const b = BODY_BY_ID[s.id];
+        const b = INFO_BY_ID[s.id];
+        if (!b) return null;
         const isTarget = answered && targetId === s.id;
+        const quiet = s.kind === 'kuiper' || s.kind === 'comet';
+        const regionShow = (region === 'kuiper' && s.kind === 'kuiper') || (region === 'comets' && s.kind === 'comet');
+        const overviewShow = mode === 'explore' && selectedBody === null && (!quiet || regionShow);
         const show =
-          (mode === 'explore' && (selectedBody === s.id || hoverBody === s.id || selectedBody === null)) ||
+          (mode === 'explore' && (selectedBody === s.id || hoverBody === s.id || overviewShow)) ||
           (mode === 'explore' && hoverBody === s.id) ||
           (mode === 'quiz' && (hoverBody === s.id || isTarget));
         if (!show) return null;
         const active = selectedBody === s.id || isTarget;
-        const offY = s.id === 'sun' ? 50 : Math.max(22, 18 + b.radius * 9);
+        const offY = s.id === 'sun' ? 50 : Math.max(20, 16 + (b.radius || 0.2) * 9);
         return (
           <button
             key={s.id}
@@ -91,7 +118,7 @@ function SolarOverlay({
 /* ============================================================
    کارت اطلاعات جسم
 ============================================================ */
-function BodyCard({ body, mode, answered, correct, onClose, onNext, isLast, onExploreMore }) {
+function BodyCard({ body, mode, answered, correct, onClose, onNext, isLast, onExploreMore, extraFacts = null, extraTitle = '' }) {
   if (!body) return null;
   return (
     <aside className={`s-card panel ${mode === 'quiz' ? 's-card--quiz' : ''}`} aria-label={`اطلاعات ${body.fa}`}>
@@ -121,6 +148,19 @@ function BodyCard({ body, mode, answered, correct, onClose, onNext, isLast, onEx
         </div>
       )}
 
+      {extraFacts && extraFacts.length > 0 && (
+        <div className="s-live">
+          {extraTitle && <div className="s-live__title"><CalendarDays size={12} /> {extraTitle}</div>}
+          <div className="s-live__grid">
+            {extraFacts.map(([k, v]) => (
+              <div key={k} className="s-live__cell">
+                <span>{k}</span>
+                <b>{v}</b>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="s-card__facts">
         {body.facts.map(([k, v]) => (
           <div key={k} className="s-fact">
@@ -153,6 +193,97 @@ function BodyCard({ body, mode, answered, correct, onClose, onNext, isLast, onEx
 /* ============================================================
    مودال شروع
 ============================================================ */
+/* ============================================================
+   مودال دانشنامهٔ کمربند کویپر و ابر اورت
+   ============================================================ */
+function SolarFactsModal({ tab, setTab, onClose, onShowInScene }) {
+  const info = tab === 'oort' ? OORT_CLOUD : KUIPER_BELT;
+  return (
+    <Modal label="دانشنامهٔ کمربند کویپر و ابر اورت" onClose={onClose} wide>
+      <div className="modal-icon"><BookOpen size={24} /></div>
+      <h2 className="modal-title">فراسوی سیارات: کویپر و اورت</h2>
+      <p className="modal-sub">
+        منظومهٔ شمسی به نپتون ختم نمی‌شود. فراتر از آن کمربند کویپر با سیارات کوتوله و اجرام یخی است و دورتر از همه،
+        ابر اورت مانند پوسته‌ای کروی منظومه را در بر گرفته است؛ سرچشمهٔ دنباله‌دارهای بلندمدت.
+      </p>
+      <div className="s-fact-tabs" role="tablist" aria-label="انتخاب ناحیه">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'kuiper'}
+          className={`s-fact-tab ${tab === 'kuiper' ? 'active' : ''}`}
+          onClick={() => { sounds.click(); setTab('kuiper'); }}
+        >
+          <Sparkles size={15} />
+          کمربند کویپر
+          <small>۳۰ تا ۵۰ واحد نجومی</small>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'oort'}
+          className={`s-fact-tab ${tab === 'oort' ? 'active' : ''}`}
+          onClick={() => { sounds.click(); setTab('oort'); }}
+        >
+          <Orbit size={15} />
+          ابر اورت
+          <small>۲٬۰۰۰ تا ۱۰۰٬۰۰۰ واحد نجومی</small>
+        </button>
+      </div>
+
+      <div className="s-fact-hero" style={{ '--fc': info.color }}>
+        <div>
+          <h3>{info.fa} <span>{info.en}</span></h3>
+          <p className="s-fact-hero__range">{info.rangeFa}</p>
+          <p className="s-fact-hero__intro">{info.intro}</p>
+        </div>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => onShowInScene(tab)}>
+          <Eye size={14} />
+          دیدن در صحنه
+        </button>
+      </div>
+
+      <div className="s-fact-grid">
+        {info.stats.map(([k, v]) => (
+          <div key={k} className="s-fact-row">
+            <span>{k}</span>
+            <b>{v}</b>
+          </div>
+        ))}
+      </div>
+
+      <h4 className="modal-section-title"><Info size={14} /> خاستگاه و ساختار</h4>
+      <p className="s-help-text">{info.origin}</p>
+
+      <h4 className="modal-section-title"><Sparkles size={14} /> نکته‌های کلیدی</h4>
+      <ul className="tip-list s-fact-points">
+        {info.facts.map((f) => (
+          <li key={f}><Star size={12} /><span>{f}</span></li>
+        ))}
+      </ul>
+
+      <div className="s-scale-note">
+        <Layers size={14} />
+        <span>
+          <strong>مقیاس نمایش:</strong> در صحنهٔ سه‌بعدی، فاصله‌ها پس از نپتون فشرده شده‌اند تا کویپر و اورت در یک نما دیده شوند.
+          اعداد و نسبت‌های نوشته‌شده در این دانشنامه بر پایهٔ یکای واقعی «واحد نجومی» (فاصلهٔ میانگین زمین تا خورشید، حدود ۱۴۹٫۶ میلیون کیلومتر) هستند.
+        </span>
+      </div>
+
+      <h4 className="modal-section-title"><Compass size={14} /> دنباله‌دارهای نامدار و مدارشان</h4>
+      <p className="s-help-text">
+        شش دنباله‌دار معروف با عناصر مداری واقعی (نیم‌محور بزرگ، خروج از مرکز، کجی مدار، گره و استوای حضیض) در صحنه‌اند:
+        هالی، انکه، هیل-باپ، هیاکوتاکه، ۶۷پی و جاکوبینی–زینر. با نوار «زمان دنباله‌دارها» در کاوش آزاد می‌توانی تاریخ را
+        عوض کنی یا پخش کنی تا موقعیت شبیه‌سازی‌شده‌شان را در آن تاریخ ببینی. دم دنباله‌دار همیشه در جهت مخالف خورشید است و
+        نزدیک حضیض بلندتر و درخشان‌تر می‌شود.
+      </p>
+      <div className="modal-actions modal-actions--center">
+        <button type="button" className="btn btn-primary" onClick={onClose}>متوجه شدم</button>
+      </div>
+    </Modal>
+  );
+}
+
 function SolarStartModal({ startMode, setStartMode, onStart, onExit }) {
   const best = getBest('solar', 'quiz');
   return (
@@ -160,8 +291,8 @@ function SolarStartModal({ startMode, setStartMode, onStart, onExit }) {
       <div className="modal-icon"><Globe2 size={24} /></div>
       <h2 className="modal-title">کارآگاه منظومهٔ شمسی</h2>
       <p className="modal-sub">
-        یک منظومهٔ شمسی زنده با خورشید، هشت سیاره و چهار سیارک سرشناس کمربند (سرس، وستا، پالاس و هیگیا) در پیش داری.
-        می‌توانی آزادانه بچرخی و هر سیاره یا سیارک را از نزدیک ببینی، یا در چالش کارآگاه از روی نشانه‌ها جسم درست را پیدا کنی.
+        یک منظومهٔ شمسی زنده با خورشید، هشت سیاره، چهار سیارک سرشناس کمربند و شش دنیای یخی کمربند کویپر (پلوتو، اریس، هائومیا، ماکماکه، کوآئوار و آرّوکوث) در پیش داری؛
+        به‌علاوه ابر اورت و شش دنباله‌دار نامدار با مدار واقعی. آزادانه بچرخ و هر جسم را از نزدیک ببین، زمان دنباله‌دارها را جلو ببر، یا در چالش کارآگاه از روی نشانه‌ها جسم درست را پیدا کن.
       </p>
 
       <div className="mode-grid s-mode-grid">
@@ -189,7 +320,7 @@ function SolarStartModal({ startMode, setStartMode, onStart, onExit }) {
                 <span className="chip"><Sparkles size={11} /> بدون امتیاز و زمان</span>
               ) : (
                 <>
-                  <span className="chip"><Sparkles size={11} /> ۱۳ معما</span>
+                  <span className="chip"><Sparkles size={11} /> {toFa(BODIES.length)} معما</span>
                   {best > 0 && <span className="chip gold"><Trophy size={11} /> رکورد: {toFa(best)}</span>}
                 </>
               )}
@@ -237,9 +368,10 @@ function SolarHelpModal({ onClose }) {
       <div className="modal-icon"><BookOpen size={24} /></div>
       <h2 className="modal-title">راهنمای منظومهٔ شمسی</h2>
       <p className="modal-sub">
-        منظومهٔ شمسی ما یک ستاره (خورشید)، هشت سیاره، قمرها، سیارک‌ها و دنباله‌دارها دارد.
+        منظومهٔ شمسی ما یک ستاره (خورشید)، هشت سیاره، قمرها، سیارک‌ها، اجرام یخی کمربند کویپر و دنباله‌دارها دارد.
         سیاره‌ها به ترتیب فاصله از خورشید عبارت‌اند از: عطارد، ناهید، زمین، مریخ، مشتری، کیوان، اورانوس و نپتون.
-        چهار سیارک سرشناس کمربند هم در صحنه قابل انتخاب‌اند: سرس (سیارهٔ کوتوله)، وستا، پالاس و هیگیا.
+        چهار سیارک سرشناس کمربند (سرس، وستا، پالاس و هیگیا) و شش سیارهٔ کوتوله/جسم کویپر (پلوتو، اریس، هائومیا، ماکماکه، کوآئوار و آرّوکوث) هم قابل انتخاب‌اند.
+        فراتر از آن‌ها ابر اورت و شش دنباله‌دار نامدار با مدار و موقعیت شبیه‌سازی‌شده برای تاریخ دلخواه در صحنه دیده می‌شوند.
       </p>
       <div className="s-help-grid">
         <div>
@@ -257,7 +389,9 @@ function SolarHelpModal({ onClose }) {
             <li><span>خورشید ۹۹٫۸٪ جرم کل منظومه را در خود دارد و سیاره‌ها به دور آن می‌چرخند.</span></li>
             <li><span>چهار سیارهٔ نزدیک (عطارد، ناهید، زمین، مریخ) سنگی‌اند و چهار سیارهٔ دورتر غول‌های گازی و یخی هستند.</span></li>
             <li><span>کمربند سیارک‌ها میان مدار مریخ و مشتری قرار دارد؛ در صحنه هم ذرات ریز و هم صخره‌های سه‌بعدی و چهار سیارک نام‌دار (سرس، وستا، پالاس، هیگیا) دیده می‌شوند و می‌توانی آن‌ها را انتخاب کنی.</span></li>
-            <li><span>اندازه‌ها و فاصله‌ها برای نمایش بهتر تغییر کرده‌اند؛ مثلاً زمین در واقعیت ۱۰۹ برابر کوچک‌تر از خورشید است.</span></li>
+            <li><span>فراتر از نپتون کمربند کویپر با سیارات کوتوله (پلوتو، اریس، هائومیا، ماکماکه، کوآئوار و آرّوکوث) و سپس ابر اورت قرار دارد؛ با دکمه‌های «نما» در صحنه به آن‌ها سفر کن و در دانشنامه درباره‌شان بخوان.</span></li>
+            <li><span>دنباله‌دارها روی مدارهای بیضوی واقعی حرکت می‌کنند؛ نوار «زمان دنباله‌دارها» تاریخ هجری شمسی موقعیتشان را تغییر می‌دهد و می‌توانی گذر زمان را پخش کنی.</span></li>
+            <li><span>اندازه‌ها و فاصله‌ها برای نمایش بهتر تغییر کرده‌اند (و فاصله‌های فراتر از نپتون فشرده شده‌اند)؛ مثلاً زمین در واقعیت ۱۰۹ برابر کوچک‌تر از خورشید است.</span></li>
           </ul>
         </div>
       </div>
@@ -355,6 +489,34 @@ function SolarEndModal({ stats, onRestart, onExplore, onExit }) {
 /* ============================================================
    بازی اصلی
 ============================================================ */
+const LAYER_DEFS = [
+  { id: 'kuiper', fa: 'کمربند کویپر', region: 'kuiper' },
+  { id: 'oort', fa: 'ابر اورت', region: 'oort' },
+  { id: 'comets', fa: 'دنباله‌دارها', region: 'comets' },
+];
+const DEFAULT_LAYERS = { kuiper: true, oort: true, comets: true };
+const QUIZ_LAYERS = { kuiper: true, oort: false, comets: false };
+const COMET_SPEEDS = [
+  { dps: 15, fa: '۱۵ روز/ث' },
+  { dps: 60, fa: '۶۰ روز/ث' },
+  { dps: 400, fa: '۴۰۰ روز/ث' },
+];
+const JALALI_YEARS = Array.from({ length: 31 }, (_, i) => 1395 + i);
+
+function todayJalali() {
+  const n = new Date();
+  const j = gregorianToJalali(n.getFullYear(), n.getMonth() + 1, n.getDate());
+  return { jy: j.jy, jm: j.jm, jd: j.jd };
+}
+function daysInJalaliMonth(jm) {
+  return jm <= 6 ? 31 : jm <= 11 ? 30 : 29;
+}
+function jdToJalali(jd) {
+  const d = new Date((jd - 2440587.5) * 86400000);
+  const j = gregorianToJalali(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  return { jy: j.jy, jm: j.jm, jd: j.jd };
+}
+
 export default function SolarGame({ onExit }) {
   const containerRef = useRef(null);
   const apiRef = useRef(null);
@@ -387,6 +549,20 @@ export default function SolarGame({ onExit }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const [muted, setMutedState] = useState(() => getMutedPref());
   const [toast, setToast] = useState(null);
+
+  // کویپر، ابر اورت و دنباله‌دارها
+  const [layers, setLayers] = useState(DEFAULT_LAYERS);
+  const [factsOpen, setFactsOpen] = useState(false);
+  const [factsTab, setFactsTab] = useState('kuiper');
+  const [cometDate, setCometDate] = useState(todayJalali);
+  const [cometJD, setCometJD] = useState(() => {
+    const d = todayJalali();
+    return jalaliToJulianDay(d.jy, d.jm, d.jd);
+  });
+  const [cometPlaying, setCometPlaying] = useState(false);
+  const [cometSpeedIdx, setCometSpeedIdx] = useState(1);
+  const cometPlayingRef = useRef(false);
+  cometPlayingRef.current = cometPlaying;
 
   const elapsedRef = useRef(0);
   elapsedRef.current = elapsed;
@@ -434,6 +610,11 @@ export default function SolarGame({ onExit }) {
     },
     onBodyClick: (id) => cbRef.current._click?.(id),
     onBackgroundClick: () => cbRef.current._bg?.(),
+    onCometDate: (jd) => cbRef.current._cometDate?.(jd),
+  };
+  cbRef.current._cometDate = (jd) => {
+    setCometJD(jd);
+    setCometDate(jdToJalali(jd));
   };
 
   /* ---------- ساخت صحنه ---------- */
@@ -447,6 +628,7 @@ export default function SolarGame({ onExit }) {
         onBodyHover: (id) => cbRef.current.onBodyHover(id),
         onBodyClick: (id) => cbRef.current.onBodyClick(id),
         onBackgroundClick: () => cbRef.current.onBackgroundClick(),
+        onCometDate: (jd) => cbRef.current.onCometDate(jd),
       });
     } catch (err) {
       if (import.meta.env.DEV) console.error(err);
@@ -464,6 +646,116 @@ export default function SolarGame({ onExit }) {
       sceneApi.dispose();
     };
   }, []);
+
+  /* ---------- هم‌گام‌سازی لایه‌ها و زمان دنباله‌دارها ---------- */
+  useEffect(() => {
+    if (!api) return;
+    api.setLayers(layers);
+  }, [api, layers]);
+  useEffect(() => {
+    if (!api) return;
+    api.setCometPlaying(cometPlaying);
+  }, [api, cometPlaying]);
+  useEffect(() => {
+    if (!api) return;
+    api.setCometSpeed(COMET_SPEEDS[cometSpeedIdx].dps);
+  }, [api, cometSpeedIdx]);
+
+  const applyCometDate = useCallback(
+    (next, extra = {}) => {
+      const date = { ...next, jd: Math.min(next.jd, daysInJalaliMonth(next.jm)) };
+      const jd = jalaliToJulianDay(date.jy, date.jm, date.jd);
+      setCometDate(date);
+      setCometJD(jd);
+      setCometPlaying(false);
+      apiRef.current?.setCometJD(jd, { playing: false, ...extra });
+    },
+    []
+  );
+
+  const handleCometField = useCallback(
+    (field, value) => {
+      sounds.click();
+      applyCometDate({ ...cometDate, [field]: Number(value) });
+    },
+    [cometDate, applyCometDate]
+  );
+
+  const handleCometToday = useCallback(() => {
+    sounds.click();
+    applyCometDate(todayJalali());
+  }, [applyCometDate]);
+
+  const toggleCometPlay = useCallback(() => {
+    sounds.click();
+    setCometPlaying((v) => !v);
+  }, []);
+
+  const cycleCometSpeed = useCallback(() => {
+    sounds.click();
+    setCometSpeedIdx((i) => (i + 1) % COMET_SPEEDS.length);
+  }, []);
+
+  const toggleLayer = useCallback(
+    (id) => {
+      sounds.click();
+      const nextOn = !layers[id];
+      setLayers((prev) => ({ ...prev, [id]: nextOn }));
+      apiRef.current?.setLayers({ [id]: nextOn });
+      if (nextOn) {
+        setSelectedBody(null);
+        apiRef.current?.setSelected(null);
+        apiRef.current?.focusRegion(id);
+        showToast(
+          id === 'oort'
+            ? 'ابر اورت: پوستهٔ کروی یخی در ۲٬۰۰۰ تا ۱۰۰٬۰۰۰ واحد نجومی (نمایش فشرده)'
+            : id === 'kuiper'
+              ? 'کمربند کویپر: سیارات کوتوله و اجرام یخی فراتر از نپتون'
+              : 'دنباله‌دارها: مدارهای واقعی و موقعیت در تاریخ انتخابی',
+          'info',
+          2600
+        );
+      }
+    },
+    [layers, showToast]
+  );
+
+  const focusLayer = useCallback(
+    (region) => {
+      sounds.click();
+      if (region !== 'inner' && !layers[region]) {
+        const patch = { [region]: true };
+        setLayers((prev) => ({ ...prev, ...patch }));
+        apiRef.current?.setLayers(patch);
+      }
+      setSelectedBody(null);
+      apiRef.current?.setSelected(null);
+      apiRef.current?.focusRegion(region);
+    },
+    [layers]
+  );
+
+  const openFacts = useCallback((tab = 'kuiper') => {
+    sounds.click();
+    setFactsTab(tab);
+    setFactsOpen(true);
+  }, []);
+
+  const showInScene = useCallback(
+    (region) => {
+      sounds.click();
+      setFactsOpen(false);
+      const patch = region === 'oort' ? { oort: true } : { kuiper: true };
+      setLayers((prev) => ({ ...prev, ...patch }));
+      apiRef.current?.setLayers(patch);
+      if (mode === 'explore') {
+        setSelectedBody(null);
+        apiRef.current?.setSelected(null);
+      }
+      apiRef.current?.focusRegion(region);
+    },
+    [mode]
+  );
 
   /* ---------- زمان‌سنج (فقط چالش) ---------- */
   useEffect(() => {
@@ -493,9 +785,14 @@ export default function SolarGame({ onExit }) {
     setShowHint(false);
     setEndStats(null);
     setCardOpen(true);
+    setSelectedBody(null);
+    setLayers(DEFAULT_LAYERS);
+    setCometPlaying(false);
     const sceneApi = apiRef.current;
     sceneApi?.clearAnswer();
     sceneApi?.setSelected(null);
+    sceneApi?.setLayers(DEFAULT_LAYERS);
+    sceneApi?.setCometPlaying(false);
     sceneApi?.focusOverview();
   }, []);
 
@@ -522,11 +819,15 @@ export default function SolarGame({ onExit }) {
     setEndStats(null);
     setSelectedBody(null);
     setCardOpen(true);
+    setLayers(QUIZ_LAYERS);
+    setCometPlaying(false);
     const sceneApi = apiRef.current;
     sceneApi?.clearAnswer();
     sceneApi?.setSelected(null);
+    sceneApi?.setLayers(QUIZ_LAYERS);
+    sceneApi?.setCometPlaying(false);
     sceneApi?.focusOverview();
-    showToast('چالش کارآگاه آغاز شد — نشانه را بخوان و سیاره یا سیارک درست را پیدا کن', 'info', 2600);
+    showToast('چالش کارآگاه آغاز شد — نشانه را بخوان و سیاره، سیارک یا سیارهٔ کوتولهٔ درست را پیدا کن', 'info', 2600);
   }, [showToast]);
 
   const handleStart = useCallback(
@@ -569,7 +870,7 @@ export default function SolarGame({ onExit }) {
   const selectExplore = useCallback(
     (id) => {
       if (mode !== 'explore' || phase !== 'playing') return;
-      const b = BODY_BY_ID[id];
+      const b = INFO_BY_ID[id];
       if (!b) return;
       sounds.select();
       setSelectedBody(id);
@@ -619,7 +920,7 @@ export default function SolarGame({ onExit }) {
         sceneApi?.focusBody(id);
         showToast(`آفرین! ${quizBody.fa} پاسخ درست بود • ${first ? '+۱۰' : '+۵'} امتیاز`, 'success', 1800);
       } else {
-        const wrongBody = BODY_BY_ID[id];
+        const wrongBody = INFO_BY_ID[id] || { fa: 'این جسم' };
         const newWrong = wrong + 1;
         setWrong(newWrong);
         setAttempts((a) => a + 1);
@@ -719,8 +1020,22 @@ export default function SolarGame({ onExit }) {
 
   /* ---------- کارت اطلاعات ---------- */
   const cardBodyId = mode === 'explore' ? selectedBody : answered ? queue[idx] : null;
-  const cardBody = cardBodyId ? BODY_BY_ID[cardBodyId] : null;
+  const cardBody = cardBodyId ? INFO_BY_ID[cardBodyId] : null;
   const showCard = !!cardBody && (mode === 'explore' ? cardOpen : true);
+  const cometExtra = (() => {
+    if (!cardBody || cardBody.kind !== 'comet') return null;
+    const h = cometHeliocentricAu(cardBody, cometJD);
+    const earthDist = cometEarthDistanceAu(cardBody, cometJD);
+    return {
+      title: `موقعیت شبیه‌سازی‌شده در ${formatJalali(cometDate.jy, cometDate.jm, cometDate.jd)}`,
+      rows: [
+        ['فاصله از خورشید', `${toFa(h.rAu.toFixed(2))} واحد نجومی`],
+        ['فاصله از زمین (تقریبی)', `${toFa(earthDist.toFixed(2))} واحد نجومی`],
+        ['فاصلهٔ نجومی (کیلومتر)', `${toFaInt((h.rAu * 149.6).toFixed(0))} میلیون کیلومتر`],
+        ['فاصلهٔ نمایشی در صحنه', `${toFa(displayRadiusForAu(h.rAu).toFixed(1))} واحد (فشرده)`],
+      ],
+    };
+  })();
 
   const modeLabel = mode === 'explore' ? 'کاوش آزاد' : 'چالش کارآگاه';
   const questionDots = queue.map((_, i) => i);
@@ -886,11 +1201,102 @@ export default function SolarGame({ onExit }) {
               }
             }}
             onNext={handleNext}
+            extraFacts={cometExtra ? cometExtra.rows : null}
+            extraTitle={cometExtra ? cometExtra.title : ''}
             onExploreMore={() => {
               sounds.click();
               clearExploreSelection();
             }}
           />
+        )}
+
+        {/* لایه‌ها، نماها و زمان دنباله‌دارها (کاوش) */}
+        {phase === 'playing' && mode === 'explore' && (
+          <div className="s-tools">
+            <div className="s-layers panel" role="group" aria-label="لایه‌ها و نماهای منظومه">
+              <div className="s-layers__row">
+                {LAYER_DEFS.map((l) => {
+                  const on = !!layers[l.id];
+                  return (
+                    <button
+                      key={l.id}
+                      type="button"
+                      className={`s-layerbtn ${on ? 'is-on' : 'is-off'}`}
+                      aria-pressed={on}
+                      onClick={() => toggleLayer(l.id)}
+                      title={`${on ? 'پنهان‌کردن' : 'نمایش'} ${l.fa}`}
+                    >
+                      {on ? <Eye size={12} /> : <EyeOff size={12} />}
+                      {l.fa}
+                    </button>
+                  );
+                })}
+                <button type="button" className="s-layerbtn s-layerbtn--book" onClick={() => openFacts('kuiper')} title="دانشنامهٔ کویپر و اورت">
+                  <BookOpen size={12} />
+                  دانشنامه
+                </button>
+              </div>
+              <div className="s-layers__views">
+                <span><Layers size={11} /> نما:</span>
+                <button type="button" onClick={() => focusLayer('inner')}>سیارات</button>
+                <button type="button" onClick={() => focusLayer('kuiper')}>کویپر</button>
+                <button type="button" onClick={() => focusLayer('oort')}>ابر اورت</button>
+                <button type="button" onClick={() => focusLayer('comets')}>دنباله‌دارها</button>
+              </div>
+            </div>
+
+            {layers.comets && (
+              <div className="s-cometbar panel" role="group" aria-label="زمان دنباله‌دارها">
+                <div className="s-cometbar__row">
+                  <span className="s-cometbar__title"><CalendarDays size={13} /> زمان دنباله‌دارها</span>
+                  <select value={cometDate.jd} onChange={(e) => handleCometField('jd', e.target.value)} aria-label="روز هجری شمسی">
+                    {Array.from({ length: daysInJalaliMonth(cometDate.jm) }, (_, i) => i + 1).map((d) => (
+                      <option key={d} value={d}>{toFa(d)}</option>
+                    ))}
+                  </select>
+                  <select value={cometDate.jm} onChange={(e) => handleCometField('jm', e.target.value)} aria-label="ماه هجری شمسی">
+                    {JALALI_MONTHS.map((m, i) => (
+                      <option key={m} value={i + 1}>{m}</option>
+                    ))}
+                  </select>
+                  <select value={cometDate.jy} onChange={(e) => handleCometField('jy', e.target.value)} aria-label="سال هجری شمسی">
+                    {JALALI_YEARS.map((y) => (
+                      <option key={y} value={y}>{toFa(y)}</option>
+                    ))}
+                  </select>
+                  <button type="button" className="s-cb-btn" onClick={handleCometToday} title="رفتن به امروز" aria-label="رفتن به امروز">
+                    <RotateCcw size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`s-cb-btn s-cb-play ${cometPlaying ? 'is-playing' : ''}`}
+                    onClick={toggleCometPlay}
+                    title={cometPlaying ? 'توقف گذر زمان' : 'پخش گذر زمان'}
+                    aria-label={cometPlaying ? 'توقف گذر زمان' : 'پخش گذر زمان'}
+                  >
+                    {cometPlaying ? <Pause size={13} /> : <Play size={13} />}
+                  </button>
+                  <button type="button" className="s-cb-speed" onClick={cycleCometSpeed} title="تغییر سرعت گذر زمان (روز در ثانیه)">
+                    {COMET_SPEEDS[cometSpeedIdx].fa}
+                  </button>
+                </div>
+                <div className="s-cometbar__chips" role="group" aria-label="دنباله‌دارهای نامدار">
+                  {COMETS.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`s-cometchip ${selectedBody === c.id ? 'active' : ''}`}
+                      style={{ '--cc': c.color }}
+                      onClick={() => selectExplore(c.id)}
+                    >
+                      <i />
+                      {c.fa.replace('دنباله‌دار ', '')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         {/* اکشن‌های چالش */}
@@ -957,6 +1363,14 @@ export default function SolarGame({ onExit }) {
         />
       )}
       {helpOpen && <SolarHelpModal onClose={() => setHelpOpen(false)} />}
+      {factsOpen && (
+        <SolarFactsModal
+          tab={factsTab}
+          setTab={setFactsTab}
+          onClose={() => setFactsOpen(false)}
+          onShowInScene={showInScene}
+        />
+      )}
       {toast && <Toast key={toast.id} toast={toast} />}
     </div>
   );

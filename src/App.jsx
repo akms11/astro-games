@@ -51,6 +51,10 @@ const GAME_ROUTES = {
     title: 'فلک بطلمیوس',
     component: lazy(() => import('./games/geocentric/GeocentricGame.jsx')),
   },
+  eclipse: {
+    title: 'سایه‌های ماه و خورشید',
+    component: lazy(() => import('./games/eclipse/EclipseGame.jsx')),
+  },
 };
 
 const BASE_TITLE = 'رصدخانه بازی‌ها | بازی‌های آموزشی نجوم';
