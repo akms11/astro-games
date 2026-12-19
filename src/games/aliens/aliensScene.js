@@ -263,6 +263,12 @@ function makeBumpTexture() {
 export function createAliensScene(container, callbacks = {}) {
   const planetData = BATTLE_PLANETS.find((p) => p.id === callbacks.planetId) || BATTLE_PLANETS[0];
   const E = planetData.env;
+  const CR = planetData.creature || null;
+  const PAL = (CR && CR.palette) || {
+    body: 0x7a44c8, dark: 0x2a2440, accent: 0x2aa6a0, accentGlow: 0x18c8bc, rock: 0x443b62, magma: 0x5a1a06,
+    glow: 0xff7a2a, eye: 0xb6ff5a, eyeGlow: 0x8dff2a, emissive: 0.5, accentEmissive: 0.45,
+  };
+  const AMB = (CR && CR.ambient) || { kind: 'ember', color: 0xff9a5a, gravity: -0.6, rise: 0.5, drift: 1.6, rate: 0.06 };
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x000000, E.fogDensity);
 
@@ -796,6 +802,9 @@ export function createAliensScene(container, callbacks = {}) {
   const pGoo = makeParticleSystem(scene, { count: 240, color: 0x9dff4a, additive: true, gravity: 5.5, pointScale: 150 });
   const pBoom = makeParticleSystem(scene, { count: 240, color: 0xffb15a, additive: true, gravity: 5.0, pointScale: 150 });
   const pVoid = makeParticleSystem(scene, { count: 220, color: 0xff7ad8, additive: true, gravity: 1.4, pointScale: 150 });
+  // ذرات محیطی وابسته به دنیای نبرد (اخگر مریخ، پلاسمای ناهید، جرقهٔ عطارد، بلور یخ تیتان)
+  const pAmbient = makeParticleSystem(scene, { count: 120, color: AMB.color || 0xffb060, additive: true, gravity: AMB.gravity ?? -0.5, pointScale: 95 });
+  let ambientTimer = 0;
 
   /* ---------- کندوها ---------- */
   const hives = [];
@@ -993,14 +1002,23 @@ export function createAliensScene(container, callbacks = {}) {
     tx.anisotropy = 4;
     return tx;
   })();
-  const matPurple = new THREE.MeshStandardMaterial({ color: 0x7a44c8, map: alienSkinTex, bumpMap: alienSkinTex, bumpScale: 0.22, roughness: 0.42, metalness: 0.3, emissive: 0x5a1ca8, emissiveIntensity: 0.5, envMap: env, envMapIntensity: 0.6 });
-  const matDark = new THREE.MeshStandardMaterial({ color: 0x2a2440, map: alienSkinTex, bumpMap: alienSkinTex, bumpScale: 0.18, roughness: 0.62, metalness: 0.28, envMap: env, envMapIntensity: 0.45 });
-  const matTeal = new THREE.MeshStandardMaterial({ color: 0x2aa6a0, map: alienSkinTex, bumpMap: alienSkinTex, bumpScale: 0.2, roughness: 0.4, metalness: 0.34, emissive: 0x18c8bc, emissiveIntensity: 0.45, envMap: env, envMapIntensity: 0.6 });
-  const matRock = new THREE.MeshStandardMaterial({ color: 0x443b62, roughness: 0.88, metalness: 0.1, flatShading: true, envMap: env, envMapIntensity: 0.3 });
-  const matMagma = new THREE.MeshStandardMaterial({ color: 0x5a1a06, emissive: 0xff7a2a, emissiveIntensity: 1.9, roughness: 0.4 });
-  const matEyeGreen = new THREE.MeshStandardMaterial({ color: 0xb6ff5a, emissive: 0x8dff2a, emissiveIntensity: 2.3, roughness: 0.3 });
-  const matEyeOrange = new THREE.MeshStandardMaterial({ color: 0xffb15a, emissive: 0xff7a1a, emissiveIntensity: 2.3, roughness: 0.3 });
-  const matEyePink = new THREE.MeshStandardMaterial({ color: 0xff8ad8, emissive: 0xff3fb0, emissiveIntensity: 2.4, roughness: 0.3 });
+  const plasmaLike = (PAL.emissive || 0.5) > 0.9;
+  const matPurple = new THREE.MeshStandardMaterial({ color: PAL.body, map: alienSkinTex, bumpMap: alienSkinTex, bumpScale: plasmaLike ? 0.12 : 0.22, roughness: plasmaLike ? 0.28 : 0.42, metalness: 0.3, emissive: PAL.glow, emissiveIntensity: PAL.emissive ?? 0.5, envMap: env, envMapIntensity: 0.6 });
+  const matDark = new THREE.MeshStandardMaterial({ color: PAL.dark, map: alienSkinTex, bumpMap: alienSkinTex, bumpScale: 0.18, roughness: 0.62, metalness: 0.28, envMap: env, envMapIntensity: 0.45 });
+  const matTeal = new THREE.MeshStandardMaterial({ color: PAL.accent, map: alienSkinTex, bumpMap: alienSkinTex, bumpScale: 0.2, roughness: 0.4, metalness: 0.34, emissive: PAL.accentGlow, emissiveIntensity: PAL.accentEmissive ?? 0.45, envMap: env, envMapIntensity: 0.6 });
+  const matRock = new THREE.MeshStandardMaterial({ color: PAL.rock, roughness: 0.86, metalness: 0.1, flatShading: true, envMap: env, envMapIntensity: 0.3, emissive: PAL.rockGlow || 0x000000, emissiveIntensity: PAL.rockEmissive || 0 });
+  const matMagma = new THREE.MeshStandardMaterial({ color: PAL.magma, emissive: PAL.glow, emissiveIntensity: 1.7 + (PAL.emissive || 0.5) * 0.8, roughness: 0.4 });
+  const matEyeGreen = new THREE.MeshStandardMaterial({ color: PAL.eye, emissive: PAL.eyeGlow, emissiveIntensity: 2.4, roughness: 0.3 });
+  const matEyeOrange = new THREE.MeshStandardMaterial({ color: PAL.eye, emissive: PAL.glow, emissiveIntensity: 2.5, roughness: 0.3 });
+  const matEyePink = new THREE.MeshStandardMaterial({ color: PAL.eye, emissive: PAL.accentGlow, emissiveIntensity: 2.6, roughness: 0.3 });
+  const creatureGlowColor = new THREE.Color(PAL.glow);
+  const makeCreatureHalo = (scale, opacity) => {
+    const halo = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: glowTex, color: creatureGlowColor, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    halo.scale.setScalar(scale);
+    return halo;
+  };
 
   const enemyRoot = new THREE.Group();
   scene.add(enemyRoot);
@@ -1057,7 +1075,10 @@ export function createAliensScene(container, callbacks = {}) {
       inner.add(pivot);
       legs.push({ pivot, phase: i * 1.7 });
     });
-    return { root, inner, legs };
+    const crawlerHalo = makeCreatureHalo(2.9, plasmaLike ? 0.42 : 0.26);
+    crawlerHalo.position.y = 0.8;
+    inner.add(crawlerHalo);
+    return { root, inner, legs, glowSprite: crawlerHalo, glowBase: 2.9 };
   }
 
   function buildSpitter() {
@@ -1078,10 +1099,8 @@ export function createAliensScene(container, callbacks = {}) {
       tb.userData.phase = i * 1.3;
       tentacles.push(tb);
     }
-    const halo = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: glowTex, color: 0x4ff0e0, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    halo.scale.setScalar(4.2);
+    const halo = makeCreatureHalo(4.2, 0.46);
+    halo.position.copy(dome.position);
     inner.add(halo);
     return { root, inner, tentacles, glowSprite: halo, glowBase: 4.2 };
   }
@@ -1104,7 +1123,9 @@ export function createAliensScene(container, callbacks = {}) {
     });
     em(new THREE.BoxGeometry(0.5, 0.16, 0.1), matMagma, inner, 0, -0.22, 1.24, 0, 0, 0, false);
     em(G.coreS, matMagma, inner, 0, 0.1, 0.98, 0, 0, 0, false).scale.setScalar(0.82);
-    return { root, inner };
+    const bruteHalo = makeCreatureHalo(5.0, plasmaLike ? 0.4 : 0.24);
+    inner.add(bruteHalo);
+    return { root, inner, glowSprite: bruteHalo, glowBase: 5.0 };
   }
 
   function buildQueen() {
@@ -1128,10 +1149,7 @@ export function createAliensScene(container, callbacks = {}) {
       tb.userData.phase = i * 1.1;
       tentacles.push(tb);
     }
-    const halo = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: glowTex, color: 0xff5ad0, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    halo.scale.setScalar(9.5);
+    const halo = makeCreatureHalo(9.5, 0.5);
     inner.add(halo);
     return { root, inner, tentacles, glowSprite: halo, glowBase: 9.5 };
   }
@@ -1155,10 +1173,7 @@ export function createAliensScene(container, callbacks = {}) {
     });
     em(G.coreS, matMagma, inner, 0, 0.1, 1.42, 0, 0, 0, false).scale.setScalar(1.25);
     em(new THREE.BoxGeometry(0.72, 0.2, 0.12), matMagma, inner, 0, -0.42, 1.48, 0, 0, 0, false);
-    const halo = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: glowTex, color: 0xff6a4a, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    halo.scale.setScalar(11.5);
+    const halo = makeCreatureHalo(11.5, 0.48);
     inner.add(halo);
     return { root, inner, glowSprite: halo, glowBase: 11.5 };
   }
@@ -2447,6 +2462,8 @@ export function createAliensScene(container, callbacks = {}) {
     pGoo.clear();
     pBoom.clear();
     pVoid.clear();
+    pAmbient.clear();
+    ambientTimer = 0;
     // بازسازی کندوها
     hives.forEach((h) => {
       h.alive = true;
@@ -2641,6 +2658,32 @@ export function createAliensScene(container, callbacks = {}) {
     pGoo.update(dt);
     pBoom.update(dt);
     pVoid.update(dt);
+    pAmbient.update(dt);
+    // ذرات محیطی وابسته به دنیای نبرد
+    if (state.running && !state.won && !state.dead) {
+      ambientTimer -= dt;
+      if (ambientTimer <= 0) {
+        ambientTimer = (AMB.rate || 0.06) * (0.7 + Math.random() * 0.6);
+        const kind = AMB.kind || 'ember';
+        const a = Math.random() * TAU;
+        const r = 3 + Math.random() * 30;
+        const x = state.px + Math.cos(a) * r;
+        const z = state.pz + Math.sin(a) * r;
+        const gy = alienTerrainHeight(x, z);
+        const y = gy + (kind === 'plasma' ? 0.5 + Math.random() * 3.4 : kind === 'cryo' ? 2 + Math.random() * 4.2 : 0.3 + Math.random() * 2.8);
+        const drift = AMB.drift || 1.5;
+        const vx = (Math.random() - 0.5) * drift;
+        const vz = (Math.random() - 0.5) * drift;
+        const vy = kind === 'plasma' ? 1.1 + Math.random() * 1.6 : kind === 'cryo' ? -(0.25 + Math.random() * 0.45) : (AMB.rise ?? 0.5) * (0.4 + Math.random() * 1.0);
+        pAmbient.spawn({
+          x, y, z, vx, vy, vz,
+          life: 2 + Math.random() * 2.6,
+          size: kind === 'spark' ? 0.55 + Math.random() * 0.8 : 0.85 + Math.random() * 1.1,
+          grow: kind === 'plasma' ? 0.9 : kind === 'cryo' ? 0.15 : 0.3,
+          drag: 0.5,
+        });
+      }
+    }
     updateShockwaves(dt);
     updateCamera(dt);
     field.material.uniforms.uTime.value = state.time;

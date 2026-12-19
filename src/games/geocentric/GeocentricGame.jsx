@@ -1,14 +1,17 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   BookOpen,
+  CheckCircle2,
   CircleHelp,
   Compass,
   Globe2,
   Info,
+  Layers,
   Orbit,
   Pause,
   Play,
   RotateCcw,
+  RotateCw,
   Sparkles,
   Star,
   Telescope,
@@ -16,12 +19,18 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import GeocentricCanvas from './GeocentricCanvas.jsx';
+import { createGeocentricScene } from './geocentricScene.js';
 import {
+  AXIAL_ROTATIONS,
   GEO_PLANETS,
   GEO_PLANET_BY_ID,
   GEO_SCIENTISTS,
+  ROTATION_BY_ID,
   STANCE_STYLES,
+  relativeRotationSpeed,
+  rotationDirection,
+  rotationDirectionFa,
+  rotationRateDegPerHour,
 } from './geocentricData.js';
 import { sounds, setMuted } from '../../engine/audio.js';
 import { getMutedPref, setMutedPref } from '../../utils/storage.js';
@@ -29,13 +38,14 @@ import { toFa } from '../../utils/format.js';
 import {
   IconButton,
   Modal,
+  StatChip,
   Toast,
   TopBar,
 } from '../../components/ui.jsx';
 
 /* ============================================================
    مودال شروع
-============================================================ */
+   ============================================================ */
 function GeoStartModal({ onStart, onExit }) {
   return (
     <Modal label="شروع بازی فلک بطلمیوس" hideClose wide>
@@ -43,9 +53,9 @@ function GeoStartModal({ onStart, onExit }) {
       <h2 className="modal-title">فلک بطلمیوس</h2>
       <p className="modal-sub">
         نزدیک به ۱۴۰۰ سال، مردم زمین را در مرکز گیتی می‌پنداشتند و برای توضیح حرکت سیارات، هر سیاره را سوار بر
-        دو دایرهٔ چرخان تصور می‌کردند: <b>فلک حامل</b> و <b>فلک تدویر</b>. در این بازی هر سیاره را انتخاب کن،
-        چرخشش را دور زمین ببین و مسیر حلقه‌دار و شگفت‌آور «یک دور کامل» آن را تماشا کن؛ سپس بخوان که بطلمیوس و
-        دیگر دانشمندان چه گفتند و علم امروز چه می‌گوید.
+        دو دایرهٔ چرخان تصور می‌کردند: <b>فلک حامل</b> و <b>فلک تدویر</b>. حالا می‌توانی این فلک‌ها را به‌صورت
+        سه‌بعدی دور زمین ببینی، مسیر حلقه‌دار هر سیاره را دنبال کنی و در نمای تازهٔ <b>مقایسهٔ چرخش محوری</b>،
+        چرخش هشت سیاره را هم‌زمان روی یک صفحه بسنجی.
       </p>
 
       <div className="st-brief">
@@ -58,19 +68,19 @@ function GeoStartModal({ onStart, onExit }) {
           <div><strong>فلک حامل و فلک تدویر</strong><small>مرکز سیاره روی دایرهٔ بزرگ (فلک حامل) می‌چرخد و خود سیاره روی دایرهٔ کوچک (فلک تدویر) دور آن می‌گردد.</small></div>
         </div>
         <div className="rv-brief__item">
-          <span className="rv-brief__icon violet"><Sparkles size={17} /></span>
-          <div><strong>حلقه‌های رجعت</strong><small>ترکیب این دو چرخش، مسیر حلقه‌داری می‌سازد که توضیح می‌دهد چرا سیارات گاهی در آسمان «عقب» می‌روند.</small></div>
+          <span className="rv-brief__icon violet"><RotateCw size={17} /></span>
+          <div><strong>چرخش محوری ≠ گردش مداری</strong><small>در نمای دوم، چرخش هر سیاره به دور محور خودش را با جهت، دوره و سرعت نسبی واقعی مقایسه کن؛ این چرخش شبانه‌روز را می‌سازد، نه سال را.</small></div>
         </div>
       </div>
 
       <ul className="tip-list s-start-tips">
         <li>
           <Compass size={15} />
-          <span><strong>سیاره را عوض کن:</strong> از نوار بالای نمودار، عطارد، ناهید، مریخ، مشتری یا کیوان را انتخاب کن تا شکل مسیر یک دور کامل هر کدام را ببینی.</span>
+          <span><strong>چرخاندن صحنه:</strong> صحنه را با ماوس یا انگشت بکش تا عمق فلک‌ها را از زوایای مختلف ببینی؛ با چرخ ماوس یا دو انگشت نزدیک و دور شو.</span>
         </li>
         <li>
           <Play size={15} />
-          <span><strong>پخش و سرعت:</strong> با دکمهٔ پخش، حرکت سیاره را تماشا کن و با نوار سرعت کند یا تندش کن؛ مسیر طی‌شده درخشان‌تر از مسیر کامل کم‌رنگ است.</span>
+          <span><strong>پخش و سرعت:</strong> حرکت سیاره‌ها را با دکمهٔ پخش تماشا کن، سرعت را کم و زیاد کن و با «رسم دوباره» مسیر یک دور کامل را از نو ببین.</span>
         </li>
         <li>
           <Users size={15} />
@@ -95,7 +105,7 @@ function GeoStartModal({ onStart, onExit }) {
 
 /* ============================================================
    مودال راهنما
-============================================================ */
+   ============================================================ */
 function GeoHelpModal({ onClose }) {
   return (
     <Modal label="راهنمای بازی" onClose={onClose} wide>
@@ -103,35 +113,37 @@ function GeoHelpModal({ onClose }) {
       <h2 className="modal-title">راهنمای فلک بطلمیوس</h2>
       <p className="modal-sub">
         مدل زمین‌مرکزی بطلمیوسی، مدل غالب اخترشناسی تا بیش از هزار سال پس از میلاد بود. این بازی نسخهٔ ساده‌شده و
-        آموزشی آن را نشان می‌دهد تا ببینی چگونه دو چرخش ساده می‌توانند مسیر پیچیدهٔ سیارات را توضیح دهند.
+        آموزشی آن را به‌صورت سه‌بعدی نشان می‌دهد تا ببینی چگونه دو چرخش ساده می‌توانند مسیر پیچیدهٔ سیارات را توضیح دهند.
       </p>
 
       <div className="s-help-grid">
         <div>
-          <h4 className="modal-section-title"><Orbit size={14} /> اجزای نمودار</h4>
+          <h4 className="modal-section-title"><Orbit size={14} /> اجزای مدل سه‌بعدی</h4>
           <ul className="tip-list s-help-list">
-            <li><span><strong>زمین:</strong> کرهٔ آبی وسط نمودار، مرکز فرضی عالم در مدل بطلمیوسی است.</span></li>
-            <li><span><strong>فلک حامل:</strong> دایرهٔ بزرگ خط‌چین دور زمین؛ مرکز فلک تدویر روی آن می‌چرخد (نقطهٔ طلایی).</span></li>
-            <li><span><strong>فلک تدویر:</strong> دایرهٔ کوچک زردرنگ که سیاره روی آن می‌چرخد و همراه با مرکزش دور زمین می‌گردد.</span></li>
-            <li><span><strong>مسیر درخشان:</strong> مسیری که سیاره از دید ناظر زمینی در یک دور کامل می‌پیماید؛ خط‌چین کم‌رنگ، کل مسیر کامل و خط پررنگ، بخش پیموده‌شده است.</span></li>
+            <li><span><strong>زمین:</strong> کرهٔ آبی وسط صحنه، مرکز فرضی عالم در مدل بطلمیوسی است.</span></li>
+            <li><span><strong>فلک حامل:</strong> دایرهٔ بزرگ دور زمین؛ مرکز فلک تدویر روی آن می‌چرخد (نقطهٔ طلایی).</span></li>
+            <li><span><strong>فلک تدویر:</strong> دایرهٔ کوچک‌تر دور نقطهٔ طلایی که سیاره روی آن می‌چرخد.</span></li>
+            <li><span><strong>مسیر درخشان:</strong> مسیری که سیارهٔ انتخاب‌شده در یک دور کامل می‌پیماید؛ خط کم‌رنگ کل مسیر و خط درخشان بخش پیموده‌شده است.</span></li>
+            <li><span><strong>پنج فلک هم‌زمان:</strong> هر پنج سیارهٔ کلاسیک با فلک‌هایشان دور زمین‌اند؛ سیارهٔ انتخاب‌شده پررنگ‌تر و با مسیر کامل دیده می‌شود. صحنه را بچرخان تا عمق لایه‌ها را ببینی.</span></li>
           </ul>
         </div>
         <div>
-          <h4 className="modal-section-title"><Sparkles size={14} /> چرا سیارات «رجعت» می‌کنند؟</h4>
+          <h4 className="modal-section-title"><RotateCw size={14} /> مقایسهٔ چرخش محوری</h4>
           <ul className="tip-list s-help-list">
-            <li><span><strong>در مدل بطلمیوسی:</strong> گاهی حرکت سیاره روی فلک تدویر با حرکت مرکز آن روی فلک حامل مخالف می‌شود؛ در آن لحظه‌ها سیاره از دید زمینی چند هفته یا چند ماه به سمت غرب «عقب» می‌رود. نشانگر «حرکت رجعت / حرکت مستقیم» روی نمودار همین را نشان می‌دهد.</span></li>
-            <li><span><strong>در مدل خورشیدمرکزی:</strong> رجعت خطای دید است. سیارات بیرونی (مریخ، مشتری، کیوان) وقتی رجعت می‌کنند که زمینِ تندروتر در مدار درونی‌اش از کنارشان می‌گذرد؛ ناهید و عطارد هم هنگام گذر از میان زمین و خورشید رجعت می‌کنند.</span></li>
-            <li><span><strong>نکتهٔ تاریخی:</strong> بطلمیوس برای تطبیق دقیق‌تر مدل با رصدها، از فلک حامل خارج از مرکز و «نقطهٔ معدل» (equant) هم استفاده کرد؛ این بازی فقط دو جزء اصلی را ساده و روان نشان می‌دهد.</span></li>
+            <li><span><strong>چرخش محوری (Spin):</strong> گردش سیاره به دور محور خودش است و <b>شبانه‌روز</b> را می‌سازد. میلهٔ طلایی/نارنجی محور و پیکان دور استوا جهت آن را نشان می‌دهد.</span></li>
+            <li><span><strong>گردش مداری (Revolution):</strong> حرکت سیاره به دور خورشید است و <b>سال</b> را می‌سازد؛ در نمای فلک‌ها، فلک حامل نماد این حرکت سالانه است. این دو را با هم اشتباه نگیر!</span></li>
+            <li><span><strong>جهت:</strong> پیکان طلایی یعنی چرخش مستقیم (پادساعتگرد از بالای قطب شمال) مانند زمین و مشتری؛ پیکان نارنجی یعنی رجعی (ساعتگرد) مانند ناهید و اورانوس.</span></li>
+            <li><span><strong>سرعت نسبی:</strong> سرعت‌های چرخش دقیقاً متناسب با واقعیت‌اند (زمین = ۱). مشتری حدود ۲٫۴ برابر زمین و ناهید حدود ۰٫۰۰۴ برابر زمین است؛ پس عطارد و ناهید در نمایش عمداً بسیار آهسته می‌چرخند.</span></li>
           </ul>
         </div>
       </div>
 
-      <h4 className="modal-section-title"><Users size={14} /> زمین‌مرکزی و خورشیدمرکزی</h4>
+      <h4 className="modal-section-title"><Sparkles size={14} /> چرا سیارات «رجعت» می‌کنند؟</h4>
       <p className="s-help-text">
-        ارسطو و بطلمیوس زمین را در مرکز جهان می‌دانستند؛ آریستارخوس ساموسی نخستین بار خورشید را به مرکز برد اما
-        پذیرفته نشد. اخترشناسان ایرانی و اسلامی مانند خواجه نصیرالدین طوسی و ابن شاطر مدل بطلمیوسی را نقد و اصلاح کردند.
-        سرانجام کوپرنیک، کپلر، گالیله و نیوتن مدل خورشیدمرکزی را با مدارهای بیضوی و قانون گرانش به یک نظریهٔ کامل تبدیل کردند.
-        برای آشنایی با هر دانشمند، زبانهٔ «دانشمندان» را در کنار نمودار باز کن.
+        در مدل بطلمیوسی، گاهی حرکت سیاره روی فلک تدویر با حرکت مرکز آن روی فلک حامل مخالف می‌شود و سیاره از دید زمینی
+        چند هفته «عقب» می‌رود. در مدل خورشیدمرکزی، رجعت خطای دید است: زمینِ تندروتر در مدار درونی‌اش از کنار سیارات
+        بیرونی می‌گذرد. بطلمیوس برای دقیق‌ترشدن مدل، از فلک حامل خارج از مرکز و «نقطهٔ معدل» هم استفاده کرد؛ این بازی
+        فقط دو جزء اصلی را ساده و روان نشان می‌دهد.
       </p>
       <div className="modal-actions modal-actions--center">
         <button type="button" className="btn btn-primary" onClick={onClose}>متوجه شدم</button>
@@ -141,22 +153,100 @@ function GeoHelpModal({ onClose }) {
 }
 
 /* ============================================================
+   برچسب‌های شناور روی صحنه
+   ============================================================ */
+function GeoOverlay({ api, subscribeView, mode, planetId, rotationPlanetId, onPickPlanet, onPickRotation }) {
+  const [, force] = useReducer((x) => x + 1, 0);
+  useEffect(() => subscribeView(() => force()), [subscribeView]);
+  if (!api) return null;
+  const labels = api.getLabels();
+  if (mode === 'model') {
+    return (
+      <div className="scene-overlay geo-overlay">
+        {labels.map((l) =>
+          l.id === 'earth' ? (
+            <div key="earth" className="geo-label geo-label--earth" style={{ left: l.x, top: l.y }}>
+              زمین
+            </div>
+          ) : (
+            <button
+              key={l.id}
+              type="button"
+              className={`geo-label geo-label--planet ${planetId === l.id ? 'is-active' : ''}`}
+              style={{ left: l.x, top: l.y, '--pc': l.color }}
+              onClick={() => onPickPlanet(l.id)}
+              title={`انتخاب ${l.fa}`}
+            >
+              <span className="geo-label__dot" />
+              {l.fa}
+            </button>
+          )
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="scene-overlay geo-overlay geo-overlay--rot">
+      {labels.map((l) => {
+        if (!l.visible) return null;
+        const p = ROTATION_BY_ID[l.id];
+        if (!p) return null;
+        const sel = rotationPlanetId === l.id;
+        const dir = l.direction || rotationDirection(p);
+        const retro = dir === 'retrograde';
+        const rel = l.rel !== undefined ? l.rel : relativeRotationSpeed(p);
+        return (
+          <button
+            key={l.id}
+            type="button"
+            className={`geo-rot-label geo-rot-label--${l.placement || 'below'} ${sel ? 'is-active' : ''} ${retro ? 'is-retro' : ''}`}
+            style={{ left: l.x, top: l.y, '--pc': l.color }}
+            onClick={() => onPickRotation(l.id)}
+            title={`${l.fa} — ${rotationDirectionFa(p)}`}
+          >
+            <span className="geo-rot-label__name">
+              <i />
+              {l.fa}
+              {retro ? <RotateCcw size={11} /> : <RotateCw size={11} />}
+            </span>
+            <small>{p.periodFa}</small>
+            <span className="geo-rot-label__rel">×{toFa(rel < 0.1 ? rel.toFixed(3) : rel.toFixed(2))} زمین</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ============================================================
    بازی اصلی
-============================================================ */
+   ============================================================ */
 export default function GeocentricGame({ onExit }) {
+  const [host, setHost] = useState(null);
+  const apiRef = useRef(null);
+  const cbRef = useRef({});
+  const viewListenersRef = useRef(new Set());
+
+  const [sceneApi, setSceneApi] = useState(null);
+  const [sceneReady, setSceneReady] = useState(false);
+  const [webglError, setWebglError] = useState(false);
+
   const [phase, setPhase] = useState('start'); // start | playing
+  const [mode, setMode] = useState('model'); // model | rotation
   const [planetId, setPlanetId] = useState('mars');
+  const [rotationPlanetId, setRotationPlanetId] = useState('earth');
   const [running, setRunning] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [resetKey, setResetKey] = useState(0);
   const [tab, setTab] = useState('planet');
   const [retro, setRetro] = useState(false);
   const [progress, setProgress] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
   const [muted, setMutedState] = useState(() => getMutedPref());
   const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
   const planet = GEO_PLANET_BY_ID[planetId] || GEO_PLANETS[0];
+  const rotationPlanet = ROTATION_BY_ID[rotationPlanetId] || AXIAL_ROTATIONS[0];
 
   useEffect(() => {
     setMuted(muted);
@@ -170,42 +260,148 @@ export default function GeocentricGame({ onExit }) {
   }, []);
 
   const showToast = useCallback((message, type = 'info', dur = 2200) => {
+    clearTimeout(toastTimerRef.current);
     setToast({ message, type, id: Date.now() });
-    setTimeout(() => setToast((t) => (t && t.message === message ? null : t)), dur);
+    toastTimerRef.current = setTimeout(() => setToast(null), dur);
   }, []);
 
+  useEffect(
+    () => () => {
+      clearTimeout(toastTimerRef.current);
+    },
+    []
+  );
+
+  const emitView = useCallback(() => {
+    viewListenersRef.current.forEach((fn) => fn());
+  }, []);
+  const subscribeView = useCallback((fn) => {
+    viewListenersRef.current.add(fn);
+    return () => viewListenersRef.current.delete(fn);
+  }, []);
+  cbRef.current = {
+    onViewChange: () => emitView(),
+    onTick: (d) => {
+      setRetro((r) => (r === d.retrograde ? r : d.retrograde));
+      setProgress((p) => (Math.abs(p - d.progress) < 0.015 ? p : d.progress));
+    },
+  };
+
+  /* ---------- ساخت صحنه ---------- */
+  useEffect(() => {
+    if (!host) return undefined;
+    let api = null;
+    try {
+      api = createGeocentricScene(host, {
+        onViewChange: () => cbRef.current.onViewChange && cbRef.current.onViewChange(),
+        onTick: (d) => cbRef.current.onTick && cbRef.current.onTick(d),
+      });
+    } catch (err) {
+      if (import.meta.env.DEV) console.error(err);
+      setWebglError(true);
+      return undefined;
+    }
+    apiRef.current = api;
+    if (import.meta.env.DEV) window.__geoApi = api;
+    setSceneApi(api);
+    setSceneReady(true);
+    return () => {
+      apiRef.current = null;
+      if (import.meta.env.DEV) delete window.__geoApi;
+      setSceneApi(null);
+      api.dispose();
+    };
+  }, [host]);
+
+  /* ---------- هم‌گام‌سازی صحنه با وضعیت ---------- */
+  useEffect(() => {
+    if (!sceneApi) return;
+    sceneApi.setMode(mode);
+  }, [sceneApi, mode]);
+  useEffect(() => {
+    if (!sceneApi) return;
+    sceneApi.setPlanet(planetId);
+  }, [sceneApi, planetId]);
+  useEffect(() => {
+    if (!sceneApi) return;
+    sceneApi.setRotationPlanet(rotationPlanetId);
+  }, [sceneApi, rotationPlanetId]);
+  useEffect(() => {
+    if (!sceneApi) return;
+    sceneApi.setRunning(phase === 'playing' && running);
+  }, [sceneApi, phase, running]);
+  useEffect(() => {
+    if (!sceneApi) return;
+    sceneApi.setSpeed(speed);
+  }, [sceneApi, speed]);
+
+  /* ---------- کنترل‌ها ---------- */
   const handleStart = useCallback(() => {
     sounds.unlock();
     setPhase('playing');
     setRunning(true);
     setProgress(0);
-    showToast('فلک بطلمیوس آغاز شد — سیاره را انتخاب کن و مسیر یک دور کاملش را ببین', 'info', 2600);
+    showToast('فلک بطلمیوس آغاز شد — صحنه را بچرخان و مسیر سیاره را ببین', 'info', 2600);
   }, [showToast]);
 
-  const handlePlanet = useCallback((id) => {
+  const handlePlanet = useCallback(
+    (id) => {
+      if (id === planetId) return;
+      sounds.click();
+      setPlanetId(id);
+      setProgress(0);
+      setRetro(false);
+      if (!running) setRunning(true);
+    },
+    [planetId, running]
+  );
+
+  const handleRotationPlanet = useCallback((id) => {
     sounds.click();
-    setPlanetId(id);
-    setRunning(true);
-    setProgress(0);
-    setRetro(false);
+    setRotationPlanetId(id);
   }, []);
+
+  const handleMode = useCallback(
+    (next) => {
+      if (next === mode) return;
+      sounds.click();
+      apiRef.current?.setMode(next);
+      setMode(next);
+      if (next === 'model') {
+        setRetro(false);
+      } else {
+        setRunning(true);
+      }
+      showToast(
+        next === 'rotation'
+          ? 'مقایسهٔ چرخش محوری — پیکان‌ها جهت و نسبت سرعت‌ها را نشان می‌دهند'
+          : 'فلک‌های سه‌بعدی بطلمیوس — سیاره‌ای را انتخاب کن',
+        'info',
+        2500
+      );
+    },
+    [mode, showToast]
+  );
 
   const handlePause = useCallback(() => {
     sounds.click();
     setRunning((r) => !r);
   }, []);
 
-  const handleReplay = useCallback(() => {
+  // رسم دوباره: صفرکردن شمارندهٔ مسیر/چرخش در صحنه
+  const bumpReplay = useCallback(() => {
     sounds.click();
-    setResetKey((k) => k + 1);
     setRunning(true);
-    setProgress(0);
-    setRetro(false);
-  }, []);
+    if (mode === 'model') {
+      setProgress(0);
+      setRetro(false);
+    }
+    apiRef.current?.replay();
+  }, [mode]);
 
-  const handleTick = useCallback((d) => {
-    setRetro((r) => (r === d.retrograde ? r : d.retrograde));
-    setProgress((p) => (Math.abs(p - d.progress) < 0.02 ? p : d.progress));
+  const handleResetView = useCallback(() => {
+    sounds.click();
+    apiRef.current?.resetView();
   }, []);
 
   const ratioR = useMemo(() => (planet.epicycleR / planet.deferentR).toFixed(2), [planet]);
@@ -265,11 +461,15 @@ export default function GeocentricGame({ onExit }) {
       <div className="geo-note">
         <Info size={14} />
         <p>
-          این نمودار نسخهٔ ساده‌شدهٔ مدل بطلمیوسی است: فلک حامل و فلک تدویر با نسبت‌های نمایشی انتخاب شده‌اند تا شکل
-          حلقه‌های رجعت به‌روشنی دیده شود. بطلمیوس در «المجسطی» برای تطبیق دقیق‌تر با رصدها از فلک حامل خارج از مرکز و
-          نقطهٔ معدل هم بهره می‌گرفت.
+          این صحنه نسخهٔ ساده‌شده و سه‌بعدی مدل بطلمیوسی است: فلک حامل و فلک تدویر با نسبت‌های نمایشی انتخاب شده‌اند تا شکل
+          حلقه‌های رجعت به‌روشنی دیده شود و همهٔ پنج سیاره هم‌زمان دور زمین دیده شوند. بطلمیوس در «المجسطی» برای تطبیق دقیق‌تر
+          با رصدها از فلک حامل خارج از مرکز و نقطهٔ معدل هم بهره می‌گرفت.
         </p>
       </div>
+      <button type="button" className="btn btn-ghost btn-sm geo-torot" onClick={() => handleMode('rotation')}>
+        <RotateCw size={14} />
+        دیدن مقایسهٔ چرخش محوری سیارات
+      </button>
     </div>
   );
 
@@ -299,6 +499,86 @@ export default function GeocentricGame({ onExit }) {
     </div>
   );
 
+  const rotationTab = (
+    <div className="geo-rot">
+      <div className="geo-rot__intro">
+        <h3><RotateCw size={17} /> چرخش محوری، نه گردش مداری</h3>
+        <div className="geo-rot__defs">
+          <div className="geo-rot__def">
+            <span className="geo-rot__deficon gold"><RotateCw size={15} /></span>
+            <div>
+              <strong>چرخش محوری (Spin)</strong>
+              <small>گردش سیاره به دور محور خودش → شبانه‌روز. همین چرخش است که در این صفحه می‌بینی.</small>
+            </div>
+          </div>
+          <div className="geo-rot__def">
+            <span className="geo-rot__deficon cyan"><Orbit size={15} /></span>
+            <div>
+              <strong>گردش مداری (Revolution)</strong>
+              <small>حرکت سیاره به دور خورشید → سال. در نمای «فلک‌های بطلمیوسی»، فلک حامل نماد این گردش سالانه است.</small>
+            </div>
+          </div>
+        </div>
+        <p className="geo-rot__scale">
+          <Info size={13} />
+          نسبت سرعت‌های چرخش واقعی است (زمین = ۱)؛ به همین دلیل مشتری و کیوان تند و عطارد و ناهید بسیار آهسته می‌چرخند.
+          پیکان <b className="is-direct">طلایی</b> = مستقیم، پیکان <b className="is-retro">نارنجی</b> = رجعی (پسرو).
+        </p>
+      </div>
+
+      <div className="geo-rot-list" role="list" aria-label="جدول چرخش محوری سیارات">
+        {AXIAL_ROTATIONS.map((p) => {
+          const sel = p.id === rotationPlanetId;
+          const retroDir = rotationDirection(p) === 'retrograde';
+          const rel = relativeRotationSpeed(p);
+          const rate = rotationRateDegPerHour(p);
+          return (
+            <button
+              key={p.id}
+              type="button"
+              role="listitem"
+              className={`geo-rot-row ${sel ? 'is-active' : ''} ${retroDir ? 'is-retro' : ''}`}
+              style={{ '--pc': p.color }}
+              onClick={() => handleRotationPlanet(p.id)}
+              aria-pressed={sel}
+            >
+              <span className="geo-rot-row__orb" aria-hidden="true" />
+              <span className="geo-rot-row__name">
+                <strong>{p.fa}</strong>
+                <small>{p.en}</small>
+              </span>
+              <span className="geo-rot-row__period">
+                {p.periodFa}
+                <small>{toFa(rate < 0.1 ? rate.toFixed(3) : rate.toFixed(2))}°/ساعت</small>
+              </span>
+              <span className={`geo-rot-row__dir ${retroDir ? 'is-retro' : ''}`}>
+                {retroDir ? <RotateCcw size={12} /> : <RotateCw size={12} />}
+                {retroDir ? 'رجعی' : 'مستقیم'}
+              </span>
+              <span className="geo-rot-row__speed">
+                <b>×{toFa(rel < 0.1 ? rel.toFixed(3) : rel.toFixed(2))}</b>
+                <i style={{ width: `${Math.max(4, Math.min(100, rel * 42))}%` }} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <article className="geo-rot__fact" style={{ '--pc': rotationPlanet.color }}>
+        <div className="geo-rot__facthead">
+          <span className="geo-rot-row__orb" style={{ '--pc': rotationPlanet.color }} aria-hidden="true" />
+          <div>
+            <strong>{rotationPlanet.fa}</strong>
+            <small>{rotationPlanet.en} • کجی محور {toFa(rotationPlanet.tiltDeg)}° • {rotationDirectionFa(rotationPlanet)}</small>
+          </div>
+        </div>
+        <p>{rotationPlanet.fact}</p>
+      </article>
+    </div>
+  );
+
+  const topPlanet = mode === 'model' ? planet : rotationPlanet;
+
   return (
     <div className="app-root geo-root">
       <TopBar
@@ -307,7 +587,7 @@ export default function GeocentricGame({ onExit }) {
         onExit={onExit}
         actions={
           <>
-            <IconButton label="رسم دوبارهٔ مسیر" onClick={handleReplay} className="hide-xs" disabled={phase !== 'playing'}>
+            <IconButton label="بازنشانی نما" onClick={handleResetView} className="hide-xs">
               <RotateCcw size={16} />
             </IconButton>
             <IconButton label={muted ? 'روشن‌کردن صدا' : 'قطع صدا'} onClick={toggleMute}>
@@ -321,11 +601,23 @@ export default function GeocentricGame({ onExit }) {
       >
         {phase === 'playing' && (
           <>
-            <span className="chip geo-chip"><Globe2 size={12} /> مدل زمین‌مرکزی</span>
-            <span className="chip geo-chip" style={{ color: planet.color }}><Orbit size={12} /> {planet.fa}</span>
-            <span className={`chip geo-chip geo-chip--motion ${retro ? 'is-retro' : ''}`}>
-              {retro ? 'در این لحظه: حرکت رجعت' : 'در این لحظه: حرکت مستقیم'}
+            <span className="chip geo-chip">
+              {mode === 'model' ? <><Globe2 size={12} /> مدل زمین‌مرکزی</> : <><Layers size={12} /> چرخش محوری ۸ سیاره</>}
             </span>
+            <span className="chip geo-chip" style={{ color: topPlanet.color }}>
+              {mode === 'model' ? <Orbit size={12} /> : <RotateCw size={12} />}
+              {topPlanet.fa}
+            </span>
+            {mode === 'model' ? (
+              <span className={`chip geo-chip geo-chip--motion ${retro ? 'is-retro' : ''}`}>
+                {retro ? 'در این لحظه: حرکت رجعت' : 'در این لحظه: حرکت مستقیم'}
+              </span>
+            ) : (
+              <span className="chip geo-chip">
+                <RotateCw size={12} />
+                جهت: {rotationDirectionFa(topPlanet)}
+              </span>
+            )}
           </>
         )}
       </TopBar>
@@ -333,39 +625,102 @@ export default function GeocentricGame({ onExit }) {
       <div className="geo-stage">
         <div className="geo-bg-stars" aria-hidden="true" />
         <div className="geo-wrap">
-          <section className="geo-board panel" aria-label="نمودار فلک بطلمیوس">
-            <div className="geo-planets" role="tablist" aria-label="انتخاب سیاره">
-              {GEO_PLANETS.map((p) => (
+          <section className="geo-board panel" aria-label="صحنهٔ سه‌بعدی فلک بطلمیوس">
+            <div className="geo-board__top">
+              <div className="geo-modes" role="tablist" aria-label="نمای صحنه">
                 <button
-                  key={p.id}
                   type="button"
                   role="tab"
-                  aria-selected={planetId === p.id}
-                  className={`geo-planet ${planetId === p.id ? 'active' : ''}`}
-                  style={{ '--pc': p.color }}
-                  onClick={() => handlePlanet(p.id)}
+                  aria-selected={mode === 'model'}
+                  className={`geo-modebtn ${mode === 'model' ? 'active' : ''}`}
+                  onClick={() => handleMode('model')}
                 >
-                  <span className="geo-planet__dot" />
-                  {p.fa}
+                  <Orbit size={15} />
+                  فلک‌های بطلمیوسی
                 </button>
-              ))}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'rotation'}
+                  className={`geo-modebtn ${mode === 'rotation' ? 'active' : ''}`}
+                  onClick={() => handleMode('rotation')}
+                >
+                  <RotateCw size={15} />
+                  مقایسهٔ چرخش محوری
+                </button>
+              </div>
+              {mode === 'model' && (
+                <div className="geo-planets" role="tablist" aria-label="انتخاب سیاره">
+                  {GEO_PLANETS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={planetId === p.id}
+                      className={`geo-planet ${planetId === p.id ? 'active' : ''}`}
+                      style={{ '--pc': p.color }}
+                      onClick={() => handlePlanet(p.id)}
+                    >
+                      <span className="geo-planet__dot" />
+                      {p.fa}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="geo-canvas-stage">
-              <GeocentricCanvas
-                planetId={planetId}
-                running={phase === 'playing' && running}
-                speed={speed}
-                resetKey={resetKey}
-                onTick={handleTick}
-              />
-              <div className="geo-canvas-badge" style={{ color: planet.color }}>
-                <Orbit size={13} />
-                <span>{planet.fa} • {toFa(planet.loops)} حلقه در یک دور</span>
+              <div className="geo-canvas-wrap scene-container geo-container" ref={setHost}>
+                {webglError && (
+                  <div className="scene-fallback">
+                    <div>
+                      <h3 style={{ color: 'var(--ink)', marginBottom: 8 }}>مرورگر شما WebGL را اجرا نکرد</h3>
+                      <p>برای دیدن فلک‌های سه‌بعدی، سخت‌افزار گرافیکی مرورگر را فعال کنید یا با مرورگر دیگری امتحان کنید.</p>
+                    </div>
+                  </div>
+                )}
+                {!sceneReady && !webglError && (
+                  <div className="z-scene-loading">
+                    <div className="orbit-loader" />
+                    <span>در حال برافراشتن فلک‌ها…</span>
+                  </div>
+                )}
               </div>
-              <div className="geo-progress" aria-hidden="true">
-                <span style={{ width: `${Math.round(progress * 100)}%`, background: planet.color }} />
+              {sceneApi && (
+                <GeoOverlay
+                  api={sceneApi}
+                  subscribeView={subscribeView}
+                  mode={mode}
+                  planetId={planetId}
+                  rotationPlanetId={rotationPlanetId}
+                  onPickPlanet={handlePlanet}
+                  onPickRotation={handleRotationPlanet}
+                />
+              )}
+              <div className="scene-vignette geo-vignette" />
+
+              <div className="geo-canvas-badge" style={{ color: mode === 'model' ? planet.color : rotationPlanet.color }}>
+                {mode === 'model' ? (
+                  <>
+                    <Orbit size={13} />
+                    <span>{planet.fa} • {toFa(planet.loops)} حلقه در یک دور</span>
+                  </>
+                ) : (
+                  <>
+                    <RotateCw size={13} />
+                    <span>هشت سیاره روی یک صفحه • نسبت سرعت‌ها واقعی</span>
+                  </>
+                )}
               </div>
+              <div className="geo-stage-hint">
+                <Compass size={12} />
+                <span>کشیدن صحنه = چرخش نما · چرخ ماوس = زوم</span>
+              </div>
+              {mode === 'model' && (
+                <div className="geo-progress" aria-hidden="true">
+                  <span style={{ width: `${Math.round(progress * 100)}%`, background: planet.color }} />
+                </div>
+              )}
             </div>
 
             <div className="geo-controls">
@@ -374,8 +729,8 @@ export default function GeocentricGame({ onExit }) {
                 className={`geo-play ${running ? 'is-playing' : ''}`}
                 onClick={handlePause}
                 disabled={phase !== 'playing'}
-                aria-label={running ? 'توقف حرکت سیاره' : 'پخش حرکت سیاره'}
-                title={running ? 'توقف حرکت سیاره' : 'پخش حرکت سیاره'}
+                aria-label={running ? 'توقف حرکت' : 'پخش حرکت'}
+                title={running ? 'توقف حرکت' : 'پخش حرکت'}
               >
                 {running ? <Pause size={15} /> : <Play size={15} />}
               </button>
@@ -389,41 +744,47 @@ export default function GeocentricGame({ onExit }) {
                   step="0.1"
                   value={speed}
                   onChange={(e) => setSpeed(parseFloat(e.target.value))}
-                  aria-label="سرعت نمایش"
+                  aria-label="ضریب سرعت نمایش"
                 />
                 <b>×{toFa(speed.toFixed(1))}</b>
               </label>
-              <button type="button" className="btn btn-ghost btn-sm geo-replay" onClick={handleReplay} disabled={phase !== 'playing'}>
+              <button type="button" className="btn btn-ghost btn-sm geo-replay" onClick={bumpReplay} disabled={phase !== 'playing'}>
                 <RotateCcw size={14} />
-                رسم دوباره
+                {mode === 'model' ? 'رسم دوباره' : 'از نو'}
               </button>
             </div>
           </section>
 
           <aside className="geo-side panel" aria-label="اطلاعات و دانشمندان">
-            <div className="geo-tabs" role="tablist" aria-label="بخش اطلاعات">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'planet'}
-                className={`geo-tab ${tab === 'planet' ? 'active' : ''}`}
-                onClick={() => { sounds.click(); setTab('planet'); }}
-              >
-                <Orbit size={15} />
-                سیاره و مدار
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'scientists'}
-                className={`geo-tab ${tab === 'scientists' ? 'active' : ''}`}
-                onClick={() => { sounds.click(); setTab('scientists'); }}
-              >
-                <Users size={15} />
-                دانشمندان ({toFa(GEO_SCIENTISTS.length)})
-              </button>
-            </div>
-            <div className="geo-side__body">{tab === 'planet' ? planetTab : scientistsTab}</div>
+            {mode === 'model' ? (
+              <>
+                <div className="geo-tabs" role="tablist" aria-label="بخش اطلاعات">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === 'planet'}
+                    className={`geo-tab ${tab === 'planet' ? 'active' : ''}`}
+                    onClick={() => { sounds.click(); setTab('planet'); }}
+                  >
+                    <Orbit size={15} />
+                    سیاره و مدار
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === 'scientists'}
+                    className={`geo-tab ${tab === 'scientists' ? 'active' : ''}`}
+                    onClick={() => { sounds.click(); setTab('scientists'); }}
+                  >
+                    <Users size={15} />
+                    دانشمندان ({toFa(GEO_SCIENTISTS.length)})
+                  </button>
+                </div>
+                <div className="geo-side__body">{tab === 'planet' ? planetTab : scientistsTab}</div>
+              </>
+            ) : (
+              <div className="geo-side__body geo-side__body--rot">{rotationTab}</div>
+            )}
           </aside>
         </div>
       </div>

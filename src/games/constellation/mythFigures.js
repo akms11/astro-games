@@ -5,10 +5,12 @@ const GOLD_FILL = 'rgba(255, 205, 110, 0.11)';
 const GOLD_STROKE = 'rgba(255, 222, 152, 0.56)';
 const GOLD_SOFT = 'rgba(255, 222, 152, 0.32)';
 
+let ACTIVE = null;
+
 function base(ctx, fill = GOLD_FILL, stroke = GOLD_STROKE, lw = 1.6) {
-  ctx.fillStyle = fill;
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = lw;
+  ctx.fillStyle = ACTIVE ? (fill === GOLD_FILL ? ACTIVE.fill : fill) : fill;
+  ctx.strokeStyle = ACTIVE ? (stroke === GOLD_STROKE ? ACTIVE.stroke : stroke) : stroke;
+  ctx.lineWidth = lw * (ACTIVE ? ACTIVE.lwScale || 1 : 1);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 }
@@ -411,16 +413,207 @@ const FIGURES = {
   },
 };
 
-/** رسم چهرهٔ اساطیری؛ alpha برای محو‌شدن نرم هنگام کامل‌شدن */
+/* ============================================================
+   رندر هنری «اطلس آسمان»: چند لایهٔ نور، گرادیان رنگی، هالهٔ سحابی،
+   خط دور روشن و غبار ستاره‌ای — با کشیدن روی بوم خارج‌صفحه برای سرعت
+   ============================================================ */
+let artCache = new Map();
+
+function seededRand(seed) {
+  let s = (seed * 9301 + 49297) % 233280;
+  return () => {
+    s = (s * 9301 + 49297) % 233280;
+    return s / 233280;
+  };
+}
+
+/** جزئیات تزئینی هم‌سبک برای هر صورت فلکی (روی بوم ۱۰۰×۱۰۰) */
+function drawPlateFlourish(ctx, id) {
+  // حلقهٔ ظریف اطلس نجومی با درجه‌بندی
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 222, 160, 0.17)';
+  ctx.lineWidth = 0.55;
+  ctx.setLineDash([2.5, 3.2]);
+  ctx.beginPath();
+  ctx.arc(50, 50, 46, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(160, 200, 255, 0.15)';
+  ctx.beginPath();
+  ctx.arc(50, 50, 43.2, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const r1 = i % 6 === 0 ? 41.5 : 43.2;
+    ctx.strokeStyle = i % 6 === 0 ? 'rgba(255, 222, 160, 0.32)' : 'rgba(170, 200, 255, 0.2)';
+    ctx.lineWidth = i % 6 === 0 ? 0.8 : 0.45;
+    ctx.beginPath();
+    ctx.moveTo(50 + Math.cos(a) * r1, 50 + Math.sin(a) * r1);
+    ctx.lineTo(50 + Math.cos(a) * 46, 50 + Math.sin(a) * 46);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // غبار ستاره‌ای اطراف پیکر
+  const rnd = seededRand(id.split('').reduce((a, ch) => a + ch.charCodeAt(0), 7));
+  ctx.save();
+  for (let i = 0; i < 34; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = 18 + rnd() * 30;
+    const x = 50 + Math.cos(a) * r;
+    const y = 50 + Math.sin(a) * r * 0.92;
+    const s = 0.35 + rnd() * 0.9;
+    const warm = rnd() > 0.45;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, s * 4.2);
+    g.addColorStop(0, warm ? 'rgba(255, 236, 190, 0.85)' : 'rgba(170, 215, 255, 0.8)');
+    g.addColorStop(0.35, warm ? 'rgba(255, 210, 130, 0.28)' : 'rgba(130, 180, 255, 0.25)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, s * 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    if (i % 5 === 0) {
+      ctx.strokeStyle = 'rgba(255, 238, 200, 0.4)';
+      ctx.lineWidth = 0.42;
+      ctx.beginPath();
+      ctx.moveTo(x - s * 2.6, y);
+      ctx.lineTo(x + s * 2.6, y);
+      ctx.moveTo(x, y - s * 2.6);
+      ctx.lineTo(x, y + s * 2.6);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  // پیچک‌های ظریف نور در گوشه‌ها
+  ctx.save();
+  ctx.strokeStyle = 'rgba(190, 170, 255, 0.15)';
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.moveTo(8, 88);
+  ctx.bezierCurveTo(20, 96, 34, 94, 42, 99);
+  ctx.moveTo(92, 12);
+  ctx.bezierCurveTo(80, 4, 66, 6, 58, 1);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function renderArt(id, sizePx, dpr) {
+  const cssPad = sizePx * 1.5;
+  const key = `${id}:${Math.round(cssPad)}:${Math.round(dpr * 100)}`;
+  const cached = artCache.get(key);
+  if (cached) return cached;
+
+  const fn = FIGURES[id];
+  if (!fn) return null;
+  const W = Math.max(8, Math.round(cssPad * dpr));
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = W;
+  const c = canvas.getContext('2d');
+  c.clearRect(0, 0, W, W);
+  // مختصات محلی ۱۰۰×۱۰۰ قرینه با مرکز بوم
+  const k = (sizePx * dpr) / 100;
+  const setLocal = () => {
+    c.setTransform(k, 0, 0, k, W / 2 - 50 * k, W / 2 - 50 * k);
+  };
+
+  // ۱) هالهٔ گرم و سرد پشت پیکر
+  {
+    const g = c.createRadialGradient(W * 0.46, W * 0.44, W * 0.05, W / 2, W / 2, W * 0.52);
+    g.addColorStop(0, 'rgba(120, 140, 255, 0.22)');
+    g.addColorStop(0.42, 'rgba(255, 200, 120, 0.14)');
+    g.addColorStop(0.72, 'rgba(140, 90, 220, 0.1)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, W);
+  }
+
+  // ۲) لایهٔ تابش نرم (glow) از پیکر
+  c.save();
+  setLocal();
+  c.globalCompositeOperation = 'lighter';
+  if ('filter' in c) c.filter = `blur(${Math.max(2, k * 2.4)}px)`;
+  ACTIVE = {
+    fill: 'rgba(255, 196, 96, 0.5)',
+    stroke: 'rgba(255, 208, 120, 0.75)',
+    lwScale: 2.2,
+  };
+  fn(c);
+  ACTIVE = null;
+  c.restore();
+
+  // ۳) پیکر اصلی: گرادیان سرد به گرم (آبی نیلی → بنفش → طلایی)
+  c.save();
+  setLocal();
+  const bodyGrad = c.createLinearGradient(8, 96, 94, 6);
+  bodyGrad.addColorStop(0, 'rgba(58, 84, 210, 0.5)');
+  bodyGrad.addColorStop(0.32, 'rgba(108, 86, 214, 0.5)');
+  bodyGrad.addColorStop(0.62, 'rgba(214, 132, 186, 0.48)');
+  bodyGrad.addColorStop(0.84, 'rgba(255, 196, 108, 0.56)');
+  bodyGrad.addColorStop(1, 'rgba(255, 236, 196, 0.72)');
+  const strokeGrad = c.createLinearGradient(10, 92, 94, 6);
+  strokeGrad.addColorStop(0, 'rgba(180, 205, 255, 0.78)');
+  strokeGrad.addColorStop(0.5, 'rgba(255, 232, 192, 0.86)');
+  strokeGrad.addColorStop(1, 'rgba(255, 244, 214, 0.96)');
+  ACTIVE = { fill: bodyGrad, stroke: strokeGrad, lwScale: 0.92 };
+  fn(c);
+  ACTIVE = null;
+  c.restore();
+
+  // ۴) ته‌رنگ داخلی: نور سرد از بالا-راست و گرمای طلایی از پایین-چپ فقط روی پیکر
+  c.save();
+  setLocal();
+  c.globalCompositeOperation = 'source-atop';
+  const shade = c.createLinearGradient(100, 0, 0, 100);
+  shade.addColorStop(0, 'rgba(170, 215, 255, 0.26)');
+  shade.addColorStop(0.45, 'rgba(120, 100, 220, 0.06)');
+  shade.addColorStop(1, 'rgba(255, 180, 90, 0.24)');
+  c.fillStyle = shade;
+  c.fillRect(-4, -4, 108, 108);
+  const hl = c.createRadialGradient(34, 28, 2, 34, 28, 58);
+  hl.addColorStop(0, 'rgba(255, 246, 224, 0.24)');
+  hl.addColorStop(1, 'rgba(255, 246, 224, 0)');
+  c.fillStyle = hl;
+  c.fillRect(-4, -4, 108, 108);
+  c.restore();
+
+  // ۵) خط دور روشن و درخشان برای خوانایی روی آسمان
+  c.save();
+  setLocal();
+  c.globalCompositeOperation = 'lighter';
+  if ('filter' in c) c.filter = `blur(${Math.max(0.6, k * 0.35)}px)`;
+  ACTIVE = {
+    fill: 'rgba(255, 255, 255, 0)',
+    stroke: 'rgba(255, 235, 195, 0.85)',
+    lwScale: 0.62,
+  };
+  fn(c);
+  ACTIVE = null;
+  c.restore();
+
+  // ۶) جزئیات تزئینی اطلس
+  c.save();
+  setLocal();
+  drawPlateFlourish(c, id);
+  c.restore();
+
+  if (artCache.size > 26) artCache.clear();
+  artCache.set(key, canvas);
+  return canvas;
+}
+
+/** رسم چهرهٔ اساطیری با سبک نگارگری نجومی؛ alpha برای محو‌شدن نرم هنگام کامل‌شدن */
 export function drawMythFigure(ctx, id, cx, cy, size, alpha = 1) {
   const fn = FIGURES[id];
   if (!fn || alpha <= 0) return;
+  const m = typeof ctx.getTransform === 'function' ? ctx.getTransform() : { a: 1 };
+  const dpr = Math.min(3, Math.max(1, m.a || 1));
+  const art = renderArt(id, size, dpr);
+  if (!art) return;
+  const pad = size * 1.5;
   ctx.save();
-  ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * 0.92;
-  ctx.translate(cx, cy);
-  const k = (size * 1.06) / 100;
-  ctx.scale(k, k);
-  ctx.translate(-50, -50);
-  fn(ctx);
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * 0.95;
+  ctx.drawImage(art, cx - pad / 2, cy - pad / 2, pad, pad);
   ctx.restore();
 }

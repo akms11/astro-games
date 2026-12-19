@@ -10,7 +10,7 @@
 |---|---|---|
 | `<html lang="fa" dir="rtl">` و عنوان/توضیح فارسی | ✅ | `index.html` |
 | عنوان و توضیح یکتا برای هر مسیر | ✅ در سمت کلاینت با تغییر هش (`document.title`) | `src/App.jsx` |
-| توضیح متای به‌روز (۱۲ بازی و موضوعات تازه) | ✅ | `index.html` |
+| توضیح متای به‌روز (۱۳ بازی شامل سایه‌های ماه و خورشید و موضوعات تازه) | ✅ | `index.html` |
 | canonical مطلق (`https://syfy.ir/`) | ✅ | `index.html` |
 | Open Graph (نوع، عنوان، توضیح، نشانی، تصویر ۱۲۰۰×۶۳۰، زبان) | ✅ | `index.html` + `public/og-image.png` |
 | Twitter Card (`summary_large_image` + تصویر) | ✅ | `index.html` |
@@ -22,6 +22,7 @@
 | فونت‌های محلی (`@fontsource`)، بافت‌های رویه‌ای و صداهای سنتزشده (بدون CDN) | ✅ | `src/main.jsx`, `src/engine/` |
 | `404.html` برای میزبانی GitHub Pages | ✅ | `public/404.html` |
 | به‌روزرسانی sitemap در تغییرات عمومی | ✅ در همین تغییر (`lastmod` ۲۰۲۶-۱۲-۱۹) | `public/sitemap.xml` |
+| توضیح متای صفحهٔ اصلی برای ۱۳ بازی و مسیر تازهٔ `#/eclipse` | ✅ | `index.html` + `src/landing/Landing.jsx` |
 
 **دامنه و متغیر محیطی:** دامنه از فایل `CNAME` (syfy.ir) می‌آید و در متای مطلق `index.html` ثابت است؛ متغیر
 build-time جدا (`SITE_URL`/`APP_URL`) هنوز تعریف نشده. اگر دامنه عوض شود باید `CNAME` و نشانی‌های مطلق `index.html`،

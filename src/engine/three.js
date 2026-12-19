@@ -54,16 +54,103 @@ float fbm3(vec3 p) {
    رندرر و افکت‌ها
 ============================================================ */
 
-export function createRenderer(container, { alpha = true, preserveDrawingBuffer = false } = {}) {
+let _deviceTier = null;
+
+/** سطح توان دستگاه (برای کاهش بار گرافیکی روی موبایل و دستگاه‌های ضعیف) */
+export function getDeviceTier() {
+  if (_deviceTier) return _deviceTier;
+  let mobile = false;
+  let cores = 8;
+  let memory = 8;
+  try {
+    mobile = window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
+    cores = navigator.hardwareConcurrency || 8;
+    memory = navigator.deviceMemory || 8;
+  } catch {
+    /* بی‌صدا */
+  }
+  const low = cores <= 4 || memory <= 4 || (mobile && Math.min(window.innerWidth || 1000, window.innerHeight || 1000) <= 400);
+  const tier = low ? 'low' : mobile ? 'mid' : 'high';
+  _deviceTier = {
+    tier,
+    low,
+    mobile,
+    isHigh: tier === 'high',
+    maxPixelRatio: low ? 1.25 : mobile ? 1.5 : 2,
+    stars: low ? 0.5 : mobile ? 0.68 : 1,
+  };
+  return _deviceTier;
+}
+
+/**
+ * فرمان‌گر کیفیت تطبیقی: اگر میانگین زمان فریم از ۳۰ms بیشتر شد،
+ * نسبت پیکسل را پله‌ای کم می‌کند و اگر دوباره روان شد، برمی‌گرداند.
+ */
+function attachAdaptiveQuality(renderer, baseRatio) {
+  if (!renderer.userData) renderer.userData = {};
+  let ratio = baseRatio;
+  let raf = 0;
+  let last = 0;
+  let acc = 0;
+  let count = 0;
+  let settle = 0;
+  const stats = { ratio, fps: 60 };
+  renderer.userData.performance = stats;
+  const tick = (now) => {
+    if (renderer.userData.__disposed) return;
+    raf = requestAnimationFrame(tick);
+    renderer.userData.__qualityRaf = raf;
+    if (!last) {
+      last = now;
+      return;
+    }
+    const dt = now - last;
+    last = now;
+    if (dt > 250 || dt <= 0) return;
+    acc += dt;
+    count += 1;
+    if (count < 40) return;
+    const avg = acc / count;
+    acc = 0;
+    count = 0;
+    stats.fps = 1000 / avg;
+    if (settle > 0) {
+      settle -= 1;
+      return;
+    }
+    let next = ratio;
+    if (avg > 30 && ratio > 0.7) {
+      next = Math.max(0.7, +(ratio - 0.2).toFixed(2));
+    } else if (avg > 22 && ratio > 0.85) {
+      next = Math.max(0.75, +(ratio - 0.1).toFixed(2));
+    } else if (avg < 18.5 && ratio < baseRatio - 0.01) {
+      next = Math.min(baseRatio, +(ratio + 0.1).toFixed(2));
+    }
+    if (next !== ratio) {
+      ratio = next;
+      stats.ratio = ratio;
+      settle = 2;
+      renderer.setPixelRatio(ratio);
+      const cb = renderer.userData.onPixelRatioChange;
+      if (cb) cb(ratio);
+    }
+  };
+  raf = requestAnimationFrame(tick);
+  renderer.userData.__qualityRaf = raf;
+}
+
+export function createRenderer(container, { alpha = true, preserveDrawingBuffer = false, adaptive = true } = {}) {
+  const tier = getDeviceTier();
   const renderer = new THREE.WebGLRenderer({
-    antialias: true,
+    antialias: tier.tier !== 'low',
     alpha,
     powerPreference: 'high-performance',
     preserveDrawingBuffer,
   });
   const w = Math.max(1, container.clientWidth);
   const h = Math.max(1, container.clientHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const basePixelRatio = Math.min(window.devicePixelRatio || 1, tier.maxPixelRatio);
+  renderer.setPixelRatio(basePixelRatio);
   renderer.setSize(w, h);
   renderer.setClearColor(0x000000, alpha ? 0 : 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -71,6 +158,7 @@ export function createRenderer(container, { alpha = true, preserveDrawingBuffer 
   renderer.toneMappingExposure = 1.0;
   renderer.domElement.classList.add('scene-canvas');
   container.appendChild(renderer.domElement);
+  if (adaptive) attachAdaptiveQuality(renderer, basePixelRatio);
   return renderer;
 }
 
@@ -141,17 +229,33 @@ export function createComposer(
     fxPass.uniforms.uChroma.value = chroma;
     composer.addPass(fxPass);
   }
+  // هم‌گام‌کردن اندازهٔ کمپوزر با فرمان‌گر کیفیت تطبیقی رندرر
+  if (!renderer.userData) renderer.userData = {};
+  renderer.userData.onPixelRatioChange = (pr) => {
+    composer.setPixelRatio(pr);
+    const el = renderer.domElement;
+    const w = (el && el.clientWidth) || size.x;
+    const h = (el && el.clientHeight) || size.y;
+    if (w > 0 && h > 0) composer.setSize(w, h);
+  };
   return { composer, bloom, fxPass };
 }
 
 export function disposeScene(scene) {
+  const kill = (v) => {
+    if (v && v.isTexture) v.dispose();
+    else if (v && v.isRenderTarget) v.dispose();
+  };
   scene.traverse((obj) => {
     if (obj.geometry) obj.geometry.dispose();
     const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
     mats.forEach((m) => {
-      Object.values(m).forEach((v) => {
-        if (v && v.isTexture) v.dispose();
-      });
+      Object.values(m).forEach(kill);
+      if (m.uniforms) {
+        Object.values(m.uniforms).forEach((u) => {
+          if (u) kill(u.value);
+        });
+      }
       m.dispose();
     });
   });
@@ -159,6 +263,10 @@ export function disposeScene(scene) {
 
 export function disposeRenderer(renderer) {
   try {
+    if (renderer.userData) {
+      renderer.userData.__disposed = true;
+      if (renderer.userData.__qualityRaf) cancelAnimationFrame(renderer.userData.__qualityRaf);
+    }
     renderer.dispose();
     renderer.forceContextLoss();
   } catch {

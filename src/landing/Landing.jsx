@@ -3,20 +3,14 @@ import {
   ArrowLeft,
   Clock,
   Compass,
-  Crosshair,
+  Eclipse,
   Gamepad2,
-  Globe2,
   Hand,
   Layers,
-  Moon,
-  Navigation,
   Orbit,
-  Play,
   Rocket,
   Sparkles,
   Star,
-  Sun,
-  Telescope,
   Trophy,
   Users,
 } from 'lucide-react';
@@ -26,6 +20,7 @@ import {
   BlackholePreview,
   BrandMark,
   ConstellationPreview,
+  EclipsePreview,
   GeocentricPreview,
   HeroOrrery,
   MeteorPreview,
@@ -50,6 +45,12 @@ function GithubIcon({ size = 17 }) {
   );
 }
 
+const FILTERS = [
+  { id: 'all', label: 'همه' },
+  { id: '3d', label: 'سه‌بعدی' },
+  { id: '2d', label: 'دوبعدی' },
+];
+
 export default function Landing() {
   const [filter, setFilter] = useState('all');
   const best = useMemo(() => getAllBest(), []);
@@ -58,21 +59,38 @@ export default function Landing() {
     const meteorBest = Math.max(best.meteor.easy, best.meteor.medium, best.meteor.hard);
     return [
       {
+        id: 'eclipse',
+        href: '#/eclipse',
+        title: 'سایه‌های ماه و خورشید',
+        subtitle: 'آزمایشگاه سه‌بعدی خورشیدگرفتگی و ماه‌گرفتگی',
+        desc: 'با دو اهرمِ گرهٔ مدار و فاصلهٔ ماه، خورشیدگرفتگی کامل، حلقهٔ آتش، گرفتگی هیبرید و جزئی، ماه خونین و ماه‌گرفتگی نیم‌سایه بساز؛ نمای آسمان، محاسبه‌های واقعی و دانشنامهٔ کامل گرفتگی‌ها در انتظار توست.',
+        tags: ['سه‌بعدی', '۲ حالت', '۷ حالت آماده', 'دانشنامه'],
+        icon: Eclipse,
+        accent: '#ffb347',
+        accent2: '#ff7a6b',
+        preview: <EclipsePreview />,
+        duration: '۶ تا ۱۰ دقیقه',
+        levels: '۲ حالت + ۷ پرسش',
+        best: best.eclipse,
+        cats: ['3d'],
+        isNew: true,
+        featured: true,
+      },
+      {
         id: 'skydome',
         href: '#/skydome',
         title: 'چرخ آسمان',
-        subtitle: 'طلوع و غروب خورشید، ماه و سیارات در گنبد پرستاره',
-        desc: 'زیر گنبدی پرستاره بایست و ببین خورشید، ماه و سیارات چگونه از شرق طلوع و در غرب غروب می‌کنند؛ ساعت و فصل را عوض کن، رد درخشان راه شیری را دنبال کن و کارت اطلاعات علمی هر جرم را بخوان.',
-        tags: ['سه‌بعدی', 'گنبد زنده', 'راه شیری', '۴ فصل'],
-        icon: Sun,
+        subtitle: 'گنبد زندهٔ آسمان با صورت‌های فصلی و مسیرهای خورشید و ماه',
+        desc: 'زیر گنبد پرستاره بایست و ببین خورشید، ماه و سیارات چگونه از شرق طلوع و در غرب غروب می‌کنند؛ صورت‌های فلکی هر فصل، ستارهٔ قطبی، دب اکبر و دب اصغر، مسیر روزانهٔ خورشید و ماه و سیارات و دایرةالبروج (مسیر سالانهٔ خورشید) را ببین و فرق چرخش روزانه و حرکت سالانه را کشف کن.',
+        tags: ['سه‌بعدی', 'گنبد زنده', 'صورت‌های فصلی', 'مسیرها'],
+        icon: Orbit,
         accent: '#6fd6ff',
         accent2: '#ffd166',
         preview: <SkydomePreview />,
         duration: '۶ تا ۱۰ دقیقه',
-        levels: '۲ حالت',
+        levels: '۴ فصل + مسیرها',
         best: best.skydome,
         cats: ['3d', 'sky'],
-        isNew: true,
         featured: true,
       },
       {
@@ -80,7 +98,7 @@ export default function Landing() {
         href: '#/zodiac',
         title: 'دایرةالبروج و مدار زمین',
         subtitle: 'شبیه‌ساز تعاملی مدار زمین و دوازده برج فلکی',
-        desc: 'زمین را روی مدارش حرکت بده، چهار نقطه اصلی سال را بشناس و دوازده صورت فلکی را با شکل واقعی‌شان روی حلقه دایرةالبروج بنشان؛ ماه شمسی هر برج و نکته‌های آغاز بهار، تابستان، پاییز و زمستان را هم بخوان.',
+        desc: 'زمین را روی مدارش حرکت بده، چهار نقطهٔ اصلی سال را بشناس و دوازده صورت فلکی را با شکل واقعی‌شان روی حلقهٔ دایرةالبروج بنشان؛ ماه شمسی هر برج و نکته‌های آغاز بهار، تابستان، پاییز و زمستان را هم بخوان.',
         tags: ['سه‌بعدی', '۶ مرحله', 'ماه شمسی', 'کشیدن و رها کردن'],
         icon: Orbit,
         accent: '#ffd166',
@@ -95,19 +113,17 @@ export default function Landing() {
         id: 'geocentric',
         href: '#/geocentric',
         title: 'فلک بطلمیوس',
-        subtitle: 'مدل زمین‌مرکزی؛ رقص حلقه‌های رجعت سیارات دور زمین',
-        desc: 'زمین را در مرکز عالم بگذار و ببین فلک حامل و فلک تدویر چگونه مسیر حلقه‌دار و شگفت‌انگیز هر سیاره را در یک دور کامل می‌سازند؛ اطلاعات علمی هر سیاره را بخوان و با ۱۲ دانشمند زمین‌مرکزی و خورشیدمرکزی آشنا شو.',
-        tags: ['دوبعدی', 'مدل بطلمیوسی', '۵ سیاره', '۱۲ دانشمند'],
+        subtitle: 'فلک‌های سه‌بعدی زمین‌مرکزی و مقایسهٔ چرخش محوری سیارات',
+        desc: 'زمین را در مرکز عالم بگذار و فلک‌های حامل و تدویر را با عمق سه‌بعدی ببین؛ مسیر حلقه‌ای رجعت هر سیاره را دنبال کن و در نمای «چرخش محوری» هشت سیاره را هم‌زمان روی یک صفحه مقایسه کن: جهت چرخش، دورهٔ شبانه‌روز، سرعت نسبی و چرخش رجعی ناهید و اورانوس.',
+        tags: ['سه‌بعدی', 'فلک بطلمیوسی', '۵ سیاره', 'چرخش محوری'],
         icon: Orbit,
         accent: '#ffd166',
-        accent2: '#ff8a5c',
+        accent2: '#a78bfa',
         preview: <GeocentricPreview />,
-        duration: '۵ تا ۸ دقیقه',
-        levels: '۵ سیاره + ۱۲ دانشمند',
+        duration: '۶ تا ۹ دقیقه',
+        levels: '۵ سیاره + ۸ سیاره در چرخش',
         best: best.geocentric,
-        cats: ['2d'],
-        isNew: true,
-        featured: true,
+        cats: ['3d'],
       },
       {
         id: 'meteor',
@@ -129,33 +145,31 @@ export default function Landing() {
         id: 'navigation',
         href: '#/navigation',
         title: 'قطب‌نمای آسمان',
-        subtitle: 'پرسش‌های جهت‌یابی با ماه، ستارهٔ قطبی و صورت‌های فلکی',
-        desc: 'با تصویرهای زنده یاد بگیر از هلال ماه، دب اکبر و ستارهٔ قطبی، ذات‌الکرسی، خوشهٔ پروین، شکارچی، صلیب جنوبی و ناهید جهت شمال، جنوب، مشرق و مغرب را پیدا کنی؛ ۱۶ پرسش آموزشی با توضیح علمی پس از هر پاسخ.',
-        tags: ['دوبعدی', '۱۶ پرسش', 'تصویرسازی', '۳ ستاره'],
+        subtitle: 'گنبد سه‌بعدی آسمان و ۱۶ پرسش جهت‌یابی',
+        desc: 'در یک گنبد زندهٔ سه‌بعدی بگرد، زمان را جلو ببر و حرکت ظاهری ستارگان را ببین؛ با هلال ماه، دب اکبر و ستارهٔ قطبی، ذات‌الکرسی، خوشهٔ پروین، شکارچی، صلیب جنوبی و ناهید جهت شمال، جنوب، مشرق و مغرب را پیدا کن. راهنمای هر جرم و جهت‌های اصلی روی صحنه در دسترس‌اند.',
+        tags: ['سه‌بعدی', '۱۶ پرسش', 'گنبد زنده', 'جهت‌یابی'],
         icon: Compass,
         accent: '#a78bfa',
         accent2: '#6fd6ff',
         preview: <NavigationPreview />,
-        duration: '۵ تا ۸ دقیقه',
+        duration: '۶ تا ۹ دقیقه',
         levels: '۱۰ پرسش در هر دور',
         best: best.navigation,
-        cats: ['2d'],
-        isNew: true,
-        featured: true,
+        cats: ['3d', 'sky'],
       },
       {
         id: 'solar',
         href: '#/solar',
         title: 'کارآگاه منظومه شمسی',
-        subtitle: 'کاوش آزاد و چالش معمای سیاره‌ها و سیارک‌ها',
-        desc: 'در یک منظومه شمسی زنده بچرخ، به سیاره‌ها و سیارک‌های کمربند (سرس، وستا، پالاس و هیگیا) نزدیک شو و کارت اطلاعات کاملشان را با بارش‌ها، جو و دما و اینکه انسان چقدر می‌تواند در آن زنده بماند بخوان؛ در چالش کارآگاه هم از روی نشانه‌ها جسم درست را پیدا کن.',
-        tags: ['سه‌بعدی', 'کاوش آزاد', '۱۳ معما', 'اطلاعات جوی'],
-        icon: Globe2,
+        subtitle: 'کاوش منظومه، کمربند کویپر، ابر اورت و دنباله‌دارها',
+        desc: 'در منظومهٔ شمسی زنده بچرخ، به سیاره‌ها، سیارک‌ها و دنیاهای یخی کمربند کویپر (پلوتو، هائومیا، ماکماکه، کوآئوار، ارّوکوث و اریس) نزدیک شو و ابر کروی اورت را ببین؛ مدار سه‌بعدی دنباله‌دارهای معروف مانند هالی، انکه، هیل-باپ و ۶۷پی را با موقعیتشان در تاریخ شمسی دلخواه دنبال کن و در چالش کارآگاه، جسم درست را از روی نشانه‌ها پیدا کن.',
+        tags: ['سه‌بعدی', 'کاوش آزاد', 'کویپر و اورت', 'دنباله‌دارها'],
+        icon: Orbit,
         accent: '#ff8a5c',
         accent2: '#ffb347',
         preview: <SolarPreview />,
-        duration: '۱۰ تا ۱۵ دقیقه',
-        levels: '۱۳ معما',
+        duration: '۱۲ تا ۱۸ دقیقه',
+        levels: '۱۹ معما + کاوش آزاد',
         best: best.solar,
         cats: ['3d'],
       },
@@ -166,7 +180,7 @@ export default function Landing() {
         subtitle: 'آزمایشگاه تعاملی ماه، زمین و خورشید',
         desc: 'ماه را روی مدارش بچرخان و ببین از دید زمین چه شکلی پیدا می‌کند؛ بعد در چالش، هر فاز را در جایگاه درستش قرار بده و با تأثیرهای ماه بر زمین و جانداران آشنا شو: از جزر و مد و پایداری محور زمین تا ریتم خواب موجودات.',
         tags: ['سه‌بعدی', 'آزمایشگاه تعاملی', '۸ فاز', 'تأثیر بر زمین'],
-        icon: Moon,
+        icon: Sparkles,
         accent: '#b9c6ff',
         accent2: '#6fd6ff',
         preview: <MoonPreview />,
@@ -179,10 +193,10 @@ export default function Landing() {
         id: 'constellation',
         href: '#/constellation',
         title: 'خط‌نگار آسمان',
-        subtitle: 'صورت‌های فلکی را ستاره به ستاره رسم کن',
-        desc: 'نام ستاره‌های معروف کنارشان نوشته شده است؛ روی هر ستاره بزن تا اطلاعاتش را بخوانی، اجرام ژرف‌آسمان هر صورت فلکی را بشناسی و وقتی شکل کامل شد تصویر اساطیری‌اش را روی ستاره‌ها ببینی.',
-        tags: ['دوبعدی', '۱۳ صورت فلکی', 'تصویر اساطیری', 'اجرام ژرف‌آسمان'],
-        icon: Telescope,
+        subtitle: 'صورت‌های فلکی را ستاره به ستاره رسم کن و هنر اسطوره‌ای‌شان را ببین',
+        desc: 'نام ستاره‌های معروف کنارشان نوشته شده است؛ روی هر ستاره بزن تا اطلاعاتش را بخوانی، اجرام ژرف‌آسمان هر صورت فلکی را بشناسی و با کامل‌شدن شکل، تصویر اساطیری خوش‌نقش آن را هم‌زمان با خط‌های ستارگان ببینی.',
+        tags: ['دوبعدی', '۱۳ صورت فلکی', 'هنر اساطیری', 'اجرام ژرف‌آسمان'],
+        icon: Sparkles,
         accent: '#a78bfa',
         accent2: '#6fd6ff',
         preview: <ConstellationPreview />,
@@ -195,10 +209,10 @@ export default function Landing() {
         id: 'aliens',
         href: '#/aliens',
         title: 'نبرد بیگانگان',
-        subtitle: 'نبرد سوم‌شخص در چهار دنیای منظومهٔ شمسی',
-        desc: 'میدان نبرد را روی مریخ، ناهید، عطارد یا تیتان انتخاب کن؛ آسمان، جو و سطح هر دنیا از ویژگی‌های واقعی آن ساخته شده است. با دید ۳۶۰ درجه (Q/E، دکمهٔ راست ماوس یا کشیدن انگشت) همه‌جا را ببین، سه کندوی بیگانه را نابود کن و ملکه و سالار بیگانگان را شکست بده!',
-        tags: ['سه‌بعدی', '۴ سیاره', 'دید ۳۶۰ درجه', 'میدان باز'],
-        icon: Crosshair,
+        subtitle: 'نبرد در چهار دنیای منظومه با موجوداتی از جنس محیط هر سیاره',
+        desc: 'میدان نبرد را روی مریخ، ناهید، عطارد یا تیتان انتخاب کن؛ اطلاعات کامل محیطی هر دنیا (جو، دما، فشار، ترکیب، سطح، پرتوها و گرانش) در میدان دیده می‌شود و بیگانگان هر سیاره از همان جنس ساخته شده‌اند: موجودات پلاسمایی روی ناهید، زره‌پوشان غبارآلود مریخ، بلورهای تابشی عطارد و یخی‌های متانی تیتان. با دید ۳۶۰ درجه بجنگ و کندوها، ملکه و سالار را شکست بده!',
+        tags: ['سه‌بعدی', '۴ سیاره', 'محیط زیستی', 'دید ۳۶۰ درجه'],
+        icon: Eclipse,
         accent: '#ff7a8a',
         accent2: '#a78bfa',
         preview: <AlienPreview />,
@@ -246,7 +260,7 @@ export default function Landing() {
         subtitle: 'پرواز آزاد و بی‌پایان در حلقه‌های کیوان',
         desc: 'در یک سفر بی‌پایان دور کیوان آزادانه پرواز کن: از روی حلقه‌های یخی و شکاف کاسینی بگذر، تا نزدیکی سیاره پایین برو و از کنار میماس، انسلادوس، تیتان، کاوشگر کاسینی و دنباله‌دارها رد شو؛ کارت علمی هر جرم، اطلاعات بیشتر قمرها و دانشنامهٔ کیوان را بخوان و در سایهٔ کیوان شبِ مداری را ببین.',
         tags: ['سه‌بعدی', 'سوم‌شخص', 'سفر بی‌پایان', 'دانشنامهٔ کیوان'],
-        icon: Navigation,
+        icon: Rocket,
         accent: '#ffd166',
         accent2: '#a78bfa',
         preview: <SaturnPreview />,
@@ -287,7 +301,7 @@ export default function Landing() {
           <a className="iconbtn" href={REPO_URL} target="_blank" rel="noopener noreferrer" aria-label="مخزن پروژه در گیت‌هاب" title="گیت‌هاب">
             <GithubIcon size={17} />
           </a>
-          <a className="btn btn-primary btn-sm landing-nav__cta" href="#/zodiac">
+          <a className="btn btn-primary btn-sm landing-nav__cta" href="#/eclipse">
             <Rocket size={14} />
             شروع کاوش
           </a>
@@ -300,7 +314,7 @@ export default function Landing() {
           <div className="hero__copy">
             <span className="section-kicker">
               <Sparkles size={14} />
-              دوازده بازی تعاملی برای عاشقان آسمان
+              سیزده بازی تعاملی برای عاشقان آسمان
             </span>
             <h1 id="hero-title" className="hero__title">
               آسمان را <span className="grad-gold">بازی کن</span>،
@@ -308,12 +322,12 @@ export default function Landing() {
               ستاره‌ها را <span className="grad-cyan">کشف کن</span>.
             </h1>
             <p className="hero__lead">
-              از چرخ آسمان و قطب‌نمای آسمان و فلک بطلمیوس تا مدار زمین و بارش‌های شهابی، منظومهٔ شمسی، فازهای ماه و صورت‌های فلکی؛
-              و رانندگی سوم‌شخص روی ماه، پرواز در حلقه‌های کیوان، نبرد در چهار دنیای منظومه و نگاه به لبهٔ یک سیاه‌چاله!
-              دوازده بازی سه‌بعدی و دوبعدی که نجوم را از روی کتاب به وسط آسمان می‌آورند — بدون نصب، بدون ثبت‌نام.
+              از سایه‌های ماه و خورشید و گنبدهای زندهٔ آسمان تا فلک‌های سه‌بعدی بطلمیوس، کمربند کویپر و ابر اورت،
+              رانندگی روی ماه، پرواز در حلقه‌های کیوان، نبرد در چهار دنیای منظومه و نگاه به لبهٔ یک سیاه‌چاله؛
+              سیزده بازی تعاملی که نجوم را از روی کتاب به وسط آسمان می‌آورند — بدون نصب، بدون ثبت‌نام.
             </p>
             <div className="hero__cta">
-              <a className="btn btn-primary btn-lg" href="#/zodiac">
+              <a className="btn btn-primary btn-lg" href="#/eclipse">
                 <Rocket size={18} />
                 شروع کاوش
               </a>
@@ -323,8 +337,8 @@ export default function Landing() {
               </a>
             </div>
             <div className="hero__meta">
-              <span className="chip cyan"><Layers size={13} /> ۱۲ بازی تعاملی</span>
-              <span className="chip gold"><Orbit size={13} /> ۹ صحنه سه‌بعدی زنده</span>
+              <span className="chip cyan"><Layers size={13} /> ۱۳ بازی تعاملی</span>
+              <span className="chip gold"><Orbit size={13} /> ۱۲ صحنهٔ سه‌بعدی زنده</span>
               <span className="chip ok"><Star size={13} /> رایگان و بدون نصب</span>
             </div>
           </div>
@@ -332,24 +346,24 @@ export default function Landing() {
           <div className="hero__art">
             <HeroOrrery />
             <div className="hero-chip hero-chip--a">
-              <span className="hero-chip__icon gold"><Orbit size={16} /></span>
+              <span className="hero-chip__icon gold"><Eclipse size={16} /></span>
               <span>
-                <strong>۱۲ برج دایرةالبروج</strong>
-                <small>با شکل واقعی صورت‌های فلکی</small>
+                <strong>سایه‌های گرفتگی</strong>
+                <small>کامل، حلقهٔ آتش و ماه خونین</small>
               </span>
             </div>
             <div className="hero-chip hero-chip--b">
               <span className="hero-chip__icon cyan"><Sparkles size={16} /></span>
               <span>
-                <strong>شهاب‌باران زنده</strong>
-                <small>کانون بارش را در آسمان شکار کن</small>
+                <strong>آسمان زندهٔ فصلی</strong>
+                <small>صورت‌های فلکی و مسیر خورشید و ماه</small>
               </span>
             </div>
             <div className="hero-chip hero-chip--c">
-              <span className="hero-chip__icon coral"><Moon size={16} /></span>
+              <span className="hero-chip__icon coral"><Orbit size={16} /></span>
               <span>
-                <strong>ماه، منظومه و ستارگان</strong>
-                <small>فازها، سیاره‌ها و جهت‌یابی را کشف کن</small>
+                <strong>کویپر، اورت و دنباله‌دارها</strong>
+                <small>موقعیت دنباله‌دار در تاریخ دلخواه</small>
               </span>
             </div>
           </div>
@@ -358,16 +372,16 @@ export default function Landing() {
         {/* ================= نوار آمار ================= */}
         <section className="stats-strip" aria-label="آمار رصدخانه">
           <div className="stat-item">
-            <span className="stat-item__num">۱۲</span>
+            <span className="stat-item__num">۱۳</span>
             <span className="stat-item__lbl">بازی تعاملی</span>
           </div>
           <div className="stat-item">
-            <span className="stat-item__num">۸۰+</span>
+            <span className="stat-item__num">۹۰+</span>
             <span className="stat-item__lbl">موضوع نجومی برای کشف</span>
           </div>
           <div className="stat-item">
-            <span className="stat-item__num">۹</span>
-            <span className="stat-item__lbl">صحنه سه‌بعدی با WebGL</span>
+            <span className="stat-item__num">۱۲</span>
+            <span className="stat-item__lbl">صحنهٔ سه‌بعدی زندهٔ WebGL</span>
           </div>
           <div className="stat-item">
             <span className="stat-item__num">۰</span>
@@ -386,11 +400,7 @@ export default function Landing() {
               </p>
             </div>
             <div className="filter-row" role="tablist" aria-label="دسته‌بندی بازی‌ها">
-              {[
-                { id: 'all', label: 'همه بازی‌ها' },
-                { id: '3d', label: 'سه‌بعدی' },
-                { id: '2d', label: 'دوبعدی' },
-              ].map((f) => (
+              {FILTERS.map((f) => (
                 <button
                   key={f.id}
                   type="button"
@@ -414,42 +424,41 @@ export default function Landing() {
                   href={g.href}
                   className={`game-card ${g.featured ? 'game-card--featured' : ''}`}
                   style={{ '--accent': g.accent, '--accent2': g.accent2 }}
+                  title={g.desc}
+                  aria-label={`${g.title} — ${g.subtitle}`}
                 >
                   <div className="game-card__preview">
                     <div className="game-card__preview-bg" />
-                    {g.preview}
+                    <div className="game-card__art">{g.preview}</div>
                     <div className="game-card__badges">
                       <span className="game-badge game-badge--cat">
-                        <Icon size={13} />
+                        <Icon size={12} />
                         {g.cats.includes('3d') ? 'سه‌بعدی' : 'دوبعدی'}
                       </span>
-                      {g.isNew && <span className="game-badge game-badge--new">جدید</span>}
+                      {g.isNew && <span className="game-badge game-badge--new">تازه</span>}
                     </div>
                     {g.best > 0 && (
                       <span className="game-card__best">
                         <Trophy size={12} />
-                        رکورد: {toFa(g.best)}
+                        رکورد {toFa(g.best)}
                       </span>
                     )}
                   </div>
                   <div className="game-card__body">
-                    <h3 className="game-card__title">{g.title}</h3>
-                    <div className="game-card__sub">{g.subtitle}</div>
-                    <p className="game-card__desc">{g.desc}</p>
-                    <div className="tag-row">
-                      {g.tags.map((t) => (
-                        <span key={t} className="game-tag">{t}</span>
-                      ))}
+                    <div className="game-card__head">
+                      <span className="game-card__icon"><Icon size={18} /></span>
+                      <h3 className="game-card__title">{g.title}</h3>
                     </div>
+                    <p className="game-card__sub">{g.subtitle}</p>
                     <div className="game-card__foot">
                       <span className="game-card__meta">
                         <Clock size={13} />
                         {g.duration}
                         <span className="dot-sep" />
-                        {g.levels}
+                        <span className="game-card__level">{g.levels}</span>
                       </span>
                       <span className="game-card__play">
-                        شروع بازی
+                        ورود به بازی
                         <ArrowLeft size={15} />
                       </span>
                     </div>
@@ -473,13 +482,13 @@ export default function Landing() {
               <span className="how-card__num">۰۱</span>
               <span className="how-card__icon"><Gamepad2 size={22} /></span>
               <h3>بازی‌ات را انتخاب کن</h3>
-              <p>هر بازی یک موضوع نجومی را با زبان تصویر و تعامل آموزش می‌دهد؛ از دایرةالبروج و دهانه‌های ماه تا حلقه‌های کیوان و لبهٔ یک سیاه‌چاله.</p>
+              <p>هر بازی یک موضوع نجومی را با زبان تصویر و تعامل آموزش می‌دهد؛ از گرفتگی‌ها و دایرةالبروج تا دهانه‌های ماه، حلقه‌های کیوان و لبهٔ یک سیاه‌چاله.</p>
             </article>
             <article className="how-card">
               <span className="how-card__num">۰۲</span>
               <span className="how-card__icon"><Hand size={22} /></span>
               <h3>بکش، بگرد، کشف کن</h3>
-              <p>صحنه‌های سه‌بعدی را با انگشت یا ماوس بچرخان، اجرام را جابه‌جا کن و معمای هر مرحله را حل کن.</p>
+              <p>صحنه‌های سه‌بعدی را با انگشت یا ماوس بچرخان، اهرم‌ها را جابه‌جا کن و معمای هر مرحله را حل کن؛ روی موبایل هم همه‌چیز برای لمس طراحی شده است.</p>
             </article>
             <article className="how-card">
               <span className="how-card__num">۰۳</span>
@@ -491,7 +500,7 @@ export default function Landing() {
           <div className="learn-note">
             <span className="learn-note__icon"><Users size={20} /></span>
             <p>
-              <strong>مناسب کلاس درس و خانه:</strong> هر دوازده بازی بدون نصب و بدون اینترنت اضافه اجرا می‌شوند،
+              <strong>مناسب کلاس درس و خانه:</strong> هر سیزده بازی بدون نصب و بدون اینترنت اضافه اجرا می‌شوند،
               هیچ داده‌ای از شما جمع‌آوری نمی‌کنند و رکوردها فقط روی همین دستگاه می‌مانند.
             </p>
           </div>

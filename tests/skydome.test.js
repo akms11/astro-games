@@ -12,6 +12,13 @@ import {
   riseSetForDec,
   altAzToVec,
   azName,
+  SKY_CONSTELLATIONS,
+  SKY_CONSTELLATION_BY_ID,
+  ALWAYS_CONSTELLATIONS,
+  SEASON_CONSTELLATIONS,
+  SKY_PATH_LAYERS,
+  SKY_MOTION_INFO,
+  constellationsForSeason,
 } from '../src/games/skydome/skyDomeData.js';
 
 test('diurnal motion: at equinox the Sun rises due east and sets due west in Tehran', () => {
@@ -81,4 +88,45 @@ test('full moon is opposite the Sun and data banks are well-formed', () => {
   assert.ok(Math.abs(v[0] - 1) < 1e-9 && Math.abs(v[1]) < 1e-9 && Math.abs(v[2]) < 1e-9);
   assert.equal(azName(90), 'شرق');
   assert.equal(azName(180), 'جنوب');
+});
+
+test('seasonal constellations, Polaris and star positions are astronomically placed', () => {
+  const ids = Object.keys(SKY_CONSTELLATION_BY_ID);
+  for (const must of ['ursa-major', 'ursa-minor', 'cassiopeia', 'orion', 'taurus', 'cygnus', 'lyra', 'aquila', 'scorpius', 'pegasus', 'andromeda', 'leo', 'virgo', 'bootes', 'gemini', 'canis-major', 'auriga']) {
+    assert.ok(ids.includes(must), `constellation ${must}`);
+  }
+  for (const c of SKY_CONSTELLATIONS) {
+    assert.ok(c.fa && c.en && c.stars.length >= 5, c.id);
+    assert.ok(c.labelAt && c.labelAt.length === 2, `${c.id} label`);
+    c.stars.forEach(([ra, dec]) => {
+      assert.ok(ra >= 0 && ra <= 24 && dec >= -90 && dec <= 90, `${c.id} star coords`);
+    });
+    for (const [a, b] of c.lines) {
+      assert.ok(a >= 0 && a < c.stars.length && b >= 0 && b < c.stars.length, `${c.id} line index`);
+    }
+  }
+  const umi = SKY_CONSTELLATION_BY_ID['ursa-minor'];
+  const [pRa, pDec] = umi.stars[umi.polaris];
+  assert.ok(Math.abs(pRa - 2.53) < 0.05 && Math.abs(pDec - 89.264) < 0.05, 'Polaris coordinates');
+  // Ursa Major stars include the Big Dipper pointers Dubhe & Merak
+  const uma = SKY_CONSTELLATION_BY_ID['ursa-major'];
+  assert.ok(uma.stars.some(([ra, dec]) => Math.abs(ra - 11.062) < 0.02 && Math.abs(dec - 61.75) < 0.1));
+  assert.ok(uma.stars.some(([ra, dec]) => Math.abs(ra - 11.031) < 0.02 && Math.abs(dec - 56.38) < 0.1));
+
+  assert.deepEqual(ALWAYS_CONSTELLATIONS, ['ursa-major', 'ursa-minor', 'cassiopeia']);
+  assert.deepEqual(SEASON_CONSTELLATIONS.spring, ['leo', 'virgo', 'bootes']);
+  assert.ok(SEASON_CONSTELLATIONS.winter.includes('orion') && SEASON_CONSTELLATIONS.winter.includes('taurus'));
+  assert.ok(SEASON_CONSTELLATIONS.summer.includes('cygnus') && SEASON_CONSTELLATIONS.summer.includes('scorpius'));
+  for (const season of ['spring', 'summer', 'autumn', 'winter']) {
+    const list = constellationsForSeason(season);
+    for (const a of ALWAYS_CONSTELLATIONS) assert.ok(list.includes(a), `${season} has ${a}`);
+    for (const id of list) assert.ok(SKY_CONSTELLATION_BY_ID[id]);
+  }
+  assert.ok(SKY_PATH_LAYERS.length === 4);
+  assert.deepEqual(SKY_PATH_LAYERS.map((l) => l.id), ['sun', 'moon', 'planets', 'ecliptic']);
+  assert.ok(SKY_MOTION_INFO.length === 2);
+  for (const m of SKY_MOTION_INFO) assert.ok(m.points.length >= 3 && m.title.includes('روزانه') === (m.id === 'daily'));
+  // Sun's declination at solstices (annual apparent motion on the ecliptic)
+  assert.ok(Math.abs(eclipticToEquatorial(90, 0).decDeg - 23.44) < 0.05);
+  assert.ok(Math.abs(eclipticToEquatorial(270, 0).decDeg + 23.44) < 0.05);
 });

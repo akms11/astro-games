@@ -1286,3 +1286,308 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================
+   محیط زیست سیاره در میدان نبرد، بیگانگان وابسته به محیط و فضای جوی (۲٫۶٫۰)
+   ============================================================ */
+.al-planet-info__env {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  margin-top: 8px;
+}
+.al-envrow {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(6, 10, 26, 0.45);
+  border: 1px solid rgba(150, 178, 255, 0.08);
+}
+.al-envrow__k {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-width: 100px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--pc2, var(--cyan));
+}
+.al-envrow b {
+  font-size: 11px;
+  line-height: 1.7;
+  font-weight: 500;
+  color: var(--ink-dim);
+}
+.al-planet-info__src {
+  display: block;
+  font-size: 9.5px;
+  color: var(--ink-faint);
+  line-height: 1.7;
+  margin-top: 2px;
+}
+.al-creature-info {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(111, 214, 255, 0.06);
+  border: 1px solid rgba(111, 214, 255, 0.2);
+}
+.al-creature-info__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--pc, #8fe6ff);
+  margin-bottom: 3px;
+}
+.al-creature-info p {
+  font-size: 11px;
+  line-height: 1.85;
+  color: var(--ink-dim);
+}
+.al-creature-info__traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+.al-creature-info__traits span {
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: rgba(6, 10, 26, 0.55);
+  border: 1px solid var(--line);
+  font-size: 9.5px;
+  color: var(--ink-dim);
+}
+
+/* کارت محیط در میدان بازی */
+.al-envcard {
+  position: absolute;
+  top: 156px;
+  right: 14px;
+  z-index: 10;
+  width: 256px;
+  border-radius: 16px;
+  background: rgba(8, 10, 28, 0.78);
+  border: 1px solid color-mix(in srgb, var(--pc, var(--cyan)) 30%, var(--line));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+  animation: fadeIn 0.35s ease both;
+}
+.al-envcard__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  color: var(--gold);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: start;
+}
+.al-envcard__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.al-envcard__head small {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--pc, var(--cyan));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.al-envcard__head svg:last-child {
+  flex-shrink: 0;
+  color: var(--ink-faint);
+}
+.al-envcard__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 9px 9px;
+  max-height: min(310px, 46vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.al-envcard__row {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 7px;
+  border-radius: 9px;
+  background: rgba(6, 10, 26, 0.5);
+  border: 1px solid rgba(150, 178, 255, 0.09);
+}
+.al-envcard__row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--ink-faint);
+  line-height: 1.7;
+}
+.al-envcard__row span svg {
+  color: var(--pc2, var(--cyan));
+}
+.al-envcard__row b {
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.7;
+  color: var(--ink-dim);
+}
+.al-envcard__creature {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 1px;
+  padding: 6px 7px;
+  border-radius: 9px;
+  background: rgba(111, 214, 255, 0.06);
+  border: 1px dashed rgba(111, 214, 255, 0.24);
+  font-size: 9.5px;
+  line-height: 1.8;
+  color: var(--ink-dim);
+}
+.al-envcard__creature svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--cyan);
+}
+
+/* فضای جوی میدان: هالهٔ رنگی و لرزش نرم بر پایهٔ سیاره */
+.aliens-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0.85;
+  mix-blend-mode: screen;
+}
+.aliens-root[data-planet='venus'] .aliens-scene::after {
+  background:
+    radial-gradient(90% 70% at 50% 100%, rgba(255, 150, 50, 0.22), transparent 62%),
+    linear-gradient(180deg, rgba(255, 190, 90, 0.1), transparent 35%, rgba(255, 120, 40, 0.12));
+  animation: alAmbientPulse 5.2s ease-in-out infinite;
+}
+.aliens-root[data-planet='mars'] .aliens-scene::after {
+  background:
+    radial-gradient(85% 60% at 15% 85%, rgba(255, 130, 80, 0.16), transparent 62%),
+    linear-gradient(100deg, rgba(190, 100, 60, 0.08), transparent 40%, rgba(255, 150, 100, 0.08));
+  animation: alAmbientDrift 9s ease-in-out infinite alternate;
+}
+.aliens-root[data-planet='mercury'] .aliens-scene::after {
+  background:
+    radial-gradient(70% 55% at 50% 0%, rgba(190, 235, 255, 0.2), transparent 62%),
+    linear-gradient(180deg, rgba(200, 240, 255, 0.08), transparent 38%, rgba(255, 235, 190, 0.08));
+  animation: alAmbientPulse 4.2s ease-in-out infinite;
+}
+.aliens-root[data-planet='titan'] .aliens-scene::after {
+  background:
+    radial-gradient(90% 70% at 50% 100%, rgba(110, 190, 255, 0.16), transparent 64%),
+    radial-gradient(70% 50% at 80% 20%, rgba(255, 170, 90, 0.12), transparent 60%),
+    linear-gradient(180deg, rgba(160, 210, 255, 0.07), transparent 45%);
+  animation: alAmbientDrift 11s ease-in-out infinite alternate;
+}
+@keyframes alAmbientPulse {
+  0%,
+  100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes alAmbientDrift {
+  0% {
+    opacity: 0.6;
+    transform: translate3d(-1.2%, 0.6%, 0) scale(1.02);
+  }
+  100% {
+    opacity: 0.9;
+    transform: translate3d(1.2%, -0.6%, 0) scale(1.03);
+  }
+}
+
+@media (max-width: 860px) {
+  .al-envcard {
+    top: 154px;
+    right: 8px;
+    width: 172px;
+    border-radius: 13px;
+  }
+  .al-envcard__head {
+    padding: 6px 8px;
+    font-size: 10px;
+  }
+  .al-envcard__head small {
+    display: none;
+  }
+  .al-envcard__body {
+    padding: 0 7px 7px;
+    max-height: 36vh;
+  }
+  .al-envcard__row {
+    padding: 3px 6px;
+  }
+  .al-envrow {
+    flex-direction: column;
+    gap: 1px;
+  }
+  .al-envrow__k {
+    min-width: 0;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .al-envcard {
+    top: 148px;
+    right: 8px;
+    width: 190px;
+  }
+  .al-envcard__body {
+    max-height: calc(100vh - 230px);
+  }
+}
+
+/* ---------- فشرده‌سازی کارت محیط در دسکتاپ تا همهٔ ردیف‌ها دیده شوند ---------- */
+.al-envcard {
+  width: 276px;
+}
+.al-envcard__body {
+  max-height: min(470px, 62vh);
+  gap: 3px;
+}
+.al-envcard__row {
+  padding: 3px 7px;
+}
+.al-envcard__row b {
+  font-size: 9.8px;
+  line-height: 1.65;
+}
+.al-envcard__creature {
+  padding: 5px 7px;
+  font-size: 9.2px;
+  line-height: 1.75;
+}
+@media (max-width: 860px) {
+  .al-envcard {
+    width: 172px;
+  }
+  .al-envcard__body {
+    max-height: 36vh;
+  }
+}

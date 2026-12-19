@@ -39,3 +39,28 @@ test('scientists cover geocentric, heliocentric and mixed stances', () => {
   const ids = new Set(GEO_SCIENTISTS.map((s) => s.id));
   assert.equal(ids.size, GEO_SCIENTISTS.length);
 });
+
+test('axial rotations cover all eight planets with real periods and directions', async () => {
+  const m = await import('../src/games/geocentric/geocentricData.js');
+  const { AXIAL_ROTATIONS, ROTATION_BY_ID, relativeRotationSpeed, rotationDirection, rotationDirectionFa, rotationRateDegPerHour, rotationDisplayRadius } = m;
+  assert.equal(AXIAL_ROTATIONS.length, 8);
+  assert.deepEqual(AXIAL_ROTATIONS.map((p) => p.id), ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']);
+  const earth = ROTATION_BY_ID.earth;
+  assert.ok(Math.abs(earth.rotationHours - 23.9345) < 0.01);
+  assert.ok(Math.abs(relativeRotationSpeed(earth) - 1) < 1e-9);
+  assert.ok(Math.abs(ROTATION_BY_ID.venus.rotationHours + 5832.5) < 0.1);
+  assert.ok(Math.abs(ROTATION_BY_ID.uranus.rotationHours + 17.24) < 0.05);
+  assert.equal(rotationDirection(ROTATION_BY_ID.venus), 'retrograde');
+  assert.equal(rotationDirection(ROTATION_BY_ID.uranus), 'retrograde');
+  assert.equal(rotationDirection(ROTATION_BY_ID.jupiter), 'prograde');
+  assert.ok(rotationDirectionFa(ROTATION_BY_ID.venus).includes('رجعی'));
+  assert.ok(relativeRotationSpeed(ROTATION_BY_ID.jupiter) > 2.3, 'Jupiter spins fastest');
+  assert.ok(relativeRotationSpeed(ROTATION_BY_ID.mercury) < 0.02, 'Mercury spins slowest');
+  assert.ok(Math.abs(rotationRateDegPerHour(earth) - 15.041) < 0.02);
+  for (const p of AXIAL_ROTATIONS) {
+    assert.ok(p.periodFa && p.fact.length > 60 && p.tiltDeg >= 0 && p.tiltDeg <= 180, p.id);
+    assert.ok(rotationDisplayRadius(p) > 0.2, p.id);
+  }
+  assert.ok(ROTATION_BY_ID.venus.tiltDeg > 170, 'Venus flipped');
+  assert.ok(ROTATION_BY_ID.uranus.tiltDeg > 90, 'Uranus sideways');
+});

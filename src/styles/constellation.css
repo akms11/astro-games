@@ -527,3 +527,39 @@
     font-size: 19px;
   }
 }
+
+/* ---------- افقی روی گوشی‌ها: کارت صورت فلکی جمع‌وجور تا آسمان دیده شود ---------- */
+@media (orientation: landscape) and (max-height: 560px) {
+  .c-task {
+    top: 6px;
+    width: min(560px, calc(100% - 16px));
+    padding: 5px 12px 6px;
+    border-radius: 13px;
+    gap: 0;
+  }
+  .c-task__name {
+    font-size: 22px;
+  }
+  .c-task__name small {
+    display: none;
+  }
+  .c-task__clue {
+    display: none;
+  }
+  .c-task__kicker {
+    font-size: 10px;
+  }
+  .c-hintbar {
+    bottom: 6px;
+    padding: 3px 10px;
+    font-size: 10px;
+  }
+  .c-star-card {
+    max-height: 58%;
+    top: 70px;
+  }
+  .c-myth {
+    max-height: 46%;
+    overflow-y: auto;
+  }
+}
