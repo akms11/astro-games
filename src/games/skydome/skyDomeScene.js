@@ -12,6 +12,7 @@ import {
   createStarPointsMaterial,
   buildStarGeometry,
   randomStarTint,
+  getDeviceTier,
 } from '../../engine/three.js';
 import { makeGlowTexture, makeStarTexture, makeHaloTexture } from '../../engine/textures.js';
 import { mulberry32 } from '../../utils/noise.js';
@@ -23,9 +24,15 @@ import {
   SKY_BODY_BY_ID,
   SKY_PRESET_BY_ID,
   SKY_PRESETS,
+  SKY_CONSTELLATIONS,
+  SKY_CONSTELLATION_BY_ID,
+  constellationsForSeason,
   bodyRaDec,
   sunRiseSet,
   lstHoursFor,
+  eclipticToEquatorial,
+  hourAngleToHoriz,
+  altAzToVec,
 } from './skyDomeData.js';
 
 const DEG = Math.PI / 180;
@@ -88,6 +95,49 @@ function makeCardinalTexture(text) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+/** برچسب متنی شفاف (قرص تیره + متن فارسی) برای صحنه */
+function makeTextSprite(text, { color = '#e9f2ff', border = 'rgba(150,178,255,0.3)', bg = 'rgba(7,12,30,0.72)', fontSize = 42, worldHeight = 24 } = {}) {
+  const c = document.createElement('canvas');
+  const g = c.getContext('2d');
+  const font = `700 ${fontSize}px "Vazirmatn Variable", "Vazirmatn", Tahoma, sans-serif`;
+  g.font = font;
+  const tw = Math.ceil(g.measureText(text).width);
+  const padX = 34;
+  const w = Math.max(96, tw + padX * 2);
+  const h = fontSize + 38;
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d');
+  x.clearRect(0, 0, w, h);
+  x.fillStyle = bg;
+  x.strokeStyle = border;
+  x.lineWidth = 3;
+  const r = h / 2 - 2;
+  x.beginPath();
+  x.moveTo(r + 2, 2);
+  x.arcTo(w - 2, 2, w - 2, h - 2, r);
+  x.arcTo(w - 2, h - 2, 2, h - 2, r);
+  x.arcTo(2, h - 2, 2, 2, r);
+  x.arcTo(2, 2, w - 2, 2, r);
+  x.closePath();
+  x.fill();
+  x.stroke();
+  x.font = font;
+  x.fillStyle = color;
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.direction = 'rtl';
+  x.fillText(text, w / 2, h / 2 + 2);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: true, fog: false });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set((worldHeight * w) / h, worldHeight, 1);
+  sp.renderOrder = 6;
+  sp.userData = { label: true };
+  return sp;
 }
 
 function makeMoonDiscTexture() {
@@ -218,8 +268,9 @@ export function createSkyDomeScene(container, callbacks = {}) {
   skyRig.add(sky);
 
   /* ---------- ستاره‌های پس‌زمینه ---------- */
+  const tier = getDeviceTier();
   const bgRand = mulberry32(20261219);
-  const BG = 4200;
+  const BG = Math.round(4200 * Math.max(0.5, tier.stars));
   const bgData = [];
   for (let i = 0; i < BG; i++) {
     const raH = bgRand() * 24;
@@ -240,7 +291,7 @@ export function createSkyDomeScene(container, callbacks = {}) {
   sky.add(bgPoints);
 
   /* ---------- راه شیری ---------- */
-  const MW = 6800;
+  const MW = Math.round(6800 * Math.max(0.5, tier.stars));
   const mwRand = mulberry32(1400);
   const mwData = [];
   for (let i = 0; i < MW; i++) {
@@ -321,6 +372,260 @@ export function createSkyDomeScene(container, callbacks = {}) {
     bodyObjs[b.id] = { grp, core };
   });
 
+  /* ---------- صورت‌های فلکی، ستارهٔ قطبی، دایرةالبروج و مسیرهای روزانه ---------- */
+  const constellationGroups = {};
+  SKY_CONSTELLATIONS.forEach((c) => {
+    const grp = new THREE.Group();
+    const col = new THREE.Color(c.color);
+    const starGeo = buildStarGeometry(
+      c.stars.length,
+      (rand, i) => {
+        const [raH, decD] = c.stars[i];
+        return {
+          pos: eqPos(raH, decD, R * 0.992),
+          color: [col.r, col.g, col.b],
+          bright: 1.0,
+          size: 1.5 + (i % 3) * 0.35,
+          phase: (i * 1.7) % TAU,
+        };
+      },
+      101
+    );
+    const starMat = createStarPointsMaterial({ size: 4.6, opacity: 0.95, twinkle: 0.16 });
+    const stars = new THREE.Points(starGeo, starMat);
+    stars.frustumCulled = false;
+    grp.add(stars);
+
+    const linePts = [];
+    c.lines.forEach(([a, b]) => {
+      const sa = c.stars[a];
+      const sb = c.stars[b];
+      linePts.push(new THREE.Vector3(...eqPos(sa[0], sa[1], R * 0.991)), new THREE.Vector3(...eqPos(sb[0], sb[1], R * 0.991)));
+    });
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(linePts);
+    const lineMat = new THREE.LineBasicMaterial({
+      color: col,
+      transparent: true,
+      opacity: 0.46,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const lines = new THREE.LineSegments(lineGeo, lineMat);
+    lines.frustumCulled = false;
+    grp.add(lines);
+
+    const label = makeTextSprite(c.fa, {
+      color: c.color,
+      border: 'rgba(150,178,255,0.24)',
+      bg: 'rgba(6,10,26,0.56)',
+      fontSize: 40,
+      worldHeight: 25,
+    });
+    const la = c.labelAt || c.stars[0];
+    label.position.set(...eqPos(la[0], la[1], R * 0.978));
+    label.material.opacity = 0.88;
+    grp.add(label);
+
+    grp.visible = false;
+    sky.add(grp);
+    constellationGroups[c.id] = grp;
+  });
+
+  // ستارهٔ قطبی: نشانگر همیشه‌روشن (قطب شمال آسمان)
+  const polarisGroup = new THREE.Group();
+  {
+    const pos = eqPos(2.53, 89.264, R * 0.994);
+    const halo = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: glowTex, color: 0xffd166, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+    );
+    halo.position.set(...pos);
+    halo.scale.setScalar(70);
+    const core = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: starTex, color: 0xfff4d6, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+    );
+    core.position.set(...pos);
+    core.scale.setScalar(20);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(17, 20, 40),
+      new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    ring.position.set(...pos);
+    const label = makeTextSprite('ستارهٔ قطبی', {
+      color: '#ffe2a0',
+      border: 'rgba(255,209,102,0.42)',
+      bg: 'rgba(24,18,6,0.58)',
+      fontSize: 40,
+      worldHeight: 23,
+    });
+    label.position.set(...eqPos(2.53, 84.6, R * 0.982));
+    polarisGroup.add(halo, core, ring, label);
+    polarisGroup.userData = { core, halo, ring };
+    sky.add(polarisGroup);
+  }
+
+  // دایرةالبروج: مسیر سالانهٔ خورشید در میان ستارگان (در دستگاه استوایی، همراه آسمان می‌چرخد)
+  const eclipticGroup = new THREE.Group();
+  {
+    const pts = [];
+    for (let i = 0; i <= 360; i++) {
+      const eq = eclipticToEquatorial(i, 0);
+      pts.push(new THREE.Vector3(...eqPos(eq.raH, eq.decDeg, R * 0.982)));
+    }
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const line = new THREE.Line(
+      geo,
+      new THREE.LineDashedMaterial({
+        color: 0xb9a4ff,
+        transparent: true,
+        opacity: 0.68,
+        dashSize: 20,
+        gapSize: 11,
+        depthWrite: false,
+      })
+    );
+    line.computeLineDistances();
+    line.frustumCulled = false;
+    eclipticGroup.add(line);
+    // دو هلال مرزی برای خوانایی نوار دایرةالبروج
+    [-3.2, 3.2].forEach((lat) => {
+      const edge = [];
+      for (let i = 0; i <= 180; i++) {
+        const eq = eclipticToEquatorial(i * 2, lat);
+        edge.push(new THREE.Vector3(...eqPos(eq.raH, eq.decDeg, R * 0.981)));
+      }
+      const eg = new THREE.BufferGeometry().setFromPoints(edge);
+      eclipticGroup.add(
+        new THREE.Line(
+          eg,
+          new THREE.LineBasicMaterial({ color: 0x9b8cff, transparent: true, opacity: 0.16, depthWrite: false })
+        )
+      );
+    });
+    // نقطه‌های نشانهٔ هر ۳۰ درجه (دوازده برج)
+    const tickPts = [];
+    for (let lon = 0; lon < 360; lon += 30) {
+      const eq = eclipticToEquatorial(lon, 0);
+      tickPts.push(...eqPos(eq.raH, eq.decDeg, R * 0.984));
+    }
+    const tickGeo = new THREE.BufferGeometry();
+    tickGeo.setAttribute('position', new THREE.Float32BufferAttribute(tickPts, 3));
+    const ticks = new THREE.Points(
+      tickGeo,
+      new THREE.PointsMaterial({ color: 0xffe2a0, size: 5.5, sizeAttenuation: false, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    ticks.frustumCulled = false;
+    eclipticGroup.add(ticks);
+    const label = makeTextSprite('دایرةالبروج · مسیر سالانهٔ خورشید', {
+      color: '#d4c8ff',
+      border: 'rgba(185,164,255,0.4)',
+      bg: 'rgba(12,10,34,0.62)',
+      fontSize: 40,
+      worldHeight: 25,
+    });
+    const leq = eclipticToEquatorial(58, 0);
+    label.position.set(...eqPos(leq.raH, leq.decDeg, R * 0.962));
+    eclipticGroup.add(label);
+    sky.add(eclipticGroup);
+  }
+
+  // مسیرهای روزانه (افق‌مبنا): خورشید، ماه و سیارات — با تغییر فصل بازسازی می‌شوند
+  const pathGroups = {
+    sun: new THREE.Group(),
+    moon: new THREE.Group(),
+    planets: new THREE.Group(),
+  };
+  Object.values(pathGroups).forEach((g) => scene.add(g));
+
+  function disposeGroupChildren(group) {
+    for (let i = group.children.length - 1; i >= 0; i--) {
+      const ch = group.children[i];
+      if (ch.geometry) ch.geometry.dispose();
+      if (ch.material) {
+        if (ch.material.map) ch.material.map.dispose();
+        ch.material.dispose();
+      }
+      group.remove(ch);
+    }
+  }
+
+  /** کمان روزانهٔ یک میل مشخص در بالای افق (با نقطه‌های درشت‌تر هر ~۴۸ دقیقه) */
+  function addDiurnalArc(group, decDeg, colorHex, { opacity = 0.8, label = null } = {}) {
+    const segs = [];
+    let cur = [];
+    const SEG = 240;
+    const rArc = R * 0.965;
+    let noonVec = null;
+    for (let i = 0; i <= SEG; i++) {
+      const H = -12 + (i / SEG) * 24; // ساعت از -۱۲ تا +۱۲ حول نیم‌روز
+      const h = hourAngleToHoriz(0, decDeg, H, SKY_LAT); // H = lst − ra → ra=0
+      if (h.altDeg > 0.4) {
+        const v = altAzToVec(h.altDeg, h.azDeg, rArc);
+        cur.push(v[0], v[1], v[2]);
+        if (i === Math.round(SEG * 0.5)) noonVec = altAzToVec(h.altDeg, h.azDeg, R * 0.935);
+      } else if (cur.length) {
+        segs.push(cur);
+        cur = [];
+      }
+    }
+    if (cur.length) segs.push(cur);
+    const color = new THREE.Color(colorHex);
+    segs.forEach((arr) => {
+      const n = arr.length / 3;
+      if (n < 2) return;
+      const pts = [];
+      const dots = [];
+      for (let i = 0; i < n; i++) {
+        pts.push(new THREE.Vector3(arr[i * 3], arr[i * 3 + 1], arr[i * 3 + 2]));
+        if (i % 9 === 0 || i === n - 1) dots.push(arr[i * 3], arr[i * 3 + 1], arr[i * 3 + 2]);
+      }
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      line.frustumCulled = false;
+      group.add(line);
+      const dotGeo = new THREE.BufferGeometry();
+      dotGeo.setAttribute('position', new THREE.Float32BufferAttribute(dots, 3));
+      const dotMat = new THREE.PointsMaterial({
+        color,
+        size: 5.2,
+        sizeAttenuation: false,
+        map: glowTex,
+        transparent: true,
+        opacity: Math.min(1, opacity + 0.15),
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const dotPts = new THREE.Points(dotGeo, dotMat);
+      dotPts.frustumCulled = false;
+      group.add(dotPts);
+    });
+    if (label && noonVec) {
+      const sp = makeTextSprite(label, {
+        color: `#${color.getHexString()}`,
+        border: 'rgba(150,178,255,0.24)',
+        bg: 'rgba(6,10,26,0.54)',
+        fontSize: 38,
+        worldHeight: 22,
+      });
+      sp.position.set(noonVec[0] * 0.96, noonVec[1] * 0.96 + 16, noonVec[2] * 0.96);
+      group.add(sp);
+    }
+  }
+
+  function rebuildPaths(seasonId) {
+    Object.values(pathGroups).forEach(disposeGroupChildren);
+    const sunDec = bodyRaDec('sun', seasonId).decDeg;
+    const moonDec = bodyRaDec('moon', seasonId).decDeg;
+    addDiurnalArc(pathGroups.sun, sunDec, 0xffd166, { opacity: 0.85, label: 'مسیر روزانهٔ خورشید' });
+    addDiurnalArc(pathGroups.moon, moonDec, 0xcfe0ff, { opacity: 0.62, label: 'مسیر روزانهٔ ماه' });
+    ['mercury', 'venus', 'mars', 'jupiter', 'saturn'].forEach((id) => {
+      const b = SKY_BODY_BY_ID[id];
+      const dec = bodyRaDec(id, seasonId).decDeg;
+      addDiurnalArc(pathGroups.planets, dec, new THREE.Color(b.color).getHex(), { opacity: 0.5 });
+    });
+  }
+
   /* ---------- افق، زمین و جهت‌های اصلی ---------- */
   {
     const ground = new THREE.Mesh(new THREE.CircleGeometry(2400, 72), new THREE.MeshBasicMaterial({ color: 0x030611 }));
@@ -383,6 +688,13 @@ export function createSkyDomeScene(container, callbacks = {}) {
     dragging: false,
     lastX: 0,
     lastY: 0,
+    layers: {
+      constellations: true,
+      sun: true,
+      moon: true,
+      planets: true,
+      ecliptic: true,
+    },
   };
 
   const tmpV = new THREE.Vector3();
@@ -394,6 +706,18 @@ export function createSkyDomeScene(container, callbacks = {}) {
       const p = eqPos(rd.raH, rd.decDeg, R);
       bodyObjs[b.id].grp.position.set(p[0], p[1], p[2]);
     });
+  }
+
+  function applyLayerVisibility() {
+    const ids = constellationsForSeason(state.seasonId);
+    SKY_CONSTELLATIONS.forEach((c) => {
+      const g = constellationGroups[c.id];
+      if (g) g.visible = !!(state.layers.constellations && ids.includes(c.id));
+    });
+    eclipticGroup.visible = !!state.layers.ecliptic;
+    pathGroups.sun.visible = !!state.layers.sun;
+    pathGroups.moon.visible = !!state.layers.moon;
+    pathGroups.planets.visible = !!state.layers.planets;
   }
 
   function applySky() {
@@ -534,6 +858,10 @@ export function createSkyDomeScene(container, callbacks = {}) {
     // چشمک ملایم خورشید
     const sunObj = bodyObjs.sun;
     sunObj.core.material.opacity = 0.95 + 0.05 * Math.sin(t * 2.2);
+    // نشانگر ستارهٔ قطبی رو به دوربین
+    const pg = polarisGroup.userData;
+    pg.ring.lookAt(camera.position);
+    pg.halo.material.opacity = 0.62 + 0.14 * Math.sin(t * 1.6);
     composer.render();
     frame += 1;
     hudClock += dt;
@@ -558,6 +886,8 @@ export function createSkyDomeScene(container, callbacks = {}) {
   window.addEventListener('resize', onResize);
 
   placeBodies(state.seasonId);
+  rebuildPaths(state.seasonId);
+  applyLayerVisibility();
   applySky();
   applyCamera(1);
   raf = requestAnimationFrame(animate);
@@ -575,7 +905,14 @@ export function createSkyDomeScene(container, callbacks = {}) {
       if (!SKY_PRESET_BY_ID[id]) return;
       state.seasonId = id;
       placeBodies(id);
+      rebuildPaths(id);
+      applyLayerVisibility();
       applySky();
+      if (callbacks.onViewChange) callbacks.onViewChange();
+    },
+    setLayers(partial = {}) {
+      state.layers = { ...state.layers, ...partial };
+      applyLayerVisibility();
       if (callbacks.onViewChange) callbacks.onViewChange();
     },
     setSelected(id) {
@@ -611,6 +948,8 @@ export function createSkyDomeScene(container, callbacks = {}) {
         riseH: rs.riseH,
         setH: rs.setH,
         dayLength: rs.dayLength,
+        layers: { ...state.layers },
+        constellations: constellationsForSeason(state.seasonId),
       };
     },
     getBodyScreens() {

@@ -105,5 +105,6 @@ export function getAllBest() {
     skydome: getBest('skydome', 'quiz'),
     navigation: getBest('navigation', 'default'),
     geocentric: getBest('geocentric', 'default'),
+    eclipse: getBest('eclipse', 'quiz'),
   };
 }

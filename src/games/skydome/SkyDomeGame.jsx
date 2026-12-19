@@ -7,9 +7,13 @@ import {
   CircleHelp,
   Clock,
   Compass,
+  Eye,
+  EyeOff,
   Info,
+  Layers,
   Lightbulb,
   Moon,
+  Orbit,
   Pause,
   Play,
   RotateCcw,
@@ -30,6 +34,10 @@ import {
   SKY_PRESET_BY_ID,
   SKY_PRESETS,
   SKY_QUIZ,
+  SKY_PATH_LAYERS,
+  SKY_MOTION_INFO,
+  SKY_CONSTELLATIONS,
+  constellationsForSeason,
   azName,
   bodyHorizon,
   sunRiseSet,
@@ -49,6 +57,16 @@ import {
 } from '../../components/ui.jsx';
 
 const QUIZ_LEN = 6;
+
+const DEFAULT_LAYERS = { constellations: true, sun: true, moon: true, planets: true, ecliptic: true };
+
+const LAYER_BUTTONS = [
+  { id: 'constellations', fa: 'صورت‌های فصلی' },
+  { id: 'sun', fa: 'مسیر خورشید' },
+  { id: 'moon', fa: 'مسیر ماه' },
+  { id: 'planets', fa: 'مسیر سیارات' },
+  { id: 'ecliptic', fa: 'دایرةالبروج' },
+];
 
 function bodyStatusLine(id, seasonId, time) {
   const h = bodyHorizon(id, seasonId, time);
@@ -218,6 +236,86 @@ function SkyStartModal({ startMode, setStartMode, onStart, onExit }) {
 /* ============================================================
    مودال راهنما
 ============================================================ */
+/* ============================================================
+   مودال «حرکت روزانه و سالانه» + صورت‌های فصلی
+   ============================================================ */
+const LAYER_ICONS = {
+  constellations: Sparkles,
+  sun: Sun,
+  moon: Moon,
+  planets: Orbit,
+  ecliptic: Compass,
+};
+
+function SkyMotionModal({ seasonId, onClose }) {
+  const season = SKY_PRESET_BY_ID[seasonId] || SKY_PRESETS[0];
+  const seasonConsts = constellationsForSeason(seasonId).map((id) => SKY_CONSTELLATIONS.find((c) => c.id === id)).filter(Boolean);
+  return (
+    <Modal label="راهنمای حرکت روزانه و سالانه" onClose={onClose} wide>
+      <div className="modal-icon"><Orbit size={24} /></div>
+      <h2 className="modal-title">چرخش روزانه یا حرکت سالانه؟</h2>
+      <p className="modal-sub">
+        دو حرکت متفاوت در آسمان می‌بینیم که نباید با هم اشتباه شوند: چرخش زمین به دور محور خود که در طول یک شبانه‌روز
+        همه‌چیز را از شرق به غرب می‌برد، و گردش زمین دور خورشید که در طول سال خورشید را حدود روزی یک درجه روی
+        دایرةالبروج به سمت شرق می‌راند و فصل‌ها و صورت‌های شب را عوض می‌کند.
+      </p>
+      <div className="sk-motion">
+        {SKY_MOTION_INFO.map((m) => (
+          <article key={m.id} className="sk-motion__card" style={{ '--mc': m.color }}>
+            <div className="sk-motion__head">
+              <span className="sk-motion__icon">{m.id === 'daily' ? <RotateCcw size={16} /> : <Orbit size={16} />}</span>
+              <h4>{m.title}</h4>
+            </div>
+            <p className="sk-motion__short">{m.short}</p>
+            <ul>
+              {m.points.map((pt) => (
+                <li key={pt}>{pt}</li>
+              ))}
+            </ul>
+          </article>
+        ))}
+      </div>
+
+      <h4 className="modal-section-title"><Layers size={14} /> چهار مسیر رنگی روی گنبد</h4>
+      <div className="sk-legend">
+        {SKY_PATH_LAYERS.map((l) => (
+          <span key={l.id} className="sk-legend__item">
+            <i style={{ background: l.color }} />
+            {l.fa}
+          </span>
+        ))}
+        <span className="sk-legend__item"><i style={{ background: '#9fc2ff' }} />خط‌های صورت‌های فلکی</span>
+      </div>
+      <p className="s-help-text">
+        «مسیر روزانه» هر جرم، کمانی است که در یک شبانه‌روز از بالا/پایین افق می‌پیماید و در این صحنه با خط رنگی و نقطه‌های درشت
+        نشان داده می‌شود؛ خورشید و ماه بسته به فصل/فاز میلشان عوض می‌شود. «دایرةالبروج» اما یک حلقهٔ کامل در میان ستارگان است:
+        مسیر ظاهری سالانهٔ خورشید که در طول سال آن را طی می‌کند و صورت‌های منطقةالبروج پشت سر هم روی آن قرار دارند.
+      </p>
+
+      <h4 className="modal-section-title"><Sparkles size={14} /> صورت‌های فلکی این فصل ({season.label})</h4>
+      <div className="sk-const-list">
+        {seasonConsts.map((c) => (
+          <span key={c.id} className="sk-const-chip" style={{ '--cc': c.color }}>
+            <i />
+            {c.fa}
+            {c.always ? <small>همیشه بالای افق ایران</small> : <small>{season.sub}</small>}
+          </span>
+        ))}
+      </div>
+      <p className="s-help-text">
+        در هر فصل، صورت‌های فلکیِ نیمه‌شبِ همان فصل با خط و نام مشخص شده‌اند و دب اکبر، دب اصغر و ذات‌الکرسی در عرض ایران
+        همیشه دور ستارهٔ قطبی می‌چرخند و غروب نمی‌کنند. ستارهٔ قطبی با حلقهٔ طلایی نشان داده شده است.
+      </p>
+      <div className="modal-actions modal-actions--center">
+        <button type="button" className="btn btn-primary" onClick={onClose}>متوجه شدم</button>
+      </div>
+    </Modal>
+  );
+}
+
+/* ============================================================
+   مودال راهنما
+   ============================================================ */
 function SkyHelpModal({ onClose }) {
   return (
     <Modal label="راهنمای بازی" onClose={onClose} wide>
@@ -336,7 +434,9 @@ export default function SkyDomeGame({ onExit }) {
   const [time, setTime] = useState(6.05);
   const [playing, setPlaying] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
+  const [layers, setLayers] = useState(DEFAULT_LAYERS);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [motionOpen, setMotionOpen] = useState(false);
   const [muted, setMutedState] = useState(() => getMutedPref());
   const [toast, setToast] = useState(null);
   const [touchUI, setTouchUI] = useState(false);
@@ -437,6 +537,15 @@ export default function SkyDomeGame({ onExit }) {
     if (!api) return;
     api.setSelected(selectedId);
   }, [api, selectedId]);
+  useEffect(() => {
+    if (!api) return;
+    api.setLayers(layers);
+  }, [api, layers]);
+
+  const toggleLayer = useCallback((id) => {
+    sounds.click();
+    setLayers((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
 
   // هنگام پخش، ساعت را از صحنه به React بیاور
   useEffect(() => {
@@ -476,6 +585,7 @@ export default function SkyDomeGame({ onExit }) {
     setIdx(0);
     setSeasonId('spring');
     setTime(6.05);
+    setLayers(DEFAULT_LAYERS);
     setPhase('playing');
     showToast('کاوش آسمان آغاز شد — نوار زمان را جلو ببر و طلوع خورشید را ببین', 'info', 2600);
   }, [showToast]);
@@ -610,6 +720,14 @@ export default function SkyDomeGame({ onExit }) {
   /* ---------- مقادیر نمایشی ---------- */
   const preset = SKY_PRESET_BY_ID[seasonId] || SKY_PRESETS[0];
   const riseSet = useMemo(() => sunRiseSet(seasonId), [seasonId]);
+  const seasonConstNames = useMemo(
+    () =>
+      constellationsForSeason(seasonId)
+        .map((id) => SKY_CONSTELLATIONS.find((c) => c.id === id))
+        .filter((c) => c && !c.always)
+        .map((c) => c.fa),
+    [seasonId]
+  );
   const currentQ = mode === 'quiz' && queue.length ? queue[idx] : null;
   const totalQ = queue.length;
   const exploreStatus = useMemo(() => {
@@ -681,6 +799,9 @@ export default function SkyDomeGame({ onExit }) {
         onExit={onExit}
         actions={
           <>
+            <IconButton label="راهنمای حرکت روزانه و سالانه و صورت‌های فصلی" onClick={() => { sounds.click(); setPlaying(false); setMotionOpen(true); }}>
+              <Orbit size={17} />
+            </IconButton>
             <IconButton label="بازگشت به نمای اولیهٔ آسمان" onClick={handleResetView} className="hide-xs">
               <RotateCcw size={16} />
             </IconButton>
@@ -787,9 +908,37 @@ export default function SkyDomeGame({ onExit }) {
         )}
         <div className="scene-vignette" />
 
-        {/* کاوش: نوار اجرام، کارت اطلاعات و کنترل زمان */}
+        {/* کاوش: لایه‌ها، نوار اجرام، کارت اطلاعات و کنترل زمان */}
         {phase === 'playing' && mode === 'explore' && (
           <>
+            <div className="sk-layers" role="group" aria-label="لایه‌های آسمان">
+              {LAYER_BUTTONS.map((l) => {
+                const LIcon = LAYER_ICONS[l.id] || Layers;
+                const on = !!layers[l.id];
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    className={`sk-layerbtn ${on ? 'is-on' : 'is-off'}`}
+                    onClick={() => toggleLayer(l.id)}
+                    aria-pressed={on}
+                    title={`${on ? 'پنهان‌کردن' : 'نمایش'} ${l.fa}`}
+                  >
+                    {on ? <LIcon size={12} /> : <EyeOff size={12} />}
+                    {l.fa}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                className="sk-layerbtn sk-layerbtn--info"
+                onClick={() => { sounds.click(); setPlaying(false); setMotionOpen(true); }}
+                title="راهنمای حرکت روزانه و سالانه"
+              >
+                <Info size={12} />
+                راهنما
+              </button>
+            </div>
             <div className="sk-bodybar" role="group" aria-label="اجرام آسمان">
               {SKY_BODIES.map((b) => (
                 <button
@@ -853,6 +1002,13 @@ export default function SkyDomeGame({ onExit }) {
                   </button>
                 ))}
               </div>
+              <div className="sk-controls__consts">
+                <Sparkles size={11} />
+                <span>صورت‌های این فصل:</span>
+                {seasonConstNames.map((name) => (
+                  <b key={name}>{name}</b>
+                ))}
+              </div>
               {!touchUI && (
                 <div className="sk-controls__hint">
                   <span>کشیدن صحنه: گشتن در آسمان</span>
@@ -885,6 +1041,7 @@ export default function SkyDomeGame({ onExit }) {
           />
         )}
         {helpOpen && <SkyHelpModal onClose={() => setHelpOpen(false)} />}
+        {motionOpen && <SkyMotionModal seasonId={seasonId} onClose={() => setMotionOpen(false)} />}
         {toast && <Toast key={toast.id} toast={toast} />}
       </div>
     </div>

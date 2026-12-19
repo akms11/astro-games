@@ -21,6 +21,7 @@ import './styles/blackhole.css';
 import './styles/skydome.css';
 import './styles/navigation.css';
 import './styles/geocentric.css';
+import './styles/eclipse.css';
 
 import App from './App.jsx';
 import { unlockAudio, setMuted } from './engine/audio.js';

@@ -45,9 +45,11 @@ test('every constellation level has named stars, info, myth and deep-sky objects
 });
 
 test('solar system bodies include weather/atmosphere/survival facts', () => {
-  assert.equal(BODIES.length, 13);
+  assert.equal(BODIES.length, 19);
   const asteroids = BODIES.filter((b) => b.shape === 'asteroid').map((b) => b.id);
   assert.deepEqual(asteroids, ['ceres', 'vesta', 'pallas', 'hygiea']);
+  const kuiper = BODIES.filter((b) => b.shape === 'kuiper').map((b) => b.id);
+  assert.deepEqual(kuiper, ['pluto', 'eris', 'haumea', 'makemake', 'quaoar', 'arrokoth']);
   for (const b of BODIES) {
     const keys = b.facts.map(([k]) => k);
     assert.ok(keys.includes('بارش و هوا'), `${b.id} weather`);
@@ -78,6 +80,33 @@ test('alien battlefields define complete, distinct environments for four worlds'
   const titan = BATTLE_PLANETS.find((p) => p.id === 'titan');
   assert.equal(titan.env.showRingedPlanet, true);
   assert.ok(titan.env.fogDensity > BATTLE_PLANETS[0].env.fogDensity);
+});
+
+test('alien planets expose full environmental details and environment-specific creature designs', () => {
+  const envKeys = ['atmosphere', 'temperature', 'pressure', 'composition', 'surface', 'radiation', 'gravity'];
+  const kinds = new Set();
+  for (const p of BATTLE_PLANETS) {
+    assert.ok(p.envInfo, `${p.id} envInfo`);
+    for (const k of envKeys) {
+      assert.ok(typeof p.envInfo[k] === 'string' && p.envInfo[k].length > 4, `${p.id}.${k}`);
+    }
+    assert.ok(p.envInfo.source, `${p.id} source`);
+    const c = p.creature;
+    assert.ok(c && c.fa && c.en && c.desc.length > 40, `${p.id} creature`);
+    assert.match(c.desc, /داستانی|خیالی/, `${p.id} fictional disclaimer`);
+    assert.ok(c.traits.length >= 3, `${p.id} traits`);
+    assert.ok(c.palette.body && c.palette.glow && c.palette.eye, `${p.id} palette`);
+    assert.ok(c.ambient && c.ambient.color && c.ambient.rate > 0, `${p.id} ambient`);
+    kinds.add(c.ambient.kind);
+  }
+  assert.ok(kinds.has('plasma') && kinds.has('ember') && kinds.has('spark') && kinds.has('cryo'));
+  const venus = BATTLE_PLANETS.find((p) => p.id === 'venus');
+  assert.ok(venus.creature.palette.emissive > 1, 'Venus plasma beings are strongly emissive');
+  assert.ok(venus.envInfo.temperature.includes('۴۶۵'));
+  const mars = BATTLE_PLANETS.find((p) => p.id === 'mars');
+  assert.ok(mars.envInfo.pressure.includes('۰٫۶'));
+  const titan = BATTLE_PLANETS.find((p) => p.id === 'titan');
+  assert.ok(titan.envInfo.temperature.includes('۱۷۹'));
 });
 
 test('rover has 41 named craters (9 Iranian) with extended facts and 12 valid missions', () => {
