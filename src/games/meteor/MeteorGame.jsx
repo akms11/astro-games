@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } 
 import {
   Award,
   BookOpen,
+  CalendarDays,
   CheckCircle2,
   CircleHelp,
   Clock,
@@ -33,6 +34,7 @@ import {
   SHOWER_BY_ID,
   directionName,
 } from './meteorData.js';
+import { STAR_INFO } from '../constellation/constellationInfo.js';
 import { sounds, setMuted } from '../../engine/audio.js';
 import { getBest, getMutedPref, setMutedPref, submitBest } from '../../utils/storage.js';
 import { formatClock, formatHours, toFa } from '../../utils/format.js';
@@ -79,6 +81,21 @@ function MeteorOverlay({
   const radiant = answeredCorrect && shower ? api.getRadiantScreen() : null;
   const namesVisible = showNames || answered;
 
+  // نام ستاره‌های نام‌دار کنار هر ستاره (برای صورت‌های فلکی روی صحنه)
+  const starLabels = [];
+  if (phase === 'playing') {
+    for (const l of screens) {
+      if (!l.visible || l.altDeg < -4) continue;
+      const c = CONSTELLATIONS[l.id];
+      if (!c) continue;
+      if (!Object.keys(c.pts).some((k) => STAR_INFO[k])) continue;
+      const positions = api.getConstellationStarsScreen(l.id);
+      for (const pos of positions) {
+        if (STAR_INFO[pos.key]) starLabels.push({ id: `${l.id}-${pos.key}`, x: pos.x, y: pos.y, fa: STAR_INFO[pos.key].fa });
+      }
+    }
+  }
+
   return (
     <div className="scene-overlay m-overlay-labels">
       {namesVisible &&
@@ -100,6 +117,11 @@ function MeteorOverlay({
             </div>
           );
         })}
+      {starLabels.map((sl) => (
+        <span key={sl.id} className="m-star-label" style={{ left: sl.x, top: sl.y }}>
+          {sl.fa}
+        </span>
+      ))}
       {radiant && radiant.visible && (
         <div className="m-radiant-label" style={{ left: radiant.x, top: radiant.y - 46 }}>
           <span className="m-radiant-label__dot" />
@@ -170,7 +192,7 @@ function MeteorStartModal({ diff, setDiff, onStart, onExit }) {
       <h2 className="modal-title">شکارچی کانون بارش‌ها</h2>
       <p className="modal-sub">
         دخترک رصدگر روی تپه ایستاده و به آسمان شب نگاه می‌کند. با گشتن روی افق و جلو بردن
-        ساعت آسمانی، صورت فلکی‌ای را پیدا کن که کانون بارش شهابی در آن قرار دارد؛ بعد بارش ستاره‌ها را تماشا کن.
+        ساعت آسمانی، صورت فلکی‌ای را پیدا کن که کانون بارش شهابی در آن قرار دارد؛ بعد بارش شهاب‌ها را تماشا کن.
       </p>
 
       <ul className="tip-list m-start-tips">
@@ -836,8 +858,9 @@ export default function MeteorGame({ onExit }) {
             </div>
             <p className="m-learn__info">{shower.info}</p>
             <div className="m-learn__chips">
-              <span className="chip gold"><Clock size={11} /> اوج: <b>{shower.peak}</b></span>
-              <span className="chip cyan">دنباله‌دار/مادر: <b>{shower.parent}</b></span>
+              <span className="chip cyan"><CalendarDays size={11} /> اوج شمسی: <b>{shower.peakJalali}</b></span>
+              <span className="chip gold"><Clock size={11} /> اوج میلادی: <b>{shower.peak}</b></span>
+              <span className="chip">دنباله‌دار/مادر: <b>{shower.parent}</b></span>
               <span className="chip">نرخ اوج (ZHR): <b>{shower.zhr}</b></span>
             </div>
           </aside>

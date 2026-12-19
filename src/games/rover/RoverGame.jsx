@@ -128,7 +128,7 @@ function MissionSelectModal({ progress, discoveredCount, defaultIndex, onStart, 
       <div className="modal-icon"><Rocket size={24} /></div>
       <h2 className="modal-title">ماه‌نورد</h2>
       <p className="modal-sub">
-        پهنهٔ بزرگ ماه با <b>۳۹ دهانهٔ نام‌دار</b> در انتظار توست؛ از جمله دهانه‌های دانشمندان ایرانی مانند
+        پهنهٔ بزرگ ماه با <b>۴۱ دهانهٔ نام‌دار</b> در انتظار توست؛ از جمله دهانه‌های دانشمندان ایرانی مانند
         <b> بیرونی، ابن سینا، خوارزمی، نصیرالدین طوسی، الغ‌بیگ، فرغانی، ابوالوفای بوزجانی، خیام و صوفی (آزوفی)</b>.
         در ۱۲ مأموریت به دهانه‌های هدف سفر کن، نمونه بردار، کریستال‌های یخی را جمع کن و با چرخهٔ شب و روز ماه هم‌سفر شو.
       </p>
@@ -528,7 +528,7 @@ export default function RoverGame({ onExit }) {
   const showCraterCard = useCallback((crater, extra = '') => {
     setCraterCard({ crater, extra });
     clearCardTimer();
-    cardTimerRef.current = setTimeout(() => setCraterCard(null), 7200);
+    cardTimerRef.current = setTimeout(() => setCraterCard(null), 11000);
   }, []);
 
   /* ---------- پایان مأموریت ---------- */
@@ -941,6 +941,13 @@ export default function RoverGame({ onExit }) {
               </h3>
               <div className="rv-crater-card__who"><Lightbulb size={13} /> {craterCard.crater.who}</div>
               <p className="rv-crater-card__fact">{craterCard.crater.fact}</p>
+              {craterCard.crater.extra && craterCard.crater.extra.length > 0 && (
+                <ul className="rv-crater-card__extra">
+                  {craterCard.crater.extra.map((line) => (
+                    <li key={line}><Sparkles size={11} /> <span>{line}</span></li>
+                  ))}
+                </ul>
+              )}
               <div className="rv-crater-card__meta">
                 {craterCard.crater.diameterKm ? (
                   <span>قطر واقعی دهانه: حدود {toFa(Math.round(craterCard.crater.diameterKm))} کیلومتر</span>

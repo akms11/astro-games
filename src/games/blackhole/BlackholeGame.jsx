@@ -18,9 +18,10 @@ import {
   Trophy,
   Volume2,
   VolumeX,
+  X,
   Zap,
 } from 'lucide-react';
-import { createBlackholeScene } from './blackholeScene.js';
+import { BLACKHOLE_FACTS, createBlackholeScene } from './blackholeScene.js';
 import { sounds, setMuted } from '../../engine/audio.js';
 import { getBest, getMutedPref, setMutedPref, submitBest } from '../../utils/storage.js';
 import { formatClock, toFa } from '../../utils/format.js';
@@ -51,6 +52,12 @@ function BlackholeStartModal({ onStart, onExit }) {
         امتیاز بیشتر و کشش زمان شدیدتر است — اما اگر از مرز <b>افق رویداد</b> بگذری، برای همیشه ناپدید می‌شوی!
       </p>
 
+      <ol className="bh-steps">
+        <li><b>هدف:</b> ۱۶ بستهٔ داده را جمع کن. نشانگر زرد/آبی/بنفش نزدیک‌ترین بسته و فاصله‌اش را نشان می‌دهد؛ به سمتش برو.</li>
+        <li><b>حرکت:</b> W به جلو (به سمت مرکز و بالای صفحه)، S عقب (دور شدن از مرکز)، A/D چپ و راست — همه نسبت به دوربین. با کشیدن ماوس یا انگشت، دوربین را دور سیاه‌چاله بچرخان.</li>
+        <li><b>نجات:</b> گرانش تو را به مرکز می‌کشد. اگر نوار «فاصله از افق» به نزدیکی ۱ رسید یا هشدار قرمز آمد، با S عقب بکش یا با Shift/Space پالس اضطراری بزن. حلقهٔ سرخ‌رنگ در صحنه مرز خطر را نشان می‌دهد.</li>
+      </ol>
+
       <div className="st-brief">
         <div className="rv-brief__item">
           <span className="rv-brief__icon cyan"><Orbit size={17} /></span>
@@ -69,7 +76,7 @@ function BlackholeStartModal({ onStart, onExit }) {
       <ul className="tip-list rv-controls-tips">
         <li>
           <Navigation size={15} />
-          <span><strong>کیبورد:</strong> W A S D یا جهت‌نماها برای رانش در چهار جهت • Shift یا Space برای پالس اضطراری (مصرف انرژی) • کشیدن ماوس روی صحنه دوربین را می‌چرخاند و چرخ ماوس زوم می‌کند.</span>
+          <span><strong>کیبورد:</strong> W/S جلو و عقب (به سمت مرکز/دور از آن)، A/D چپ و راست نسبت به دوربین • Shift یا Space برای پالس اضطراری (مصرف انرژی) • کشیدن ماوس روی صحنه دوربین را می‌چرخاند و چرخ ماوس زوم می‌کند.</span>
         </li>
         <li>
           <Zap size={15} />
@@ -101,6 +108,30 @@ function BlackholeStartModal({ onStart, onExit }) {
 }
 
 /* ============================================================
+   دانشنامهٔ سیاه‌چاله
+============================================================ */
+function BlackholeEncyclopediaModal({ onClose }) {
+  return (
+    <Modal label="دانشنامهٔ سیاه‌چاله" onClose={onClose} wide>
+      <div className="modal-icon"><BookOpen size={24} /></div>
+      <h2 className="modal-title">دانشنامهٔ سیاه‌چاله</h2>
+      <p className="modal-sub">
+        {toFa(BLACKHOLE_FACTS.length)} نکتهٔ علمی دربارهٔ افق رویداد، قرص برافزایشی، نسبیت و مشاهده‌های واقعی سیاه‌چاله‌ها.
+        هر بستهٔ داده که در بازی جمع می‌کنی یکی از همین نکته‌ها را نشان می‌دهد.
+      </p>
+      <ol className="bh-encyclopedia">
+        {BLACKHOLE_FACTS.map((f, i) => (
+          <li key={f}><span>{toFa(i + 1)}</span><p>{f}</p></li>
+        ))}
+      </ol>
+      <div className="modal-actions modal-actions--center">
+        <button type="button" className="btn btn-primary" onClick={onClose}>بستن دانشنامه</button>
+      </div>
+    </Modal>
+  );
+}
+
+/* ============================================================
    مودال راهنما
 ============================================================ */
 function BlackholeHelpModal({ onClose }) {
@@ -118,11 +149,12 @@ function BlackholeHelpModal({ onClose }) {
         <div>
           <h4 className="modal-section-title"><Navigation size={14} /> کنترل‌ها و هدف</h4>
           <ul className="tip-list s-help-list">
-            <li><span><strong>رانش:</strong> W / S اوج و نزدیک‌شدن (نسبت به دوربین) • A / D چپ و راست. حرکت کاوشگر همیشه نسبت به جهت دوربین است.</span></li>
+            <li><span><strong>رانش:</strong> W جلو (به سمت مرکز سیاه‌چاله و بالای صفحه) • S عقب (دور شدن از مرکز) • A / D چپ و راست. حرکت کاوشگر همیشه نسبت به جهت دوربین است؛ برای فرار از سقوط، S را نگه دار یا پالس بزن.</span></li>
             <li><span><strong>پالس اضطراری:</strong> Shift یا Space (یا دکمهٔ پالس) یک ضربهٔ سریع در جهت حرکت فعلی می‌زند؛ ۰٫۲۸ انرژی مصرف می‌کند و ۱٫۸ ثانیه آماده‌سازی دارد. انرژی با گذر زمان و جمع‌کردن بسته‌ها پر می‌شود.</span></li>
             <li><span><strong>دوربین آزاد:</strong> با کشیدن ماوس یا انگشت روی صحنه، دوربین را دور میدان بچرخان؛ با چرخ ماوس نزدیک‌تر یا دورتر شو.</span></li>
             <li><span><strong>هدف:</strong> همهٔ ۱۶ بستهٔ داده را جمع کن. بسته‌های حلقهٔ درونی (آبی، شعاع ۲۲ تا ۳۰) ضریب ×۳، حلقهٔ میانی (طلایی، ۳۵ تا ۴۶) ×۲ و حلقهٔ بیرونی (بنفش، ۵۲ تا ۶۸) ×۱ دارند.</span></li>
-            <li><span><strong>خطر:</strong> اگر فاصله‌ات از مرکز سیاه‌چاله از افق رویداد کمتر شود، کاوشگر نابود می‌شود. نوار «فاصله از افق» و هشدار قرمز کمکت می‌کند.</span></li>
+            <li><span><strong>خطر:</strong> نوار «فاصله از افق» فاصله را به واحد Rs نشان می‌دهد: بالای ۲ امن است و نزدیک ۱ خطر سقوط. اگر عدد به ۱ نزدیک شد یا هشدار قرمز آمد، فوراً با S عقب بکش یا پالس بزن. حلقهٔ خط‌چین سرخ‌رنگ در صحنه همین مرز هشدار است.</span></li>
+            <li><span><strong>دانشنامه:</strong> با دکمهٔ کتاب در نوار بالا، ۱۶ نکتهٔ علمی کامل دربارهٔ سیاه‌چاله‌ها را یک‌جا بخوان.</span></li>
           </ul>
         </div>
         <div>
@@ -330,6 +362,8 @@ export default function BlackholeGame({ onExit }) {
   const [factCard, setFactCard] = useState(null);
   const [endStats, setEndStats] = useState(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [encyclopediaOpen, setEncyclopediaOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
   const [muted, setMutedState] = useState(() => getMutedPref());
   const [toast, setToast] = useState(null);
   const [touchUI, setTouchUI] = useState(false);
@@ -343,6 +377,7 @@ export default function BlackholeGame({ onExit }) {
   const popupIdRef = useRef(0);
   const popupTimers = useRef([]);
   const factTimerRef = useRef(null);
+  const quickTimerRef = useRef(null);
   const bannerTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
   const keysRef = useRef({ up: false, down: false, left: false, right: false });
@@ -418,6 +453,8 @@ export default function BlackholeGame({ onExit }) {
       joyRef.current = { x: 0, y: 0 };
       setPhase('ended');
       clearTimeout(factTimerRef.current);
+      clearTimeout(quickTimerRef.current);
+      setQuickOpen(false);
       setFactCard(null);
       if (victory) sounds.missionWin();
       else sounds.wrong();
@@ -500,6 +537,9 @@ export default function BlackholeGame({ onExit }) {
     setBanner(null);
     setFactCard(null);
     clearTimeout(factTimerRef.current);
+    setQuickOpen(true);
+    clearTimeout(quickTimerRef.current);
+    quickTimerRef.current = setTimeout(() => setQuickOpen(false), 13000);
     setPhase('playing');
     const api = apiRef.current;
     if (api) {
@@ -589,6 +629,9 @@ export default function BlackholeGame({ onExit }) {
             <IconButton label={muted ? 'روشن‌کردن صدا' : 'قطع صدا'} onClick={toggleMute}>
               {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
             </IconButton>
+            <IconButton label="دانشنامهٔ سیاه‌چاله" onClick={() => { sounds.click(); setEncyclopediaOpen(true); }}>
+              <BookOpen size={17} />
+            </IconButton>
             <IconButton label="راهنمای بازی" onClick={() => { sounds.click(); setHelpOpen(true); }}>
               <CircleHelp size={17} />
             </IconButton>
@@ -644,6 +687,31 @@ export default function BlackholeGame({ onExit }) {
               </div>
             )}
 
+            {/* راهنمای سریع شروع مأموریت */}
+            {quickOpen && (
+              <aside className="bh-onboarding panel" role="status" aria-label="راهنمای سریع">
+                <div className="bh-onboarding__head">
+                  <strong><Sparkles size={13} /> راهنمای سریع</strong>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearTimeout(quickTimerRef.current);
+                      setQuickOpen(false);
+                    }}
+                    aria-label="بستن راهنمای سریع"
+                    title="بستن"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+                <ol>
+                  <li><b>نشانگر</b> نزدیک‌ترین بستهٔ داده را نشان می‌دهد؛ با W A S D به سمتش برو.</li>
+                  <li><b>گرانش</b> تو را به مرکز می‌کشد؛ <b>S</b> عقب می‌راند و <b>Shift/Space</b> پالس نجات است.</li>
+                  <li>نوار <b>فاصله از افق</b>: بالای ۲ Rs امن، نزدیک ۱ Rs سقوط. حلقهٔ سرخ در صحنه مرز خطر است.</li>
+                </ol>
+              </aside>
+            )}
+
             {/* هشدار افق رویداد */}
             {snap.danger && (
               <>
@@ -690,6 +758,7 @@ export default function BlackholeGame({ onExit }) {
                 <div className="bh-bar bh-bar--dist" title="فاصله از افق رویداد">
                   <span style={{ width: `${distPct}%` }} />
                 </div>
+                <div className="bh-gauge__hint">بالای ۲ Rs امن • نزدیک ۱ Rs سقوط — با S دور شو یا پالس بزن</div>
                 <div className="bh-row bh-row--second">
                   <span className="bh-lbl"><Clock size={13} /> کشش زمان</span>
                   <b className="bh-val">{toFa(Math.round(snap.clockFactor * 100))}٪</b>
@@ -744,6 +813,7 @@ export default function BlackholeGame({ onExit }) {
       {phase === 'start' && <BlackholeStartModal onStart={startMission} onExit={onExit} />}
       {phase === 'ended' && endStats && <BlackholeEndModal stats={endStats} onRestart={startMission} onExit={onExit} />}
       {helpOpen && <BlackholeHelpModal onClose={() => setHelpOpen(false)} />}
+      {encyclopediaOpen && <BlackholeEncyclopediaModal onClose={() => setEncyclopediaOpen(false)} />}
       {toast && <Toast key={toast.id} toast={toast} />}
     </div>
   );

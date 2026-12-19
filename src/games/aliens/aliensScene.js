@@ -18,7 +18,7 @@ import { makeGlowTexture, makeHaloTexture } from '../../engine/textures.js';
 import { sounds, startEngine, updateEngine, stopEngine } from '../../engine/audio.js';
 import { clamp, damp } from '../../utils/math.js';
 import { mulberry32 } from '../../utils/noise.js';
-import { HIVES, BOSSES } from './aliensData.js';
+import { HIVES, BOSSES, BATTLE_PLANETS } from './aliensData.js';
 
 const TAU = Math.PI * 2;
 const DAY_LENGTH = 120;
@@ -91,7 +91,7 @@ function fbm2(x, y, oct = 3) {
   return s;
 }
 
-function makeAlienPlanetTexture() {
+function makeAlienPlanetTexture(warm = false) {
   const W = 768;
   const H = 384;
   const c = document.createElement('canvas');
@@ -99,14 +99,23 @@ function makeAlienPlanetTexture() {
   c.height = H;
   const g = c.getContext('2d');
   const img = g.createImageData(W, H);
-  const pal = [
-    [232, 200, 158],
-    [186, 134, 200],
-    [112, 96, 188],
-    [238, 214, 182],
-    [112, 172, 198],
-    [160, 106, 172],
-  ];
+  const pal = warm
+    ? [
+        [240, 222, 190],
+        [208, 178, 136],
+        [170, 138, 100],
+        [248, 234, 206],
+        [196, 164, 124],
+        [156, 126, 92],
+      ]
+    : [
+        [232, 200, 158],
+        [186, 134, 200],
+        [112, 96, 188],
+        [238, 214, 182],
+        [112, 172, 198],
+        [160, 106, 172],
+      ];
   for (let y = 0; y < H; y++) {
     const v = y / H;
     for (let x = 0; x < W; x++) {
@@ -136,7 +145,7 @@ function makeAlienPlanetTexture() {
       g.translate(x + ox, y);
       g.scale(1, ry / rx);
       const gr = g.createRadialGradient(0, 0, 1, 0, 0, rx);
-      gr.addColorStop(0, i % 2 ? 'rgba(255,240,210,0.5)' : 'rgba(255,170,210,0.34)');
+      gr.addColorStop(0, i % 2 ? 'rgba(255,240,210,0.5)' : warm ? 'rgba(180,130,90,0.34)' : 'rgba(255,170,210,0.34)');
       gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr;
       g.beginPath();
@@ -152,7 +161,7 @@ function makeAlienPlanetTexture() {
   return tex;
 }
 
-function makeGroundTextures() {
+function makeGroundTextures(G) {
   const S = 512;
   const cAlbedo = document.createElement('canvas');
   cAlbedo.width = S;
@@ -163,15 +172,15 @@ function makeGroundTextures() {
   cEmis.height = S;
   const ge = cEmis.getContext('2d');
   const rr = mulberry32(4411);
-  // سنگ بستر بنفش-خاکستری
-  ga.fillStyle = '#2e2748';
+  // سنگ بستر بر پایهٔ رنگ سطح دنیای انتخاب‌شده
+  ga.fillStyle = G.base;
   ga.fillRect(0, 0, S, S);
   for (let i = 0; i < 4200; i++) {
     const x = rr() * S;
     const y = rr() * S;
     const r = 1 + rr() * 7;
     const v = rr();
-    ga.fillStyle = v > 0.55 ? `rgba(72,62,110,${0.14 + rr() * 0.2})` : `rgba(20,16,38,${0.14 + rr() * 0.22})`;
+    ga.fillStyle = v > 0.55 ? G.light : G.dark;
     ga.beginPath();
     ga.arc(x, y, r, 0, TAU);
     ga.fill();
@@ -210,9 +219,9 @@ function makeGroundTextures() {
       ctx.shadowBlur = 0;
     }
   };
-  drawCrack(ga, 'rgba(12,9,24,0.85)', 2.8, '', 7, 18);
-  drawCrack(ge, 'rgba(70,240,220,0.82)', 1.35, '#4ff0e0', 7, 7);
-  drawCrack(ge, 'rgba(200,110,255,0.6)', 1.0, '#c06bff', 23, 4);
+  drawCrack(ga, G.crack, 2.8, '', 7, 18);
+  drawCrack(ge, G.veinA, 1.35, G.glowA, 7, 7);
+  drawCrack(ge, G.veinB, 1.0, G.glowB, 23, 4);
   const albedo = new THREE.CanvasTexture(cAlbedo);
   albedo.wrapS = albedo.wrapT = THREE.RepeatWrapping;
   albedo.repeat.set(6, 6);
@@ -252,10 +261,12 @@ function makeBumpTexture() {
    ساخت صحنه
 ============================================================ */
 export function createAliensScene(container, callbacks = {}) {
+  const planetData = BATTLE_PLANETS.find((p) => p.id === callbacks.planetId) || BATTLE_PLANETS[0];
+  const E = planetData.env;
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x0d0a24, 0.004);
+  scene.fog = new THREE.FogExp2(0x000000, E.fogDensity);
 
-  const camera = new THREE.PerspectiveCamera(56, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 2800);
+  const camera = new THREE.PerspectiveCamera(E.fov, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 2800);
   const renderer = createRenderer(container);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -272,10 +283,10 @@ export function createAliensScene(container, callbacks = {}) {
   const glowTex = makeGlowTexture(128);
   const haloTex = makeHaloTexture(256);
   const env = makeEnvironment(renderer, {
-    top: '#0a0e34',
-    horizon: '#9a6ad8',
-    bottom: '#1a1230',
-    sun: '#ffe2b0',
+    top: E.envMapTop,
+    horizon: E.envMapHorizon,
+    bottom: E.envMapBottom,
+    sun: E.envMapSun,
   });
   const rand0 = mulberry32(202607);
 
@@ -284,6 +295,13 @@ export function createAliensScene(container, callbacks = {}) {
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
     uDayK: { value: 1 },
     uTwilight: { value: 0 },
+    uDayZ: { value: new THREE.Color(E.skyDayZ) },
+    uDayH: { value: new THREE.Color(E.skyDayH) },
+    uNightZ: { value: new THREE.Color(E.skyNightZ) },
+    uNightH: { value: new THREE.Color(E.skyNightH) },
+    uTwilightCol: { value: new THREE.Color(E.twilightCol) },
+    uHazeDay: { value: new THREE.Color(E.hazeDay) },
+    uHazeNight: { value: new THREE.Color(E.hazeNight) },
   };
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -301,24 +319,27 @@ export function createAliensScene(container, callbacks = {}) {
       uniform vec3 uSunDir;
       uniform float uDayK;
       uniform float uTwilight;
+      uniform vec3 uDayZ;
+      uniform vec3 uDayH;
+      uniform vec3 uNightZ;
+      uniform vec3 uNightH;
+      uniform vec3 uTwilightCol;
+      uniform vec3 uHazeDay;
+      uniform vec3 uHazeNight;
       varying vec3 vDir;
       void main() {
         vec3 dir = normalize(vDir);
         float h = clamp(dir.y, -0.2, 1.0);
-        vec3 dayZ = vec3(0.035, 0.06, 0.24);
-        vec3 dayH = vec3(0.46, 0.27, 0.56);
-        vec3 nightZ = vec3(0.004, 0.005, 0.02);
-        vec3 nightH = vec3(0.07, 0.045, 0.16);
-        vec3 zc = mix(nightZ, dayZ, uDayK);
-        vec3 hc = mix(nightH, dayH, uDayK);
+        vec3 zc = mix(uNightZ, uDayZ, uDayK);
+        vec3 hc = mix(uNightH, uDayH, uDayK);
         vec3 col = mix(hc, zc, pow(smoothstep(0.0, 0.85, h), 0.55));
         float sd = max(dot(dir, uSunDir), 0.0);
-        col += vec3(1.0, 0.42, 0.35) * pow(sd, 2.4) * (0.46 * uTwilight) * (1.0 - smoothstep(0.0, 0.55, h));
+        col += uTwilightCol * pow(sd, 2.4) * (0.46 * uTwilight) * (1.0 - smoothstep(0.0, 0.55, h));
         col += vec3(1.0, 0.8, 0.55) * pow(sd, 40.0) * (0.6 * uDayK + 0.2);
-        col += vec3(0.35, 0.22, 0.55) * exp(-pow(h / 0.08, 2.0)) * (0.25 + 0.3 * uDayK);
-        col += vec3(0.16, 0.1, 0.32) * exp(-pow((h - 0.04) / 0.12, 2.0)) * (1.0 - uDayK) * 0.7;
+        col += uHazeDay * exp(-pow(h / 0.08, 2.0)) * (0.25 + 0.3 * uDayK);
+        col += uHazeNight * exp(-pow((h - 0.04) / 0.12, 2.0)) * (1.0 - uDayK) * 0.7;
         if (dir.y < 0.0) {
-          vec3 below = vec3(0.012, 0.012, 0.03) + hc * 0.22 * uDayK;
+          vec3 below = uNightZ * 1.5 + hc * 0.22 * uDayK;
           col = mix(col, below, smoothstep(0.0, -0.16, dir.y));
         }
         gl_FragColor = vec4(col, 1.0);
@@ -354,18 +375,29 @@ export function createAliensScene(container, callbacks = {}) {
   const sunDisc = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: glowTex, color: 0xffe6c0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
   );
-  sunDisc.scale.setScalar(160);
+  sunDisc.material.color.set(E.sunGlow);
+  sunDisc.scale.setScalar(160 * E.sunScale);
   scene.add(sunDisc);
   const sunCore = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+    new THREE.SpriteMaterial({ map: glowTex, color: E.sunCore, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
   );
-  sunCore.scale.setScalar(50);
+  sunCore.scale.setScalar(50 * E.sunScale);
   scene.add(sunCore);
 
   // سیارهٔ حلقه‌دار غول‌آسا روی افق
   const planetDir = new THREE.Vector3(0.16, 0.125, 0.95).normalize();
-  const planetTex = makeAlienPlanetTexture();
-  const planetMat = new THREE.MeshStandardMaterial({ map: planetTex, roughness: 1, metalness: 0, emissive: 0x2a1840, emissiveMap: planetTex, emissiveIntensity: 0.55, fog: false });
+  const planetTex = makeAlienPlanetTexture(!!E.showRingedPlanet);
+  const planetTint = new THREE.Color(E.planetTint || '#ffffff');
+  const planetMat = new THREE.MeshStandardMaterial({
+    map: planetTex,
+    color: planetTint,
+    roughness: 1,
+    metalness: 0,
+    emissive: planetTint.clone().multiplyScalar(0.28),
+    emissiveMap: planetTex,
+    emissiveIntensity: 0.55,
+    fog: false,
+  });
   const planet = new THREE.Mesh(new THREE.SphereGeometry(102, 48, 32), planetMat);
   planet.position.copy(planetDir).multiplyScalar(840);
   planet.rotation.z = 0.3;
@@ -376,7 +408,11 @@ export function createAliensScene(container, callbacks = {}) {
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
-    uniforms: { uOpacity: { value: 0.82 } },
+    uniforms: {
+      uOpacity: { value: 0.82 },
+      uColA: { value: new THREE.Color(E.ringColA || '#f5d1a4') },
+      uColB: { value: new THREE.Color(E.ringColB || '#b390c8') },
+    },
     vertexShader: /* glsl */ `
       varying vec3 vPos;
       void main() {
@@ -386,13 +422,15 @@ export function createAliensScene(container, callbacks = {}) {
     `,
     fragmentShader: /* glsl */ `
       uniform float uOpacity;
+      uniform vec3 uColA;
+      uniform vec3 uColB;
       varying vec3 vPos;
       void main() {
         float r = length(vPos.xy);
         float bands = 0.42 + 0.24 * sin(r * 0.42) + 0.18 * sin(r * 0.93 + 1.2) + 0.12 * sin(r * 2.1 + 0.4);
         float gap = smoothstep(168.0, 175.0, r) * (1.0 - smoothstep(184.0, 192.0, r));
         float alpha = smoothstep(120.0, 128.0, r) * (1.0 - smoothstep(206.0, 222.0, r)) * clamp(bands, 0.1, 1.0) * (1.0 - gap * 0.92);
-        vec3 col = mix(vec3(0.96, 0.82, 0.64), vec3(0.7, 0.55, 0.98), 0.5 + 0.5 * sin(r * 0.3));
+        vec3 col = mix(uColA, uColB, 0.5 + 0.5 * sin(r * 0.3));
         gl_FragColor = vec4(col, alpha * uOpacity);
       }
     `,
@@ -404,7 +442,7 @@ export function createAliensScene(container, callbacks = {}) {
   planetRing.rotation.z = 0.32;
   scene.add(planetRing);
   const planetGlow = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: haloTex, color: 0x9a6bff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+    new THREE.SpriteMaterial({ map: haloTex, color: E.planetGlowColor || '#9a6bff', transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
   );
   planetGlow.position.copy(planet.position);
   planetGlow.scale.setScalar(520);
@@ -415,9 +453,15 @@ export function createAliensScene(container, callbacks = {}) {
   const moonB = new THREE.Mesh(new THREE.SphereGeometry(9, 20, 14), new THREE.MeshStandardMaterial({ color: 0xe7b9a8, roughness: 0.95 }));
   moonB.position.set(0.42, 0.48, 0.76).normalize().multiplyScalar(920);
   scene.add(moonB);
+  planet.visible = !!E.showRingedPlanet;
+  planetRing.visible = !!E.showRingedPlanet;
+  planetGlow.visible = !!E.showRingedPlanet;
+  moonA.visible = !!E.showMoons;
+  moonB.visible = !!E.showMoons;
+  if (nebula) nebula.visible = !!E.showNebula;
 
   /* ---------- نورها ---------- */
-  const sunLight = new THREE.DirectionalLight(0xffe8cf, 2.35);
+  const sunLight = new THREE.DirectionalLight(new THREE.Color(E.sunColor), E.sunIntensity);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.left = -34;
@@ -430,7 +474,7 @@ export function createAliensScene(container, callbacks = {}) {
   sunLight.shadow.normalBias = 0.03;
   scene.add(sunLight);
   scene.add(sunLight.target);
-  const hemi = new THREE.HemisphereLight(0x9f8fe8, 0x24203a, 0.72);
+  const hemi = new THREE.HemisphereLight(new THREE.Color(E.hemiSkyDay), new THREE.Color(E.hemiGndDay), 0.72);
   scene.add(hemi);
   const moonLight = new THREE.DirectionalLight(0x9a86ff, 0);
   scene.add(moonLight);
@@ -448,6 +492,9 @@ export function createAliensScene(container, callbacks = {}) {
     const pos = terrainGeo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
     const rr = mulberry32(909);
+    const TB = E.terrainBase;
+    const TA = E.terrainAccent;
+    const TR = E.terrainRim;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
@@ -459,14 +506,14 @@ export function createAliensScene(container, callbacks = {}) {
       const rim = smoothstep(78, 118, r);
       shade = clamp(shade, 0.28, 0.85);
       const lin = Math.pow(shade, 2.0);
-      colors[i * 3] = Math.min(1, lin * 0.68 + teal * 0.04 + rim * 0.1);
-      colors[i * 3 + 1] = Math.min(1, lin * 0.62 + teal * 0.16 + rim * 0.08);
-      colors[i * 3 + 2] = Math.min(1, lin * 0.95 + teal * 0.16 + rim * 0.2);
+      colors[i * 3] = Math.min(1, lin * TB[0] + teal * TA[0] + rim * TR[0]);
+      colors[i * 3 + 1] = Math.min(1, lin * TB[1] + teal * TA[1] + rim * TR[1]);
+      colors[i * 3 + 2] = Math.min(1, lin * TB[2] + teal * TA[2] + rim * TR[2]);
     }
     terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     terrainGeo.computeVertexNormals();
   }
-  const groundTex = makeGroundTextures();
+  const groundTex = makeGroundTextures(E.ground);
   const bumpTex = makeBumpTexture();
   const terrain = new THREE.Mesh(
     terrainGeo,
@@ -490,7 +537,7 @@ export function createAliensScene(container, callbacks = {}) {
   // صخره‌ها
   {
     const rockGeo = new THREE.IcosahedronGeometry(1, 1);
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x4a4266, roughness: 0.9, metalness: 0.06, flatShading: true, envMap: env, envMapIntensity: 0.3 });
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.06, flatShading: true, envMap: env, envMapIntensity: 0.3 });
     const count = 280;
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, count);
     rocks.castShadow = true;
@@ -518,8 +565,8 @@ export function createAliensScene(container, callbacks = {}) {
       sc.set(size * (0.8 + rand0() * 0.5), size * (0.55 + rand0() * 0.5), size * (0.8 + rand0() * 0.5));
       m4.compose(pp, q, sc);
       rocks.setMatrixAt(placed, m4);
-      const v = 0.32 + rand0() * 0.22;
-      col.setRGB(v * 1.08, v * 0.92, v * 1.32);
+      const kR = (0.62 + rand0() * 0.55) * 1.55;
+      col.setRGB(E.rock[0] * kR, E.rock[1] * kR, E.rock[2] * kR);
       rocks.setColorAt(placed, col);
       placed++;
     }
@@ -1178,20 +1225,29 @@ export function createAliensScene(container, callbacks = {}) {
     pos: new THREE.Vector3(0, 7.6, -11),
     look: new THREE.Vector3(0, 1.8, 4),
     shake: 0,
+    yaw: 0,
+    wantYaw: 0,
+    pitch: 0,
+    wantPitch: 0,
+    lookInput: 0,
+    dragging: false,
+    touchId: null,
+    lastX: 0,
+    lastY: 0,
   };
   const tmpV = new THREE.Vector3();
   const tmpV2 = new THREE.Vector3();
   const raycaster = new THREE.Raycaster();
   const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const fogDay = new THREE.Color('#3e2c70');
-  const fogNight = new THREE.Color('#080716');
+  const fogDay = new THREE.Color(E.fogDay);
+  const fogNight = new THREE.Color(E.fogNight);
   const fogCol = new THREE.Color();
-  const sunColDay = new THREE.Color('#ffe8cf');
-  const sunColWarm = new THREE.Color('#ff9a6a');
-  const hemiSkyDay = new THREE.Color('#a592f0');
-  const hemiSkyNight = new THREE.Color('#3a2f7a');
-  const hemiGndDay = new THREE.Color('#3c3458');
-  const hemiGndNight = new THREE.Color('#120f24');
+  const sunColDay = new THREE.Color(E.sunColor);
+  const sunColWarm = new THREE.Color(E.sunWarm);
+  const hemiSkyDay = new THREE.Color(E.hemiSkyDay);
+  const hemiSkyNight = new THREE.Color(E.hemiSkyNight);
+  const hemiGndDay = new THREE.Color(E.hemiGndDay);
+  const hemiGndNight = new THREE.Color(E.hemiGndNight);
 
   /* ---------- توابع کمکی دشمنان ---------- */
   function aliveEnemyCount() {
@@ -1654,9 +1710,13 @@ export function createAliensScene(container, callbacks = {}) {
     computeAim();
     s.yaw = angleLerp(s.yaw, s.aimYaw, 1 - Math.exp(-11 * dt));
 
-    // دوربین رو به +z است؛ راستِ صفحه = −x (جهت‌گیری راست‌دست Three.js)
-    let mvx = -input.mx;
-    let mvz = input.my;
+    // حرکت نسبت به جهت دید دوربین: W رو به جلو، D به راستِ صفحه
+    const camFwdX = Math.sin(cam.yaw);
+    const camFwdZ = Math.cos(cam.yaw);
+    const camRightX = -Math.cos(cam.yaw);
+    const camRightZ = Math.sin(cam.yaw);
+    let mvx = camRightX * input.mx + camFwdX * input.my;
+    let mvz = camRightZ * input.mx + camFwdZ * input.my;
     const mlen = Math.hypot(mvx, mvz);
     if (mlen > 1) {
       mvx /= mlen;
@@ -2207,14 +2267,26 @@ export function createAliensScene(container, callbacks = {}) {
     sunDisc.visible = sunVis > 0.01;
     sunCore.visible = sunVis > 0.01;
 
-    field.material.uniforms.uOpacity.value = 1 - dayK * 0.92;
-    milky.material.uniforms.uOpacity.value = 0.62 * (1 - dayK * 0.9);
-    field.points.visible = dayK < 0.99;
-    milky.group.visible = dayK < 0.99;
+    if (E.starMode === 'always') {
+      field.material.uniforms.uOpacity.value = 0.95;
+      milky.material.uniforms.uOpacity.value = 0.55;
+      field.points.visible = true;
+      milky.group.visible = true;
+    } else if (E.starMode === 'never') {
+      field.material.uniforms.uOpacity.value = 0;
+      milky.material.uniforms.uOpacity.value = 0;
+      field.points.visible = false;
+      milky.group.visible = false;
+    } else {
+      field.material.uniforms.uOpacity.value = 1 - dayK * 0.92;
+      milky.material.uniforms.uOpacity.value = 0.62 * (1 - dayK * 0.9);
+      field.points.visible = dayK < 0.99;
+      milky.group.visible = dayK < 0.99;
+    }
 
     sunLight.position.set(s.px + sunDir.x * 95, s.py + sunDir.y * 95 + 8, s.pz + sunDir.z * 95);
     sunLight.target.position.set(s.px, s.py, s.pz);
-    sunLight.intensity = 0.04 + 2.4 * dayK;
+    sunLight.intensity = 0.04 + E.sunIntensity * dayK;
     sunLight.color.copy(sunColDay).lerp(sunColWarm, (1 - smoothstep(0, 0.45, elev)) * 0.85);
     sunLight.visible = dayK > 0.01;
 
@@ -2227,13 +2299,16 @@ export function createAliensScene(container, callbacks = {}) {
     hemi.groundColor.copy(hemiGndNight).lerp(hemiGndDay, dayK);
 
     fogCol.copy(fogNight).lerp(fogDay, dayK);
-    if (scene.fog) scene.fog.color.copy(fogCol);
+    if (scene.fog) {
+      scene.fog.color.copy(fogCol);
+      scene.fog.density = E.fogDensity;
+    }
 
-    planetGlow.material.opacity = 0.22 + dark * 0.2;
-    planetRingMat.uniforms.uOpacity.value = 0.68 + dark * 0.24;
+    planetGlow.material.opacity = E.showRingedPlanet ? 0.22 + dark * 0.2 : 0;
+    planetRingMat.uniforms.uOpacity.value = E.showRingedPlanet ? 0.68 + dark * 0.24 : 0;
     crystalMatA.emissiveIntensity = 1.25 + dark * 1.5;
     crystalMatB.emissiveIntensity = 1.25 + dark * 1.6;
-    terrain.material.emissiveIntensity = 0.34 + dark * 0.6;
+    terrain.material.emissiveIntensity = E.emissiveBase + dark * E.emissiveDark;
     fenceMats.forEach((m, i) => {
       m.opacity = (i === fenceMats.length - 1 ? 0.035 : 0.22) + dark * 0.15 + Math.sin(s.time * 2.2 + i) * 0.035;
     });
@@ -2245,18 +2320,32 @@ export function createAliensScene(container, callbacks = {}) {
   function updateCamera(dt) {
     const s = state;
     const wide = camera.aspect < 0.85;
-    const back = wide ? 17.2 : 13.0;
-    const up = wide ? 10.8 : 7.6;
+    // چرخش دوربین با Q/E، کشیدن دکمهٔ راست ماوس، کشیدن انگشت یا نزدیک‌بردن نشانه به لبه‌های صفحه
+    if (state.running && !s.dead && !cam.dragging && cam.touchId === null) {
+      if (Math.abs(cam.lookInput) > 0.01) cam.wantYaw -= cam.lookInput * 1.9 * dt;
+      if (!autoAim && pointerActive) {
+        const edge = 0.68;
+        if (pointerNdc.x > edge) cam.wantYaw -= ((pointerNdc.x - edge) / (1 - edge)) * 1.65 * dt;
+        else if (pointerNdc.x < -edge) cam.wantYaw += ((-pointerNdc.x - edge) / (1 - edge)) * 1.65 * dt;
+      }
+    }
+    cam.yaw = angleLerp(cam.yaw, cam.wantYaw, 1 - Math.exp(-11 * dt));
+    cam.pitch = damp(cam.pitch, cam.wantPitch, 9, dt);
+
+    const fwdX = Math.sin(cam.yaw);
+    const fwdZ = Math.cos(cam.yaw);
+    const back = (wide ? 17.2 : 13.0) + Math.abs(cam.pitch) * 1.4;
+    const up = (wide ? 10.8 : 7.6) + cam.pitch * 5.4;
     const ahead = wide ? 5.8 : 6.8;
     // لنگر دوربین کمی به سمت نقطهٔ نشانه‌گیری می‌چرخد تا نشانه‌گیری روان‌تر حس شود
     let aimX = s.aimX - s.px;
     let aimZ = s.aimZ - s.pz;
     const aimLen = Math.hypot(aimX, aimZ) || 1;
-    const shift = Math.min(3.0, aimLen * 0.14);
+    const shift = Math.min(3.0, aimLen * 0.14) * (autoAim ? 0.4 : 1);
     aimX = (aimX / aimLen) * shift;
     aimZ = (aimZ / aimLen) * shift;
-    tmpV.set(s.px + aimX * 0.28, s.py + up, s.pz - back + aimZ * 0.18);
-    tmpV2.set(s.px + aimX, s.py + 2.0, s.pz + ahead + aimZ * 0.35);
+    tmpV.set(s.px - fwdX * back + aimX * 0.25, s.py + up, s.pz - fwdZ * back + aimZ * 0.25);
+    tmpV2.set(s.px + fwdX * ahead + aimX, s.py + 2.0 - cam.pitch * 1.2, s.pz + fwdZ * ahead + aimZ);
     const k = 1 - Math.exp(-9 * dt);
     cam.pos.x += (tmpV.x - cam.pos.x) * k;
     cam.pos.y += (tmpV.y - cam.pos.y) * k;
@@ -2272,7 +2361,8 @@ export function createAliensScene(container, callbacks = {}) {
       cam.shake = damp(cam.shake, 0, 6.5, dt);
     }
     camera.lookAt(cam.look);
-    const targetFov = s.dashTimer > 0 ? 63 : (wide ? 58 : 56);
+    const baseFov = E.fov + (wide ? 9 : 0);
+    const targetFov = s.dashTimer > 0 ? baseFov + 7 : baseFov;
     camera.fov = damp(camera.fov, targetFov, 8, dt);
     camera.updateProjectionMatrix();
   }
@@ -2287,19 +2377,51 @@ export function createAliensScene(container, callbacks = {}) {
     pointerNdc.y = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
   }
   function onPointerMove(e) {
-    if (e.pointerType === 'touch') return;
+    if (e.pointerType === 'touch') {
+      if (cam.touchId !== e.pointerId) return;
+      const dx = e.clientX - cam.lastX;
+      const dy = e.clientY - cam.lastY;
+      cam.lastX = e.clientX;
+      cam.lastY = e.clientY;
+      cam.wantYaw -= dx * 0.0052;
+      cam.wantPitch = clamp(cam.wantPitch + dy * 0.003, -0.5, 0.62);
+      return;
+    }
+    if (cam.dragging) {
+      const dx = e.clientX - cam.lastX;
+      const dy = e.clientY - cam.lastY;
+      cam.lastX = e.clientX;
+      cam.lastY = e.clientY;
+      cam.wantYaw -= dx * 0.0045;
+      cam.wantPitch = clamp(cam.wantPitch + dy * 0.0025, -0.5, 0.62);
+    }
     updatePointerFromEvent(e);
     pointerActive = true;
   }
   function onPointerDown(e) {
-    if (e.pointerType === 'touch') return;
+    if (e.pointerType === 'touch') {
+      cam.touchId = e.pointerId;
+      cam.lastX = e.clientX;
+      cam.lastY = e.clientY;
+      return;
+    }
+    if (e.button === 2) {
+      cam.dragging = true;
+      cam.lastX = e.clientX;
+      cam.lastY = e.clientY;
+      return;
+    }
     if (e.button !== 0) return;
     updatePointerFromEvent(e);
     pointerActive = true;
     if (state.running && !state.dead && !state.won) mouseFire = true;
   }
   function onPointerUp(e) {
-    if (e.pointerType === 'touch') return;
+    if (e.pointerType === 'touch') {
+      if (cam.touchId === e.pointerId) cam.touchId = null;
+      return;
+    }
+    if (e.button === 2) cam.dragging = false;
     mouseFire = false;
   }
   function onContextMenu(e) {
@@ -2389,6 +2511,13 @@ export function createAliensScene(container, callbacks = {}) {
     cam.pos.set(0, s.py + 7.6, -13.0);
     cam.look.set(0, s.py + 2.0, 6.8);
     cam.shake = 0;
+    cam.yaw = 0;
+    cam.wantYaw = 0;
+    cam.pitch = 0;
+    cam.wantPitch = 0;
+    cam.lookInput = 0;
+    cam.dragging = false;
+    cam.touchId = null;
     player.position.set(0, s.py + 1.3, 0);
     player.rotation.set(0, 0, 0);
     playerInner.visible = true;
@@ -2426,18 +2555,28 @@ export function createAliensScene(container, callbacks = {}) {
   function buildRadar() {
     const range = 74;
     const out = { range, hives: [], enemies: [] };
+    // رادار نسبت به جهت دید دوربین می‌چرخد: بالا = جلو، راست = راست صفحه
+    const fX = Math.sin(cam.yaw);
+    const fZ = Math.cos(cam.yaw);
+    const rX = -Math.cos(cam.yaw);
+    const rZ = Math.sin(cam.yaw);
+    const toLocal = (wx, wz) => {
+      const dx = wx - state.px;
+      const dz = wz - state.pz;
+      return { dx: (dx * rX + dz * rZ) / range, dz: (dx * fX + dz * fZ) / range };
+    };
     for (let i = 0; i < hives.length; i++) {
       const h = hives[i];
       if (!h.alive) continue;
-      out.hives.push({ dx: (h.x - state.px) / range, dz: (h.z - state.pz) / range, hp: clamp(h.hp / h.maxHp, 0, 1) });
+      const p = toLocal(h.x, h.z);
+      out.hives.push({ dx: p.dx, dz: p.dz, hp: clamp(h.hp / h.maxHp, 0, 1) });
     }
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
       if (e.dead) continue;
-      const dx = (e.x - state.px) / range;
-      const dz = (e.z - state.pz) / range;
-      if (Math.abs(dx) > 1.08 || Math.abs(dz) > 1.08) continue;
-      out.enemies.push({ dx, dz, k: e.boss ? 'boss' : e.type });
+      const p = toLocal(e.x, e.z);
+      if (Math.abs(p.dx) > 1.08 || Math.abs(p.dz) > 1.08) continue;
+      out.enemies.push({ dx: p.dx, dz: p.dz, k: e.boss ? 'boss' : e.type });
     }
     return out;
   }
@@ -2563,6 +2702,9 @@ export function createAliensScene(container, callbacks = {}) {
     setAutoAim(v) {
       autoAim = !!v;
     },
+    setLookInput(v) {
+      cam.lookInput = clamp(v || 0, -1, 1);
+    },
     setDayTime(t) {
       state.dayTime = ((t % 1) + 1) % 1;
       updateDayNight(0.0001);
@@ -2570,8 +2712,8 @@ export function createAliensScene(container, callbacks = {}) {
     requestDash() {
       const s = state;
       if (!s.running || s.dead || s.won || s.dashCd > 0) return false;
-      let dx = -input.mx;
-      let dz = input.my;
+      let dx = -Math.cos(cam.yaw) * input.mx + Math.sin(cam.yaw) * input.my;
+      let dz = Math.sin(cam.yaw) * input.mx + Math.cos(cam.yaw) * input.my;
       const len = Math.hypot(dx, dz);
       if (len > 0.15) {
         dx /= len;
@@ -2631,7 +2773,7 @@ export function createAliensScene(container, callbacks = {}) {
       return out;
     },
     getState() {
-      return { ...buildSnapshot(), px: state.px, pz: state.pz, py: state.py, yaw: state.yaw, aimYaw: state.aimYaw, aimX: state.aimX, aimZ: state.aimZ };
+      return { ...buildSnapshot(), px: state.px, pz: state.pz, py: state.py, yaw: state.yaw, aimYaw: state.aimYaw, aimX: state.aimX, aimZ: state.aimZ, camYaw: cam.yaw, camPitch: cam.pitch, planetId: planetData.id };
     },
     getCameraBasis() {
       camera.updateMatrixWorld();

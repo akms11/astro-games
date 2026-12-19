@@ -8,6 +8,7 @@ import {
   Clock,
   Crosshair,
   Flame,
+  Globe2,
   Heart,
   Info,
   Navigation,
@@ -25,7 +26,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { createAliensScene } from './aliensScene.js';
-import { HIVES, BOSSES, ENEMIES } from './aliensData.js';
+import { HIVES, BOSSES, ENEMIES, BATTLE_PLANETS, PLANET_BY_ID } from './aliensData.js';
 import { sounds, setMuted } from '../../engine/audio.js';
 import { getBest, getMutedPref, setMutedPref, submitBest } from '../../utils/storage.js';
 import { formatClock, toFa } from '../../utils/format.js';
@@ -84,22 +85,63 @@ function skyLabel(dayTime) {
 /* ============================================================
    مودال شروع
 ============================================================ */
-function AliensStartModal({ onStart, onExit }) {
+function AliensStartModal({ onStart, onExit, planetId, setPlanetId }) {
   const best = getBest('aliens', 'default');
+  const planet = PLANET_BY_ID[planetId] || BATTLE_PLANETS[0];
   return (
     <Modal label="شروع بازی نبرد بیگانگان" hideClose wide>
       <div className="modal-icon al-modal-icon"><Crosshair size={24} /></div>
       <h2 className="modal-title">نبرد بیگانگان</h2>
       <p className="modal-sub">
-        سفینهٔ جنگی تو در سیاره‌ای ناشناخته فرود آمده و سه <b>کندوی بیگانه</b> در گوشه‌های میدان ریشه دوانده‌اند.
-        آزادانه در میدان باز بگرد، نگهبانان غول‌سنگی و گله‌های خزنده و کمانه‌دار را از میان بردار، هر سه کندو را نابود کن،
+        میدان نبرد را روی یکی از چهار دنیای منظومهٔ شمسی انتخاب کن. آسمان، جو، رنگ سطح و دیدِ میدان
+        از ویژگی‌های واقعی همان دنیا ساخته می‌شود؛ سه <b>کندوی بیگانه</b> در آن ریشه دوانده‌اند.
+        آزادانه بگرد، نگهبانان غول‌سنگی و گله‌های خزنده را از میان بردار، هر سه کندو را نابود کن،
         <b> ملکهٔ کندو</b> و در پایان <b>سالار بیگانگان</b> را شکست بده تا سیاره آزاد شود!
       </p>
+
+      <div className="al-planets" role="radiogroup" aria-label="انتخاب سیارهٔ میدان نبرد">
+        {BATTLE_PLANETS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            role="radio"
+            aria-checked={p.id === planetId}
+            className={`al-planet-card ${p.id === planetId ? 'selected' : ''}`}
+            style={{ '--pc': p.color, '--pc2': p.accent }}
+            onClick={() => {
+              sounds.click();
+              setPlanetId(p.id);
+            }}
+          >
+            <span className="al-planet-card__orb" aria-hidden="true" />
+            <strong>{p.fa}</strong>
+            <small>{p.en} • {p.kind}</small>
+            <em>{p.tagline}</em>
+          </button>
+        ))}
+      </div>
+
+      <div className="al-planet-info" style={{ '--pc': planet.color, '--pc2': planet.accent }}>
+        <div className="al-planet-info__head">
+          <strong>میدان نبرد: {planet.fa} <small>{planet.en}</small></strong>
+          <span>{planet.desc}</span>
+        </div>
+        <div className="al-planet-info__stats">
+          {planet.stats.map(([k, v]) => (
+            <div key={k}><span>{k}</span><b>{v}</b></div>
+          ))}
+        </div>
+        <ul className="al-planet-info__facts">
+          {planet.facts.map((fact) => (
+            <li key={fact}><Sparkles size={11} /> {fact}</li>
+          ))}
+        </ul>
+      </div>
 
       <div className="st-brief">
         <div className="rv-brief__item">
           <span className="rv-brief__icon cyan"><Crosshair size={17} /></span>
-          <div><strong>نبرد سوم‌شخص در میدان باز</strong><small>آزادانه بگرد، نشانه بگیر و شلیک کن؛ با Shift دَش کن و با گوی‌های آبی وارد حالت شلیک سریع شو</small></div>
+          <div><strong>نبرد سوم‌شخص در میدان باز</strong><small>W A S D نسبت به جهت دید حرکت می‌کند؛ با Shift دَش کن و با گوی‌های آبی وارد حالت شلیک سریع شو</small></div>
         </div>
         <div className="rv-brief__item">
           <span className="rv-brief__icon gold"><Target size={17} /></span>
@@ -125,15 +167,15 @@ function AliensStartModal({ onStart, onExit }) {
       <ul className="tip-list rv-controls-tips">
         <li>
           <Navigation size={15} />
-          <span><strong>کیبورد و ماوس:</strong> W A S D برای حرکت آزاد • ماوس برای نشانه‌گیری • کلیک چپ یا Space برای شلیک • Shift برای دَش</span>
+          <span><strong>حرکت و دید ۳۶۰ درجه:</strong> W A S D برای حرکت نسبت به دوربین • ماوس برای نشانه‌گیری • کلیک یا Space برای شلیک • Shift برای دَش • <b>Q / E</b>، کشیدن با <b>دکمهٔ راست ماوس</b> یا بردن نشانه به لبه‌های صفحه، دوربین را می‌چرخاند تا پشت سر را هم ببینی.</span>
         </li>
         <li>
           <Zap size={15} />
-          <span><strong>موبایل:</strong> اهرمک سمت چپ برای حرکت، دکمهٔ «شلیک» با نشانه‌گیری خودکار و دکمهٔ «دَش» سمت راست.</span>
+          <span><strong>موبایل:</strong> اهرمک سمت چپ برای حرکت، دکمهٔ «شلیک» با نشانه‌گیری خودکار، دکمهٔ «دَش» سمت راست و کشیدن انگشت روی صحنه برای چرخاندن دید و دیدن پشت سر.</span>
         </li>
         <li>
           <Heart size={15} />
-          <span><strong>رادار و جایزه‌ها:</strong> رادار بالای صفحه کندوها و دشمنان را نشان می‌دهد. گوی سبز جان، گوی طلایی امتیاز و گوی آبی شلیک سریع (۹ ثانیه) می‌دهد.</span>
+          <span><strong>رادار هم‌جهت با دید:</strong> رادار با چرخش دوربین می‌چرخد و جلوِ دید همیشه بالای آن است؛ گوی سبز جان، گوی طلایی امتیاز و گوی آبی شلیک سریع (۹ ثانیه) می‌دهد.</span>
         </li>
       </ul>
 
@@ -144,7 +186,7 @@ function AliensStartModal({ onStart, onExit }) {
       <div className="modal-actions">
         <button type="button" className="btn btn-primary btn-lg" onClick={onStart}>
           <Rocket size={18} />
-          آغاز نبرد
+          آغاز نبرد در {planet.fa}
         </button>
         {onExit && (
           <button type="button" className="btn btn-ghost" onClick={onExit}>
@@ -165,16 +207,17 @@ function AliensHelpModal({ onClose }) {
       <div className="modal-icon"><BookOpen size={24} /></div>
       <h2 className="modal-title">راهنمای نبرد بیگانگان</h2>
       <p className="modal-sub">
-        تو خلبان یک مکانیکال جنگی شناور هستی که در میدان انرژی یک سیارهٔ بیگانه فرود آمده است.
-        سه کندوی بیگانه در غرب، شرق و شمال میدان سرباز تولید می‌کنند؛ آزادانه در کل میدان حرکت کن، اهداف را از رادار پیدا کن
-        و نقشهٔ نجات سیاره را کامل کن.
+        تو خلبان یک مکانیکال جنگی شناور هستی که در میدان انرژی یکی از دنیاهای منظومهٔ شمسی فرود آمده است.
+        سه کندوی بیگانه در غرب، شرق و شمال میدان سرباز تولید می‌کنند؛ آزادانه در کل میدان حرکت کن، با چرخاندن دوربین همه‌جا را ببین،
+        اهداف را از رادار پیدا کن و نقشهٔ نجات سیاره را کامل کن.
       </p>
 
       <div className="s-help-grid">
         <div>
           <h4 className="modal-section-title"><Navigation size={14} /> کنترل‌ها</h4>
           <ul className="tip-list s-help-list">
-            <li><span><strong>حرکت:</strong> W / ↑ جلو، S / ↓ عقب، A / D چپ و راست (نسبت به دوربین).</span></li>
+            <li><span><strong>حرکت:</strong> W / ↑ جلو، S / ↓ عقب، A / D چپ و راست (نسبت به جهت دید دوربین).</span></li>
+            <li><span><strong>چرخش دید ۳۶۰ درجه:</strong> Q و E دوربین را می‌چرخانند؛ کشیدن با دکمهٔ راست ماوس، بردن نشانه به لبه‌های صفحه یا کشیدن انگشت روی صحنه (موبایل) هم دوربین را می‌چرخاند تا پشت سر را ببینی.</span></li>
             <li><span><strong>نشانه‌گیری و شلیک:</strong> ماوس را روی دشمن یا کندو ببر و کلیک چپ را نگه دار؛ یا Space را نگه دار. نشانه‌گیری به هدف نزدیک نشانه قفل می‌شود.</span></li>
             <li><span><strong>دَش:</strong> Shift (یا دکمهٔ دَش) یک حرکت سریع با ۰٫۲ ثانیه مصونیت است؛ ۱٫۶ ثانیه زمان بازیابی دارد.</span></li>
             <li><span><strong>موبایل:</strong> اهرمک سمت چپ حرکت، دکمهٔ بزرگ سمت راست شلیک خودکار و دکمهٔ کوچک‌تر دَش است.</span></li>
@@ -193,7 +236,7 @@ function AliensHelpModal({ onClose }) {
 
       <h4 className="modal-section-title"><Sun size={14} /> نشانه‌های روی صفحه</h4>
       <p className="s-help-text">
-        <b>رادار</b> در گوشهٔ بالا-راست، کندوها (بنفش)، دشمنان معمولی، غول‌سنگی‌ها (نارنجی) و غول‌های اصلی (قرمز) را نشان می‌دهد.
+        <b>رادار</b> در گوشهٔ بالا-راست با جهت دید می‌چرخد (جلوِ دید همیشه بالای آن است) و کندوها (بنفش)، دشمنان معمولی، غول‌سنگی‌ها (نارنجی) و غول‌های اصلی (قرمز) را نشان می‌دهد.
         <b> پنل اهداف</b> در بالا-چپ وضعیت هر سه کندو و جان آن‌ها را می‌گوید. <b>نوار جان غول</b> بالای صفحه جان ملکه یا سالار را نشان می‌دهد.
         با کشتن پشت‌سرهم دشمنان در کمتر از ۴٫۶ ثانیه، ضریب امتیاز تا ×۸ بالا می‌رود؛ گوی‌های آبی ۹ ثانیه شلیک سریع می‌دهند،
         گوی‌های سبز ۱۶ واحد جان می‌دهند و گوی‌های طلایی امتیاز اضافه دارند. در پایان نبرد، هرچه سریع‌تر و با جان بیشتری پیروز شوی، ستارهٔ بیشتری می‌گیری!
@@ -208,7 +251,7 @@ function AliensHelpModal({ onClose }) {
 /* ============================================================
    مودال پایان
 ============================================================ */
-function AliensEndModal({ stats, onRestart, onExit }) {
+function AliensEndModal({ stats, planet, onRestart, onChangePlanet, onExit }) {
   const { score, kills, maxChain, time, stars, victory, best, isRecord, hivesDestroyed, hp } = stats;
   const rank = victory
     ? stars === 3
@@ -259,6 +302,7 @@ function AliensEndModal({ stats, onRestart, onExit }) {
             <span className="chip gold"><Trophy size={12} /> بهترین رکورد شما: <b>{toFa(Math.max(best, score))}</b></span>
             <span className="chip"><Clock size={12} /> زمان نبرد: <b>{formatClock(Math.round(time))}</b></span>
             <span className="chip"><Heart size={12} /> جان باقی‌مانده: <b>{toFa(Math.round(hp))}٪</b></span>
+            {planet && <span className="chip"><Globe2 size={12} /> میدان نبرد: <b>{planet.fa}</b></span>}
             <span className="chip"><Info size={12} /> {victory ? 'سیاره آزاد شد!' : 'در میدان نبرد زمین خوردی'}</span>
           </div>
         </div>
@@ -268,6 +312,7 @@ function AliensEndModal({ stats, onRestart, onExit }) {
             <RotateCcw size={17} />
             نبرد دوباره
           </button>
+          {onChangePlanet && <button type="button" className="btn btn-ghost" onClick={onChangePlanet}>تغییر سیاره</button>}
           {onExit && <button type="button" className="btn btn-ghost" onClick={onExit}>بازگشت به رصدخانه</button>}
         </div>
       </Modal>
@@ -352,15 +397,16 @@ function Radar({ radar }) {
   const R = 52;
   const dots = [];
   if (radar) {
+    // dz مثبت = جلوِ دوربین؛ روی رادار رو به بالا رسم می‌شود
     radar.hives.forEach((h, i) => {
       const x = clamp(h.dx, -0.98, 0.98) * R;
-      const y = clamp(h.dz, -0.98, 0.98) * R;
+      const y = -clamp(h.dz, -0.98, 0.98) * R;
       dots.push(<circle key={`h${i}`} cx={x} cy={y} r="5.2" className="al-radar__hive" />);
       dots.push(<circle key={`hri${i}`} cx={x} cy={y} r="8" className="al-radar__hiveRing" />);
     });
     radar.enemies.forEach((e, i) => {
       const x = clamp(e.dx, -0.98, 0.98) * R;
-      const y = clamp(e.dz, -0.98, 0.98) * R;
+      const y = -clamp(e.dz, -0.98, 0.98) * R;
       dots.push(<circle key={`e${i}`} cx={x} cy={y} r={e.k === 'boss' ? 4.4 : e.k === 'brute' ? 3.2 : 2.2} className={`al-radar__dot al-radar__dot--${e.k}`} />);
       if (e.k === 'boss') dots.push(<circle key={`eb${i}`} cx={x} cy={y} r="7" className="al-radar__bossRing" />);
     });
@@ -375,11 +421,12 @@ function Radar({ radar }) {
         <line x1="-52" y1="0" x2="52" y2="0" className="al-radar__cross" />
         <line x1="0" y1="-52" x2="0" y2="52" className="al-radar__cross" />
         <path d="M-52 0 A52 52 0 0 1 52 0" className="al-radar__north" />
+        <path d="M0 0 L-47 -41 A60 60 0 0 1 47 -41 Z" className="al-radar__cone" />
         {dots}
-        {/* بازیکن */}
+        {/* بازیکن؛ همیشه رو به بالا (جهت دید) */}
         <polygon points="0,-6 4.4,5 0,2.4 -4.4,5" className="al-radar__player" />
       </svg>
-      <span className="al-radar__lbl">رادار</span>
+      <span className="al-radar__lbl">میدان دید</span>
     </div>
   );
 }
@@ -396,6 +443,7 @@ export default function AliensGame({ onExit }) {
   const [sceneReady, setSceneReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
   const [phase, setPhase] = useState('start'); // start | playing | ended
+  const [planetId, setPlanetId] = useState('mars');
   const [snap, setSnap] = useState({
     hp: 100,
     maxHp: 100,
@@ -528,6 +576,7 @@ export default function AliensGame({ onExit }) {
       keysRef.current = { up: false, down: false, left: false, right: false, space: false };
       joyRef.current = { x: 0, y: 0 };
       fireTouchRef.current = false;
+      apiRef.current?.setLookInput(0);
       setPhase('ended');
       clearTimeout(bannerTimerRef.current);
       setBanner(null);
@@ -596,9 +645,11 @@ export default function AliensGame({ onExit }) {
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
+    setSceneReady(false);
     let sceneApi = null;
     try {
       sceneApi = createAliensScene(container, {
+        planetId,
         onHiveDestroyed: (d) => cbRef.current.onHiveDestroyed(d),
         onBossSpawn: (d) => cbRef.current.onBossSpawn(d),
         onKill: (d) => cbRef.current.onKill(d),
@@ -621,7 +672,7 @@ export default function AliensGame({ onExit }) {
       if (import.meta.env.DEV) delete window.__aliensApi;
       sceneApi.dispose();
     };
-  }, []);
+  }, [planetId]);
 
   useEffect(
     () => () => {
@@ -652,8 +703,8 @@ export default function AliensGame({ onExit }) {
       api.setAutoAim(touchUI);
       api.startMission();
     }
-    showToast('نبرد آغاز شد — سه کندوی بیگانه را پیدا و نابود کن!', 'info', 2800);
-  }, [touchUI, showToast]);
+    showToast(`نبرد در ${PLANET_BY_ID[planetId]?.fa || 'مریخ'} آغاز شد — سه کندوی بیگانه را پیدا و نابود کن!`, 'info', 2800);
+  }, [touchUI, showToast, planetId]);
 
   const handleReset = useCallback(() => {
     if (phase !== 'playing') return;
@@ -679,6 +730,11 @@ export default function AliensGame({ onExit }) {
     apiRef.current?.setFire(keysRef.current.space || fireTouchRef.current);
   }, []);
 
+  const syncLook = useCallback(() => {
+    const k = keysRef.current;
+    apiRef.current?.setLookInput((k.e ? 1 : 0) - (k.q ? 1 : 0));
+  }, []);
+
   useEffect(() => {
     if (phase !== 'playing') return undefined;
     const down = (e) => {
@@ -691,6 +747,8 @@ export default function AliensGame({ onExit }) {
       else if (code === 'KeyD' || code === 'ArrowRight') { if (!k.right) { k.right = true; syncMove(); } }
       else if (code === 'Space') { if (!k.space) { k.space = true; syncFire(); } }
       else if (code === 'ShiftLeft' || code === 'ShiftRight') { if (!e.repeat) apiRef.current?.requestDash(); }
+      else if (code === 'KeyQ') { if (!k.q) { k.q = true; syncLook(); } }
+      else if (code === 'KeyE') { if (!k.e) { k.e = true; syncLook(); } }
       else handled = false;
       if (handled) e.preventDefault();
     };
@@ -702,6 +760,8 @@ export default function AliensGame({ onExit }) {
       else if (code === 'KeyA' || code === 'ArrowLeft') { if (k.left) { k.left = false; syncMove(); } }
       else if (code === 'KeyD' || code === 'ArrowRight') { if (k.right) { k.right = false; syncMove(); } }
       else if (code === 'Space') { if (k.space) { k.space = false; syncFire(); } }
+      else if (code === 'KeyQ') { if (k.q) { k.q = false; syncLook(); } }
+      else if (code === 'KeyE') { if (k.e) { k.e = false; syncLook(); } }
     };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
@@ -709,7 +769,7 @@ export default function AliensGame({ onExit }) {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, [phase, syncMove, syncFire]);
+  }, [phase, syncMove, syncFire, syncLook]);
 
   useEffect(() => {
     if (phase !== 'playing') {
@@ -718,6 +778,7 @@ export default function AliensGame({ onExit }) {
       fireTouchRef.current = false;
       apiRef.current?.setMove(0, 0);
       apiRef.current?.setFire(false);
+      apiRef.current?.setLookInput(0);
     }
   }, [phase]);
 
@@ -787,6 +848,10 @@ export default function AliensGame({ onExit }) {
         {phase === 'playing' && (
           <>
             <StatChip tone="gold" icon={<Star size={13} />} label="امتیاز" value={toFa(snap.score)} />
+            <span className="chip al-planet-chip" title="سیارهٔ میدان نبرد" style={{ '--pc': (PLANET_BY_ID[planetId] || BATTLE_PLANETS[0]).color }}>
+              <Globe2 size={12} />
+              <span>{(PLANET_BY_ID[planetId] || BATTLE_PLANETS[0]).fa}</span>
+            </span>
             {snap.chain > 1 && <StatChip tone="gold" icon={<Flame size={13} />} label="ضریب" value={`×${toFa(snap.chain)}`} />}
             {snap.overcharge > 0 && <StatChip tone="cyan" icon={<Zap size={13} />} label="شلیک سریع" value={`${toFa(Math.ceil(snap.overcharge))} ثانیه`} />}
             <span className={`chip al-sky-chip ${snap.dayK > 0.5 ? 'gold' : 'violet'}`} title="چرخهٔ شب و روز سیاره">
@@ -913,7 +978,8 @@ export default function AliensGame({ onExit }) {
 
             {!touchUI && (
               <div className="rv-keys al-keys">
-                <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> حرکت آزاد</span>
+                <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> حرکت</span>
+                <span><kbd>Q</kbd><kbd>E</kbd> یا <kbd>کشیدن راست</kbd> چرخش دید</span>
                 <span><kbd>ماوس</kbd> نشانه</span>
                 <span><kbd>Space</kbd> شلیک</span>
                 <span><kbd>Shift</kbd> دَش</span>
@@ -983,8 +1049,21 @@ export default function AliensGame({ onExit }) {
       </div>
 
       {/* مودال‌ها */}
-      {phase === 'start' && <AliensStartModal onStart={startMission} onExit={onExit} />}
-      {phase === 'ended' && endStats && <AliensEndModal stats={endStats} onRestart={startMission} onExit={onExit} />}
+      {phase === 'start' && (
+        <AliensStartModal onStart={startMission} onExit={onExit} planetId={planetId} setPlanetId={setPlanetId} />
+      )}
+      {phase === 'ended' && endStats && (
+        <AliensEndModal
+          stats={endStats}
+          planet={PLANET_BY_ID[planetId]}
+          onRestart={startMission}
+          onChangePlanet={() => {
+            setEndStats(null);
+            setPhase('start');
+          }}
+          onExit={onExit}
+        />
+      )}
       {helpOpen && <AliensHelpModal onClose={() => setHelpOpen(false)} />}
       {toast && <Toast key={toast.id} toast={toast} />}
     </div>

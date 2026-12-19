@@ -506,3 +506,158 @@
     width: 194px;
   }
 }
+
+/* ---------- راهنمای گام‌به‌گام، دانشنامه و راهنمای سریع ---------- */
+.bh-steps {
+  margin: 10px 0 12px;
+  padding: 0;
+  list-style: none;
+  counter-reset: bhstep;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.bh-steps li {
+  counter-increment: bhstep;
+  position: relative;
+  padding: 8px 12px 8px 42px;
+  border-radius: 12px;
+  background: rgba(6, 10, 26, 0.5);
+  border: 1px solid rgba(255, 190, 110, 0.16);
+  font-size: 12px;
+  line-height: 1.85;
+  color: var(--ink-dim);
+}
+.bh-steps li::before {
+  content: counter(bhstep, persian);
+  position: absolute;
+  left: 11px;
+  top: 8px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--gold-soft);
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 700;
+}
+.bh-steps b {
+  color: var(--ink);
+}
+
+.bh-encyclopedia {
+  list-style: none;
+  margin: 10px 0 4px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  counter-reset: bhenc;
+}
+.bh-encyclopedia li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(6, 10, 26, 0.5);
+  border: 1px solid rgba(150, 178, 255, 0.1);
+}
+.bh-encyclopedia li > span {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 190, 110, 0.14);
+  border: 1px solid rgba(255, 190, 110, 0.28);
+  color: var(--gold);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.bh-encyclopedia p {
+  font-size: 12.5px;
+  line-height: 1.9;
+  color: var(--ink-dim);
+}
+
+.bh-onboarding {
+  position: absolute;
+  top: 12px;
+  inset-inline-start: 14px;
+  z-index: 13;
+  width: min(350px, calc(100% - 28px));
+  padding: 10px 12px 11px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(24, 18, 44, 0.92), rgba(8, 8, 20, 0.94));
+  border: 1px solid rgba(255, 190, 110, 0.36);
+  box-shadow: var(--shadow-1);
+  animation: popIn 0.35s var(--ease-out) both;
+}
+.bh-onboarding__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+.bh-onboarding__head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--gold);
+  font-size: 12.5px;
+}
+.bh-onboarding__head button {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(6, 10, 26, 0.6);
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+.bh-onboarding ol {
+  margin: 0;
+  padding-inline-start: 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bh-onboarding li {
+  font-size: 11.5px;
+  line-height: 1.8;
+  color: var(--ink-dim);
+}
+.bh-onboarding b {
+  color: var(--ink);
+}
+.bh-gauge__hint {
+  font-size: 10px;
+  line-height: 1.7;
+  color: var(--ink-faint);
+  margin-top: -1px;
+}
+@media (max-width: 640px) {
+  .bh-onboarding {
+    top: 8px;
+    inset-inline-start: 8px;
+    width: calc(100% - 16px);
+    padding: 8px 10px 9px;
+  }
+  .bh-onboarding li {
+    font-size: 10.5px;
+    line-height: 1.7;
+  }
+  .bh-steps li {
+    padding: 7px 10px 7px 38px;
+    font-size: 11px;
+  }
+  .bh-encyclopedia p {
+    font-size: 11.5px;
+  }
+}

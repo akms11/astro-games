@@ -90,7 +90,7 @@ export function getAllBest() {
       medium: getBest('meteor', 'medium'),
       hard: getBest('meteor', 'hard'),
     },
-    rover: Math.max(...ROVER_MISSIONS.map((m) => getBest('rover', m.id))),
+    rover: Math.max(...ROVER_MISSIONS.map((m) => getBest('rover', m))),
     saturn: Math.max(getBest('saturn', 'endless'), getBest('saturn', 'short'), getBest('saturn', 'long')),
     aliens: getBest('aliens', 'default'),
     blackhole: getBest('blackhole', 'default'),
@@ -102,5 +102,8 @@ export function getAllBest() {
       getBest('constellation', 'hard:8'),
       getBest('constellation', 'hard:13')
     ),
+    skydome: getBest('skydome', 'quiz'),
+    navigation: getBest('navigation', 'default'),
+    geocentric: getBest('geocentric', 'default'),
   };
 }

@@ -1,5 +1,6 @@
 import React from 'react';
 import { toFa } from '../utils/format.js';
+import { epicyclePosition } from '../games/geocentric/geocentricData.js';
 
 /* ---------- نشان برند (اوریِری کوچک) ---------- */
 
@@ -779,6 +780,181 @@ export function BlackholePreview() {
         <circle cx="27" cy="6" r="3.4" fill="#6fe4ff" />
         <path d="M0 8 L-10 6 L-10 12 L1 12 Z" fill="#6fe4ff" opacity="0.7" className="bhp-flame" />
       </g>
+    </svg>
+  );
+}
+
+/* ---------- پیش‌نمایش چرخ آسمان ---------- */
+export function SkydomePreview() {
+  const skyStars = [[24, 24, 1], [58, 42, 0.8], [88, 18, 1.1], [122, 52, 0.8], [154, 22, 1], [198, 34, 0.8], [232, 14, 1.1], [270, 40, 0.8], [306, 20, 1], [334, 54, 0.8], [44, 86, 0.8], [96, 102, 0.9], [142, 78, 0.7], [298, 88, 0.8], [330, 110, 0.7], [286, 126, 0.9], [118, 120, 0.7]];
+  const mw = [[70, 44], [76, 50], [82, 56], [88, 62], [94, 68], [100, 74], [106, 80], [112, 86], [118, 92], [124, 98], [130, 104], [136, 110], [66, 52], [78, 60], [90, 68], [102, 76], [114, 84], [126, 92], [138, 100], [150, 108], [156, 116]];
+  return (
+    <svg className="pv-svg" viewBox="0 0 360 184" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="skp-bg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#040a22" />
+          <stop offset="58%" stopColor="#0a1a44" />
+          <stop offset="100%" stopColor="#163266" />
+        </linearGradient>
+        <radialGradient id="skp-sun" cx="40%" cy="40%" r="65%">
+          <stop offset="0%" stopColor="#fff9d8" />
+          <stop offset="45%" stopColor="#ffd166" />
+          <stop offset="100%" stopColor="#ff9436" />
+        </radialGradient>
+        <radialGradient id="skp-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="rgba(255,200,100,.6)" />
+          <stop offset="100%" stopColor="rgba(255,200,100,0)" />
+        </radialGradient>
+        <radialGradient id="skp-moon" cx="38%" cy="34%" r="70%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="60%" stopColor="#e9ecf6" />
+          <stop offset="100%" stopColor="#aab6d6" />
+        </radialGradient>
+        <radialGradient id="skp-mw" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="rgba(160,190,255,.32)" />
+          <stop offset="100%" stopColor="rgba(120,150,255,0)" />
+        </radialGradient>
+      </defs>
+      <rect width="360" height="184" fill="url(#skp-bg)" />
+      {skyStars.map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill="#e6efff" className="pv-tw" style={{ animationDelay: `${i * 0.27}s` }} />
+      ))}
+      {/* نوار راه شیری */}
+      <ellipse cx="112" cy="80" rx="34" ry="66" fill="url(#skp-mw)" transform="rotate(36 112 80)" />
+      {mw.map(([x, y], i) => (
+        <circle key={`m${i}`} cx={x} cy={y} r={i % 4 === 0 ? 1.2 : 0.8} fill="#cfe0ff" opacity="0.8" />
+      ))}
+      {/* افق و تپه */}
+      <path d="M0 146 Q 60 132 120 144 T 250 142 T 360 146 L 360 184 L 0 184 Z" fill="#040814" />
+      <line x1="0" y1="146" x2="360" y2="146" stroke="rgba(111,214,255,.35)" strokeWidth="1" />
+      {/* مسیر طلوع تا غروب */}
+      <path d="M74 144 Q 180 14 288 144" fill="none" stroke="rgba(255,209,102,.38)" strokeWidth="1.4" strokeDasharray="4 5" />
+      {/* خورشید در شرق */}
+      <circle cx="76" cy="132" r="34" fill="url(#skp-glow)" />
+      <circle cx="76" cy="130" r="13" fill="url(#skp-sun)" className="pv-pulse" />
+      {/* ماه در غرب */}
+      <circle cx="284" cy="112" r="17" fill="url(#skp-moon)" />
+      <circle cx="284" cy="112" r="24" fill="none" stroke="rgba(200,215,255,.25)" strokeWidth="1" />
+      {/* سیارات */}
+      <circle cx="168" cy="64" r="5" fill="#f4d998" />
+      <circle cx="168" cy="64" r="9" fill="rgba(255,220,140,.28)" />
+      <circle cx="212" cy="96" r="4" fill="#ff8a5c" />
+      <circle cx="212" cy="96" r="7.5" fill="rgba(255,140,90,.25)" />
+      <circle cx="134" cy="106" r="4.6" fill="#f0d6b0" />
+      <circle cx="134" cy="106" r="9" fill="rgba(240,214,176,.22)" />
+      {/* نشانه‌های شرق و غرب */}
+      <g fontFamily="var(--font-body)" fontSize="11" fontWeight="700" textAnchor="middle">
+        <rect x="26" y="152" width="42" height="20" rx="10" fill="rgba(8,14,36,.75)" stroke="rgba(111,214,255,.45)" />
+        <text x="47" y="166" fill="#9fe0ff">شرق</text>
+        <rect x="288" y="152" width="42" height="20" rx="10" fill="rgba(8,14,36,.75)" stroke="rgba(255,154,107,.45)" />
+        <text x="309" y="166" fill="#ffbe9c">غرب</text>
+      </g>
+      {/* فلش حرکت */}
+      <path d="M112 70 Q 170 32 236 58" fill="none" stroke="rgba(255,255,255,.45)" strokeWidth="1.3" markerEnd="" />
+      <path d="M234 52 L 244 60 L 232 64 Z" fill="rgba(255,255,255,.55)" />
+    </svg>
+  );
+}
+
+/* ---------- پیش‌نمایش قطب‌نمای آسمان ---------- */
+export function NavigationPreview() {
+  const dipper = [[104, 42], [130, 54], [120, 78], [92, 68], [78, 42], [58, 46], [38, 56]];
+  return (
+    <svg className="pv-svg" viewBox="0 0 360 184" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="nvp-bg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#091230" />
+          <stop offset="100%" stopColor="#10254b" />
+        </linearGradient>
+        <radialGradient id="nvp-moon" cx="36%" cy="32%" r="72%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="58%" stopColor="#f2efe6" />
+          <stop offset="100%" stopColor="#c3c0b6" />
+        </radialGradient>
+        <radialGradient id="nvp-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="rgba(255,225,150,.75)" />
+          <stop offset="50%" stopColor="rgba(255,200,110,.22)" />
+          <stop offset="100%" stopColor="rgba(255,200,110,0)" />
+        </radialGradient>
+        <mask id="nvp-mask-r">
+          <rect x="0" y="0" width="360" height="184" fill="#fff" />
+          <circle cx="106" cy="76" r="30" fill="#000" />
+        </mask>
+      </defs>
+      <rect width="360" height="184" fill="url(#nvp-bg)" />
+      {[[20, 20, 1], [300, 26, 1], [330, 70, 0.8], [44, 140, 0.8], [250, 150, 0.8], [180, 154, 0.9], [336, 150, 0.7], [160, 22, 0.8]].map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill="#dfe8ff" className="pv-tw" style={{ animationDelay: `${i * 0.3}s` }} />
+      ))}
+      {/* هلال ماه با سمت روشن راست */}
+      <circle cx="124" cy="76" r="50" fill="url(#nvp-glow)" opacity="0.65" />
+      <circle cx="124" cy="76" r="32" fill="url(#nvp-moon)" mask="url(#nvp-mask-r)" />
+      <circle cx="124" cy="76" r="35" fill="none" stroke="rgba(190,210,255,.18)" strokeDasharray="3 4" />
+      <path d="M160 76 L 216 76" stroke="#ffd166" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M220 76 L 208 69 L 208 83 Z" fill="#ffd166" />
+      <text x="190" y="60" textAnchor="middle" fontFamily="var(--font-body)" fontSize="10.5" fontWeight="700" fill="#ffd166">سمت روشن</text>
+      {/* ملاقهٔ دب اکبر → ستارهٔ قطبی */}
+      <g>
+        {[[0,1],[1,2],[2,3],[3,0],[0,4],[4,5],[5,6]].map(([a, b], i) => (
+          <line key={i} x1={dipper[a][0]} y1={dipper[a][1]} x2={dipper[b][0]} y2={dipper[b][1]} stroke="rgba(150,190,255,.5)" strokeWidth="1.4" />
+        ))}
+        {dipper.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i < 4 ? 2.8 : 2.3} fill="#ffffff" />)}
+        <line x1="130" y1="54" x2="284" y2="118" stroke="#ffd166" strokeWidth="1.5" strokeDasharray="5 4" />
+        <circle cx="284" cy="126" r="22" fill="url(#nvp-glow)" />
+        <circle cx="284" cy="126" r="4.2" fill="#fff7da" />
+        <text x="284" y="150" textAnchor="middle" fontFamily="var(--font-body)" fontSize="10" fontWeight="700" fill="#ffe2a0">قطبی</text>
+      </g>
+      {/* قطب‌نما */}
+      <g transform="translate(312 162)">
+        <circle r="17" fill="rgba(8,14,36,.78)" stroke="rgba(111,214,255,.4)" />
+        <polygon points="0,-11 4,2 0,0 -4,2" fill="#ff8a6b" />
+        <polygon points="0,11 4,-2 0,0 -4,-2" fill="#9fb7e8" />
+        <text x="0" y="-20" textAnchor="middle" fontFamily="var(--font-body)" fontSize="8.5" fill="#cfe0ff">شمال</text>
+      </g>
+    </svg>
+  );
+}
+
+/* ---------- پیش‌نمایش فلک بطلمیوس ---------- */
+export function GeocentricPreview() {
+  return (
+    <svg className="pv-svg" viewBox="0 0 360 184" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="gcp-bg" cx="50%" cy="50%" r="70%">
+          <stop offset="0%" stopColor="#0e1c46" />
+          <stop offset="100%" stopColor="#040712" />
+        </radialGradient>
+        <linearGradient id="gcp-trace" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ffe0a0" />
+          <stop offset="50%" stopColor="#ff8a5c" />
+          <stop offset="100%" stopColor="#ffd166" />
+        </linearGradient>
+        <radialGradient id="gcp-earth" cx="36%" cy="34%" r="70%">
+          <stop offset="0%" stopColor="#bfe9ff" />
+          <stop offset="40%" stopColor="#3d9be0" />
+          <stop offset="100%" stopColor="#0d2c58" />
+        </radialGradient>
+      </defs>
+      <rect width="360" height="184" fill="url(#gcp-bg)" />
+      {[[22, 26, 1], [70, 16, 0.8], [302, 28, 1], [336, 82, 0.8], [318, 156, 0.9], [40, 150, 0.8], [86, 168, 0.7], [262, 12, 0.8], [14, 92, 0.8]].map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill="#dfe8ff" className="pv-tw" style={{ animationDelay: `${i * 0.32}s` }} />
+      ))}
+      {/* فلک حامل */}
+      <ellipse cx="180" cy="90" rx="39" ry="31" fill="none" stroke="rgba(170,195,255,.32)" strokeWidth="1.1" strokeDasharray="5 5" />
+      {/* مسیر حلقه‌ای یک دور کامل */}
+      <polyline points="199.2,90.0 199.4,91.2 199.9,92.4 200.6,93.5 201.7,94.6 202.9,95.5 204.5,96.2 206.2,96.7 208.2,97.1 210.2,97.2 212.4,97.0 214.6,96.7 216.9,96.0 219.1,95.1 221.2,94.0 223.3,92.5 225.1,90.9 226.8,89.0 228.3,87.0 229.5,84.7 230.4,82.3 231.1,79.8 231.3,77.2 231.3,74.5 230.8,71.8 230.1,69.1 228.9,66.5 227.5,63.9 225.7,61.5 223.6,59.2 221.2,57.0 218.5,55.1 215.7,53.5 212.6,52.0 209.4,50.8 206.1,49.9 202.8,49.3 199.4,49.0 196.1,48.9 192.8,49.2 189.6,49.6 186.6,50.4 183.8,51.3 181.2,52.5 178.9,53.9 176.8,55.4 175.1,57.0 173.6,58.7 172.5,60.5 171.7,62.3 171.2,64.1 171.0,65.8 171.2,67.5 171.6,69.0 172.3,70.4 173.2,71.6 174.3,72.7 175.6,73.5 177.0,74.1 178.5,74.5 180.0,74.6 181.5,74.5 183.0,74.1 184.4,73.5 185.7,72.7 186.8,71.6 187.7,70.4 188.4,69.0 188.8,67.5 189.0,65.8 188.8,64.1 188.3,62.3 187.5,60.5 186.4,58.7 184.9,57.0 183.2,55.4 181.1,53.9 178.8,52.5 176.2,51.3 173.4,50.4 170.4,49.6 167.2,49.2 163.9,48.9 160.6,49.0 157.2,49.3 153.9,49.9 150.6,50.8 147.4,52.0 144.3,53.5 141.5,55.1 138.8,57.0 136.4,59.2 134.3,61.5 132.5,63.9 131.1,66.5 129.9,69.1 129.2,71.8 128.7,74.5 128.7,77.2 128.9,79.8 129.6,82.3 130.5,84.7 131.7,87.0 133.2,89.0 134.9,90.9 136.7,92.5 138.8,94.0 140.9,95.1 143.1,96.0 145.4,96.7 147.6,97.0 149.8,97.2 151.8,97.1 153.8,96.7 155.5,96.2 157.1,95.5 158.3,94.6 159.4,93.5 160.1,92.4 160.6,91.2 160.8,90.0 160.6,88.8 160.1,87.6 159.4,86.5 158.3,85.4 157.1,84.5 155.5,83.8 153.8,83.3 151.8,82.9 149.8,82.8 147.6,83.0 145.4,83.3 143.1,84.0 140.9,84.9 138.8,86.0 136.7,87.5 134.9,89.1 133.2,91.0 131.7,93.0 130.5,95.3 129.6,97.7 128.9,100.2 128.7,102.8 128.7,105.5 129.2,108.2 129.9,110.9 131.1,113.5 132.5,116.1 134.3,118.5 136.4,120.8 138.8,123.0 141.5,124.9 144.3,126.5 147.4,128.0 150.6,129.2 153.9,130.1 157.2,130.7 160.6,131.0 163.9,131.1 167.2,130.8 170.4,130.4 173.4,129.6 176.2,128.7 178.8,127.5 181.1,126.1 183.2,124.6 184.9,123.0 186.4,121.3 187.5,119.5 188.3,117.7 188.8,115.9 189.0,114.2 188.8,112.5 188.4,111.0 187.7,109.6 186.8,108.4 185.7,107.3 184.4,106.5 183.0,105.9 181.5,105.5 180.0,105.4 178.5,105.5 177.0,105.9 175.6,106.5 174.3,107.3 173.2,108.4 172.3,109.6 171.6,111.0 171.2,112.5 171.0,114.2 171.2,115.9 171.7,117.7 172.5,119.5 173.6,121.3 175.1,123.0 176.8,124.6 178.9,126.1 181.2,127.5 183.8,128.7 186.6,129.6 189.6,130.4 192.8,130.8 196.1,131.1 199.4,131.0 202.8,130.7 206.1,130.1 209.4,129.2 212.6,128.0 215.7,126.5 218.5,124.9 221.2,123.0 223.6,120.8 225.7,118.5 227.5,116.1 228.9,113.5 230.1,110.9 230.8,108.2 231.3,105.5 231.3,102.8 231.1,100.2 230.4,97.7 229.5,95.3 228.3,93.0 226.8,91.0 225.1,89.1 223.3,87.5 221.2,86.0 219.1,84.9 216.9,84.0 214.6,83.3 212.4,83.0 210.2,82.8 208.2,82.9 206.2,83.3 204.5,83.8 202.9,84.5 201.7,85.4 200.6,86.5 199.9,87.6 199.4,88.8 199.2,90.0" fill="none" stroke="url(#gcp-trace)" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" opacity="0.92" />
+      {/* زمین */}
+      <circle cx="180" cy="90" r="17" fill="rgba(111,214,255,.18)" className="pv-pulse-slow" />
+      <circle cx="180" cy="90" r="10.5" fill="url(#gcp-earth)" />
+      <path d="M173 86 q 5 -4 9 0 q 4 3 -1 6 q -6 2 -8 -6 Z" fill="rgba(95,200,140,.65)" />
+      {/* فلک تدویر نمونه */}
+      <circle cx="218" cy="70" r="14" fill="none" stroke="rgba(255,209,102,.62)" strokeWidth="1.3" />
+      <line x1="180" y1="90" x2="218" y2="70" stroke="rgba(180,200,255,.28)" strokeDasharray="3 4" />
+      <line x1="180" y1="90" x2="231" y2="62" stroke="rgba(255,170,110,.45)" strokeWidth="1.2" />
+      <circle cx="218" cy="70" r="2.6" fill="#ffd166" />
+      <circle cx="231" cy="62" r="5.5" fill="rgba(255,140,90,.3)" />
+      <circle cx="231" cy="62" r="3.4" fill="#ffb08a" />
+      <text x="180" y="112" textAnchor="middle" fontFamily="var(--font-body)" fontSize="9.5" fontWeight="700" fill="#cfe8ff">زمین</text>
+      <text x="56" y="164" fontFamily="var(--font-body)" fontSize="9.5" fill="rgba(190,210,255,.68)">مسیر یک دور کامل · حلقه‌های رجعت</text>
     </svg>
   );
 }
