@@ -1,6 +1,7 @@
 // موتور دوبعدی خط‌نگار آسمان: آسمان پرستاره، ستاره‌های درخشان، خط‌های نورانی و کشیدن خط بین ستاره‌ها
 
 import { mulberry32 } from '../../utils/noise.js';
+import { drawMythFigure } from './mythFigures.js';
 
 export function createStarCanvas(canvas, container, callbacks = {}) {
   const ctx = canvas.getContext('2d');
@@ -11,6 +12,8 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
   let guide = false;
   let found = new Map(); // edgeId → timestamp
   let completed = false;
+  let completedAt = 0;
+  let pickedKey = null;
   let drag = null; // { pointerId, from, x, y, hover }
   let hoverKey = null;
   let wrongFlash = null; // { a, b, t0 }
@@ -98,6 +101,8 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
       /* بی‌صدا */
     }
     drag = { pointerId: e.pointerId, from: key, x, y, hover: null };
+    pickedKey = key;
+    if (callbacks.onStarPick) callbacks.onStarPick(key);
     hoverKey = null;
     canvas.style.cursor = 'grabbing';
   }
@@ -192,6 +197,10 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
     halo.addColorStop(1, 'rgba(80, 110, 230, 0)');
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, w, h);
+
+    // تصویر اساطیری صورت فلکی، پس از کامل‌شدن و پشت ستاره‌ها
+    const mythK = completed ? clamp01((now - completedAt) / 700) : 0;
+    if (mythK > 0) drawMythFigure(ctx, level.id, layout.cx, layout.cy, layout.S, mythK);
 
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -388,6 +397,46 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
       }
     }
 
+    // نام ستاره‌های نام‌دار کنار هر ستاره
+    if (level.starNames) {
+      const fs = Math.max(10, Math.min(13.5, 11.5 * scaleK));
+      ctx.save();
+      ctx.direction = 'rtl';
+      ctx.font = `700 ${fs}px "Vazirmatn Variable", "Vazirmatn", Tahoma, sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(2, 5, 16, 0.95)';
+      ctx.shadowBlur = 5;
+      for (const s of level.stars) {
+        const fa = level.starNames[s.key];
+        if (!fa) continue;
+        const p = starPos(s.key);
+        const tw = ctx.measureText(fa).width;
+        const rightSide = p.x + 11 * scaleK + tw < layout.cx + layout.S * 0.53;
+        const lx = rightSide ? p.x + 11 * scaleK : p.x - 11 * scaleK;
+        const ly = p.y < layout.cy - layout.S * 0.4 ? p.y + 15 * scaleK : p.y - 13 * scaleK;
+        ctx.textAlign = rightSide ? 'left' : 'right';
+        ctx.fillStyle = completed ? 'rgba(255, 238, 195, 0.96)' : 'rgba(208, 226, 255, 0.88)';
+        ctx.fillText(fa, lx, ly);
+      }
+      ctx.restore();
+    }
+
+    // حلقهٔ ستارهٔ انتخاب‌شده (نمایش اطلاعات ستاره)
+    if (pickedKey && level.starByKey[pickedKey] && !completed) {
+      const p = starPos(pickedKey);
+      const pulse = 1 + 0.12 * Math.sin(t * 3.2);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 209, 102, 0.9)';
+      ctx.shadowColor = 'rgba(255, 209, 102, 0.8)';
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 17 * scaleK * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     raf = requestAnimationFrame(draw);
   }
 
@@ -419,6 +468,8 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
       drag = null;
       hoverKey = null;
       wrongFlash = null;
+      completedAt = 0;
+      pickedKey = null;
       buildBg();
       canvas.style.cursor = 'default';
     },
@@ -429,7 +480,13 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
       guide = !!v;
     },
     setCompleted(v) {
-      completed = !!v;
+      const next = !!v;
+      if (next && !completed) completedAt = performance.now();
+      if (!next) completedAt = 0;
+      completed = next;
+    },
+    setPicked(key) {
+      pickedKey = key || null;
     },
     flashWrong(a, b) {
       wrongFlash = { a, b, t0: performance.now() };

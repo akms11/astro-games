@@ -837,3 +837,42 @@ body.z-dragging * {
     padding-block: 6px;
   }
 }
+
+/* ---------- ماه شمسی هر برج و نکتهٔ ویژه ---------- */
+.z-card__month {
+  margin-top: 3px;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--zc, var(--gold)) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--zc, var(--gold)) 36%, transparent);
+  color: var(--zc, var(--gold));
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.z-info__special {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--ic, var(--gold)) 11%, rgba(6, 10, 26, 0.55));
+  border: 1px solid color-mix(in srgb, var(--ic, var(--gold)) 32%, transparent);
+  color: var(--ink-dim);
+  font-size: 12px;
+  line-height: 1.9;
+}
+.z-info__special strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ic, var(--gold));
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+.z-info__special p {
+  margin: 0;
+  color: var(--ink);
+}
+.z-info__special p + p {
+  margin-top: 5px;
+}

@@ -1,0 +1,645 @@
+// صحنهٔ سه‌بعدی «چرخ آسمان»: گنبد پرستاره، راه شیری، خورشید، ماه و سیارات روی دایرةالبروج
+// که با چرخش زمین از شرق طلوع و در غرب غروب می‌کنند. آسمان در دستگاه استوایی ساخته می‌شود و
+// با ساعت نجومی محلی دور محور قطبی می‌چرخد؛ بنابراین حرکت اجرام از نظر نجومی درست است.
+
+import * as THREE from 'three';
+import {
+  createRenderer,
+  createComposer,
+  disposeScene,
+  disposeRenderer,
+  projectToScreen,
+  createStarPointsMaterial,
+  buildStarGeometry,
+  randomStarTint,
+} from '../../engine/three.js';
+import { makeGlowTexture, makeStarTexture, makeHaloTexture } from '../../engine/textures.js';
+import { mulberry32 } from '../../utils/noise.js';
+import { BRIGHT_STARS } from '../meteor/meteorData.js';
+import {
+  SKY_LAT,
+  SKY_RADIUS,
+  SKY_BODIES,
+  SKY_BODY_BY_ID,
+  SKY_PRESET_BY_ID,
+  SKY_PRESETS,
+  bodyRaDec,
+  sunRiseSet,
+  lstHoursFor,
+} from './skyDomeData.js';
+
+const DEG = Math.PI / 180;
+const TAU = Math.PI * 2;
+const R = SKY_RADIUS;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const shortestDelta = (from, to) => {
+  let d = (((to - from) % TAU) + TAU) % TAU;
+  if (d > Math.PI) d -= TAU;
+  return d;
+};
+
+/** تبدیل کهکشانی → استوایی برای نوار راه شیری */
+function eqFromGalactic(lDeg, bDeg) {
+  const raGP = 192.85948 * DEG;
+  const decGP = 27.12825 * DEG;
+  const lNCP = 122.93192 * DEG;
+  const b = bDeg * DEG;
+  const l = lDeg * DEG;
+  const sinDec = Math.sin(decGP) * Math.sin(b) + Math.cos(decGP) * Math.cos(b) * Math.cos(lNCP - l);
+  const dec = Math.asin(clamp(sinDec, -1, 1));
+  const y = Math.cos(b) * Math.sin(lNCP - l);
+  const x = Math.cos(decGP) * Math.sin(b) - Math.sin(decGP) * Math.cos(b) * Math.cos(lNCP - l);
+  let ra = Math.atan2(y, x) + raGP;
+  ra = ((ra % TAU) + TAU) % TAU;
+  return { raH: ra / DEG / 15, decD: dec / DEG };
+}
+
+function eqPos(raH, decDeg, r = R) {
+  const ra = raH * 15 * DEG;
+  const dec = decDeg * DEG;
+  return [r * Math.cos(dec) * Math.sin(ra), r * Math.sin(dec), r * Math.cos(dec) * Math.cos(ra)];
+}
+
+function makeCardinalTexture(text) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 112;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 256, 112);
+  g.fillStyle = 'rgba(8, 14, 36, 0.72)';
+  g.strokeStyle = 'rgba(111, 214, 255, 0.55)';
+  g.lineWidth = 3;
+  const r = 26;
+  g.beginPath();
+  g.moveTo(18 + r, 16);
+  g.arcTo(238, 16, 238, 96, r);
+  g.arcTo(238, 96, 18, 96, r);
+  g.arcTo(18, 96, 18, 16, r);
+  g.arcTo(18, 16, 238, 16, r);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.fillStyle = '#e9f2ff';
+  g.font = '700 50px "Vazirmatn Variable", "Vazirmatn", Tahoma, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.direction = 'rtl';
+  g.fillText(text, 128, 59);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeMoonDiscTexture() {
+  const s = 128;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(s * 0.38, s * 0.36, 4, s * 0.5, s * 0.5, s * 0.5);
+  grd.addColorStop(0, '#fffef9');
+  grd.addColorStop(0.55, '#e8e6df');
+  grd.addColorStop(1, '#b9b7b0');
+  g.fillStyle = grd;
+  g.beginPath();
+  g.arc(s / 2, s / 2, s * 0.47, 0, TAU);
+  g.fill();
+  g.fillStyle = 'rgba(120, 124, 138, 0.28)';
+  [[46, 42, 13], [80, 60, 17], [58, 84, 11], [92, 34, 8], [34, 70, 8], [74, 96, 9]].forEach(([x, y, r]) => {
+    g.beginPath();
+    g.arc(x, y, r, 0, TAU);
+    g.fill();
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeRingedPlanetTexture(colorHex) {
+  const s = 128;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, s, s);
+  // حلقه‌ها
+  g.save();
+  g.translate(s / 2, s / 2);
+  g.rotate(-0.35);
+  g.strokeStyle = 'rgba(255, 232, 190, 0.85)';
+  g.lineWidth = 7;
+  g.beginPath();
+  g.ellipse(0, 0, 52, 15, 0, 0, TAU);
+  g.stroke();
+  g.strokeStyle = 'rgba(210, 170, 120, 0.55)';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.ellipse(0, 0, 44, 12, 0, 0, TAU);
+  g.stroke();
+  g.restore();
+  // سیاره
+  const grd = g.createRadialGradient(s * 0.42, s * 0.38, 3, s * 0.5, s * 0.5, s * 0.3);
+  grd.addColorStop(0, '#fff3d6');
+  grd.addColorStop(0.6, colorHex || '#f0c887');
+  grd.addColorStop(1, '#9c7648');
+  g.fillStyle = grd;
+  g.beginPath();
+  g.arc(s / 2, s / 2, s * 0.24, 0, TAU);
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function createSkyDomeScene(container, callbacks = {}) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x02040c);
+  const aspect0 = container.clientWidth / Math.max(1, container.clientHeight);
+  const camera = new THREE.PerspectiveCamera(aspect0 < 0.8 ? 90 : 76, aspect0, 0.1, 3200);
+  camera.position.set(0, 2.4, 0);
+  const renderer = createRenderer(container);
+  renderer.setClearColor(0x02040c, 1);
+  const { composer, bloom } = createComposer(renderer, scene, camera, {
+    strength: 0.58,
+    radius: 0.52,
+    threshold: 0.68,
+  });
+
+  // گنبد پس‌زمینه: گرادیان آبی تیرهٔ آسمان شب تا افق
+  {
+    const domeMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() {
+          vec3 dir = normalize(vDir);
+          float h = clamp(dir.y, -0.1, 1.0);
+          vec3 zenith = vec3(0.003, 0.006, 0.024);
+          vec3 mid = vec3(0.01, 0.02, 0.062);
+          vec3 horizon = vec3(0.032, 0.062, 0.145);
+          vec3 col = mix(horizon, mid, smoothstep(0.0, 0.22, h));
+          col = mix(col, zenith, smoothstep(0.16, 0.85, h));
+          col += vec3(0.035, 0.075, 0.16) * exp(-pow(h / 0.06, 2.0)) * 0.45;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(2200, 40, 24), domeMat);
+    dome.renderOrder = -10;
+    scene.add(dome);
+  }
+
+  const glowTex = makeGlowTexture(128);
+  const starTex = makeStarTexture(128);
+  const haloTex = makeHaloTexture(256);
+
+  /* ---------- آسمان استوایی ---------- */
+  const latRad = SKY_LAT * DEG;
+  const skyRig = new THREE.Group();
+  {
+    const basis = new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(1, 0, 0),
+      new THREE.Vector3(0, Math.sin(latRad), -Math.cos(latRad)),
+      new THREE.Vector3(0, Math.cos(latRad), Math.sin(latRad))
+    );
+    skyRig.quaternion.setFromRotationMatrix(basis);
+    scene.add(skyRig);
+  }
+  const sky = new THREE.Group();
+  skyRig.add(sky);
+
+  /* ---------- ستاره‌های پس‌زمینه ---------- */
+  const bgRand = mulberry32(20261219);
+  const BG = 4200;
+  const bgData = [];
+  for (let i = 0; i < BG; i++) {
+    const raH = bgRand() * 24;
+    const decD = (Math.asin(bgRand() * 2 - 1) * 180) / Math.PI;
+    bgData.push({ raH, decD, color: randomStarTint(bgRand), size: 0.75 + Math.pow(bgRand(), 2.4) * 2.1, bright: 0.6 + Math.pow(bgRand(), 2.0) * 1.0, phase: (i * 1.618) % TAU });
+  }
+  const bgGeo = buildStarGeometry(
+    BG,
+    (_, i) => {
+      const d = bgData[i];
+      return { pos: eqPos(d.raH, d.decD), color: d.color, bright: d.bright, size: d.size, phase: d.phase };
+    },
+    5
+  );
+  const bgMat = createStarPointsMaterial({ size: 2.7, opacity: 1, twinkle: 0.34 });
+  const bgPoints = new THREE.Points(bgGeo, bgMat);
+  bgPoints.frustumCulled = false;
+  sky.add(bgPoints);
+
+  /* ---------- راه شیری ---------- */
+  const MW = 6800;
+  const mwRand = mulberry32(1400);
+  const mwData = [];
+  for (let i = 0; i < MW; i++) {
+    const l = mwRand() * 360;
+    const spread = mwRand() > 0.88 ? 10.5 : 4.0;
+    const b = gaussianFrom(mwRand) * spread;
+    const dCenter = Math.min(Math.abs(l), 360 - Math.abs(l));
+    const core = 0.3 + Math.exp(-Math.pow(dCenter / 55, 2)) * 0.68;
+    const eq = eqFromGalactic(l, b);
+    const tint = mwRand() > 0.55 ? [0.72, 0.82, 1.0] : mwRand() > 0.4 ? [1.0, 0.94, 0.84] : [0.86, 0.8, 1.0];
+    mwData.push({ raH: eq.raH, decD: eq.decD, color: tint, bright: (0.34 + Math.pow(mwRand(), 2.0) * 0.72) * core, size: 0.7 + Math.pow(mwRand(), 2.4) * 1.55, phase: (i * 0.713) % TAU });
+  }
+  const mwGeo = buildStarGeometry(
+    MW,
+    (_, i) => {
+      const d = mwData[i];
+      return { pos: eqPos(d.raH, d.decD, R * 0.995), color: d.color, bright: d.bright, size: d.size, phase: d.phase };
+    },
+    9
+  );
+  const mwMat = createStarPointsMaterial({ size: 2.35, opacity: 0.92, twinkle: 0.12 });
+  const mwPoints = new THREE.Points(mwGeo, mwMat);
+  mwPoints.frustumCulled = false;
+  sky.add(mwPoints);
+  // هالهٔ نرم نواری شکل برای خوانایی بیشتر راه شیری
+  for (let i = 0; i < 18; i++) {
+    const eq = eqFromGalactic(i * 20 + 6, 0);
+    const sp = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: haloTex, color: 0xa9bcff, transparent: true, opacity: 0.085, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+    );
+    sp.position.set(...eqPos(eq.raH, eq.decD, R * 0.97));
+    sp.scale.set(230, 110, 1);
+    sp.material.rotation = 0.6;
+    sky.add(sp);
+  }
+
+  /* ---------- ستاره‌های پرنور نام‌دار ---------- */
+  BRIGHT_STARS.forEach((s) => {
+    const mat = new THREE.SpriteMaterial({ map: starTex, color: s.color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const sp = new THREE.Sprite(mat);
+    sp.position.set(...eqPos(s.ra, s.dec));
+    sp.scale.setScalar(clamp(12 - s.mag * 2.4, 4.2, 14));
+    sky.add(sp);
+  });
+
+  /* ---------- اجرام منظومه ---------- */
+  const bodyObjs = {};
+  SKY_BODIES.forEach((b) => {
+    const grp = new THREE.Group();
+    let core;
+    if (b.id === 'sun') {
+      core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      core.scale.setScalar(54);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xffb85a, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      halo.scale.setScalar(250);
+      grp.add(halo, core);
+    } else if (b.id === 'moon') {
+      core = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeMoonDiscTexture(), color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, fog: false }));
+      core.scale.setScalar(34);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xb9c8ff, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      halo.scale.setScalar(120);
+      grp.add(halo, core);
+    } else if (b.id === 'saturn') {
+      core = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeRingedPlanetTexture('#f0c887'), color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, fog: false }));
+      core.scale.setScalar(42);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: b.glow, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      halo.scale.setScalar(92);
+      grp.add(halo, core);
+    } else {
+      core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: b.color, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      core.scale.setScalar(16 + b.size * 22);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: b.glow, transparent: true, opacity: 0.46, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      halo.scale.setScalar(46 + b.size * 62);
+      grp.add(halo, core);
+    }
+    grp.userData = { bodyId: b.id };
+    sky.add(grp);
+    bodyObjs[b.id] = { grp, core };
+  });
+
+  /* ---------- افق، زمین و جهت‌های اصلی ---------- */
+  {
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(2400, 72), new THREE.MeshBasicMaterial({ color: 0x030611 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.15;
+    scene.add(ground);
+
+    const ringPts = [];
+    for (let i = 0; i <= 180; i++) {
+      const a = (i / 180) * TAU;
+      ringPts.push(new THREE.Vector3(Math.sin(a) * 705, 0.35, -Math.cos(a) * 705));
+    }
+    const ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts), new THREE.LineBasicMaterial({ color: 0x4dd0e1, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending }));
+    scene.add(ring);
+
+    // خط‌های نشانهٔ افق هر ۱۰ درجه
+    const tickPts = [];
+    for (let deg = 0; deg < 360; deg += 10) {
+      const a = deg * DEG;
+      const r1 = deg % 90 === 0 ? 676 : 690;
+      const r2 = 705;
+      tickPts.push(new THREE.Vector3(Math.sin(a) * r1, 0.32, -Math.cos(a) * r1), new THREE.Vector3(Math.sin(a) * r2, 0.32, -Math.cos(a) * r2));
+    }
+    scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(tickPts), new THREE.LineBasicMaterial({ color: 0x6fd6ff, transparent: true, opacity: 0.28 })));
+
+    // برچسب جهت‌های اصلی
+    const cardinals = [
+      ['شرق', 90, 0x6fd6ff],
+      ['جنوب', 180, 0xffd166],
+      ['غرب', 270, 0xff9a6b],
+      ['شمال', 0, 0xa78bfa],
+    ];
+    cardinals.forEach(([text, azDeg, color]) => {
+      const tex = makeCardinalTexture(text);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false, depthTest: true }));
+      const a = azDeg * DEG;
+      sp.position.set(Math.sin(a) * 660, 16, -Math.cos(a) * 660);
+      sp.scale.set(86, 38, 1);
+      scene.add(sp);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }));
+      glow.position.set(Math.sin(a) * 700, 0.8, -Math.cos(a) * 700);
+      glow.scale.set(150, 44, 1);
+      scene.add(glow);
+    });
+  }
+
+  /* ---------- وضعیت ---------- */
+  const state = {
+    time: 6.05, // ساعت خورشیدی محلی
+    seasonId: 'spring',
+    playing: false,
+    selectedId: null,
+    speed: 0.55, // ساعت در ثانیه
+    yaw: 0.87,
+    wantYaw: 0.87,
+    pitch: 0.36,
+    wantPitch: 0.36,
+    fov: aspect0 < 0.8 ? 90 : 76,
+    wantFov: aspect0 < 0.8 ? 90 : 76,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+  };
+
+  const tmpV = new THREE.Vector3();
+  const camDir = new THREE.Vector3();
+
+  function placeBodies(seasonId) {
+    SKY_BODIES.forEach((b) => {
+      const rd = bodyRaDec(b.id, seasonId);
+      const p = eqPos(rd.raH, rd.decDeg, R);
+      bodyObjs[b.id].grp.position.set(p[0], p[1], p[2]);
+    });
+  }
+
+  function applySky() {
+    const sun = bodyRaDec('sun', state.seasonId);
+    const lstH = lstHoursFor(state.time, sun.raH);
+    sky.rotation.y = -lstH * 15 * DEG;
+  }
+
+  function applyCamera(dt = 1) {
+    const k = dt >= 1 ? 1 : 1 - Math.exp(-10 * dt);
+    state.yaw += shortestDelta(state.yaw, state.wantYaw) * k;
+    state.pitch += (state.wantPitch - state.pitch) * k;
+    state.fov += (state.wantFov - state.fov) * k;
+    if (Math.abs(camera.fov - state.fov) > 0.01) {
+      camera.fov = state.fov;
+      camera.updateProjectionMatrix();
+    }
+    const cp = Math.cos(state.pitch);
+    camDir.set(Math.sin(state.yaw) * cp, Math.sin(state.pitch), Math.cos(state.yaw) * cp).normalize();
+    camera.lookAt(camera.position.x + camDir.x * 10, camera.position.y + camDir.y * 10, camera.position.z + camDir.z * 10);
+    camera.updateMatrixWorld();
+  }
+
+  function bodyScreen(b) {
+    const obj = bodyObjs[b.id];
+    obj.grp.getWorldPosition(tmpV);
+    const len = tmpV.length() || 1;
+    const altDeg = (Math.asin(clamp(tmpV.y / len, -1, 1)) * 180) / Math.PI;
+    let azDeg = (Math.atan2(tmpV.x, -tmpV.z) * 180) / Math.PI;
+    if (azDeg < 0) azDeg += 360;
+    camera.getWorldDirection(cameraDirTmp);
+    const front = tmpV.clone().normalize().dot(cameraDirTmp) > 0.05;
+    const w = container.clientWidth || 1;
+    const h = container.clientHeight || 1;
+    const p = projectToScreen(tmpV, camera, w, h);
+    return {
+      id: b.id,
+      x: p.x,
+      y: p.y,
+      visible: front && p.visible && p.x > -40 && p.x < w + 40 && p.y > -40 && p.y < h + 40,
+      above: altDeg > 0,
+      altDeg,
+      azDeg,
+    };
+  }
+  const cameraDirTmp = new THREE.Vector3();
+
+  /* ---------- تعامل دوربین ---------- */
+  const dom = renderer.domElement;
+  dom.style.touchAction = 'none';
+  dom.style.cursor = 'grab';
+  let pointerId = null;
+  let pinch = null;
+  const pointers = new Map();
+  function onDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), fov: state.wantFov };
+      pointerId = null;
+      return;
+    }
+    pointerId = e.pointerId;
+    state.dragging = true;
+    state.lastX = e.clientX;
+    state.lastY = e.clientY;
+    dom.style.cursor = 'grabbing';
+    try {
+      dom.setPointerCapture(e.pointerId);
+    } catch {
+      /* بی‌صدا */
+    }
+  }
+  function onMove(e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      state.wantFov = clamp(pinch.fov * (pinch.dist / Math.max(1, d)), 34, 94);
+      return;
+    }
+    if (e.pointerId !== pointerId || !state.dragging) return;
+    const dx = e.clientX - state.lastX;
+    const dy = e.clientY - state.lastY;
+    state.lastX = e.clientX;
+    state.lastY = e.clientY;
+    state.wantYaw -= dx * 0.0045; // کشیدن به راست = چرخش نگاه به راست
+    state.wantPitch = clamp(state.wantPitch + dy * 0.0032, -0.2, 1.25);
+  }
+  function onUp(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (e.pointerId === pointerId) {
+      pointerId = null;
+      state.dragging = false;
+      dom.style.cursor = 'grab';
+      try {
+        dom.releasePointerCapture(e.pointerId);
+      } catch {
+        /* بی‌صدا */
+      }
+    }
+  }
+  function onWheel(e) {
+    e.preventDefault();
+    state.wantFov = clamp(state.wantFov + clamp(e.deltaY, -120, 120) * 0.035, 34, 94);
+  }
+  dom.addEventListener('pointerdown', onDown);
+  dom.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+  dom.addEventListener('wheel', onWheel, { passive: false });
+
+  /* ---------- حلقهٔ انیمیشن ---------- */
+  let disposed = false;
+  let raf = 0;
+  let last = performance.now();
+  let lastTime = state.time;
+  let hudClock = 0;
+  let frame = 0;
+
+  function animate(now) {
+    if (disposed) return;
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    const t = now / 1000;
+    if (state.playing) {
+      state.time = (state.time + dt * state.speed) % 24;
+      applySky();
+    }
+    applyCamera(dt);
+    const timeMoved = state.time !== lastTime;
+    lastTime = state.time;
+    bgMat.uniforms.uTime.value = t;
+    mwMat.uniforms.uTime.value = t;
+    // چشمک ملایم خورشید
+    const sunObj = bodyObjs.sun;
+    sunObj.core.material.opacity = 0.95 + 0.05 * Math.sin(t * 2.2);
+    composer.render();
+    frame += 1;
+    hudClock += dt;
+    if (hudClock > 0.07) {
+      hudClock = 0;
+      if (callbacks.onViewChange && (timeMoved || state.playing || state.dragging || frame % 6 === 0)) callbacks.onViewChange();
+    }
+    raf = requestAnimationFrame(animate);
+  }
+
+  function onResize() {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (!w || !h) return;
+    camera.aspect = w / Math.max(1, h);
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    composer.setSize(w, h);
+  }
+  const ro = new ResizeObserver(onResize);
+  ro.observe(container);
+  window.addEventListener('resize', onResize);
+
+  placeBodies(state.seasonId);
+  applySky();
+  applyCamera(1);
+  raf = requestAnimationFrame(animate);
+
+  return {
+    setTime(h) {
+      state.time = ((Number(h) || 0) % 24 + 24) % 24;
+      applySky();
+      if (callbacks.onViewChange) callbacks.onViewChange();
+    },
+    setPlaying(v) {
+      state.playing = !!v;
+    },
+    setPreset(id) {
+      if (!SKY_PRESET_BY_ID[id]) return;
+      state.seasonId = id;
+      placeBodies(id);
+      applySky();
+      if (callbacks.onViewChange) callbacks.onViewChange();
+    },
+    setSelected(id) {
+      state.selectedId = id && SKY_BODY_BY_ID[id] ? id : null;
+    },
+    focusBody(id) {
+      if (!SKY_BODY_BY_ID[id]) return;
+      const scr = bodyScreen(SKY_BODY_BY_ID[id]);
+      // مرکز دید در آزیموت azDeg برابر است با yaw = π − az
+      const targetYaw = Math.PI - scr.azDeg * DEG;
+      state.wantYaw = state.wantYaw + shortestDelta(state.wantYaw, targetYaw);
+      state.wantPitch = clamp(scr.altDeg * DEG + 0.12, -0.12, 1.15);
+    },
+    resetView() {
+      const wide = container.clientWidth / Math.max(1, container.clientHeight) < 0.8;
+      state.wantYaw = 0.87;
+      state.wantPitch = 0.36;
+      state.wantFov = wide ? 90 : 76;
+    },
+    getState() {
+      const sun = bodyRaDec('sun', state.seasonId);
+      const rs = sunRiseSet(state.seasonId);
+      return {
+        time: state.time,
+        seasonId: state.seasonId,
+        playing: state.playing,
+        selectedId: state.selectedId,
+        fov: state.fov,
+        yaw: state.yaw,
+        pitch: state.pitch,
+        sunRaH: sun.raH,
+        sunDec: sun.decDeg,
+        riseH: rs.riseH,
+        setH: rs.setH,
+        dayLength: rs.dayLength,
+      };
+    },
+    getBodyScreens() {
+      camera.updateMatrixWorld();
+      sky.updateMatrixWorld(true);
+      return SKY_BODIES.map((b) => bodyScreen(b));
+    },
+    getSeasonPresets() {
+      return SKY_PRESETS.map((p) => ({ ...p }));
+    },
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener('resize', onResize);
+      dom.removeEventListener('pointerdown', onDown);
+      dom.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      dom.removeEventListener('wheel', onWheel);
+      disposeScene(scene);
+      disposeRenderer(renderer);
+    },
+  };
+}
+
+/** توزیع نرمال استاندارد برای پهنای نوار راه شیری */
+function gaussianFrom(rand) {
+  const u = Math.max(1e-6, rand());
+  const v = Math.max(1e-6, rand());
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v);
+}

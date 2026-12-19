@@ -18,6 +18,9 @@ import './styles/rover.css';
 import './styles/saturn.css';
 import './styles/aliens.css';
 import './styles/blackhole.css';
+import './styles/skydome.css';
+import './styles/navigation.css';
+import './styles/geocentric.css';
 
 import App from './App.jsx';
 import { unlockAudio, setMuted } from './engine/audio.js';

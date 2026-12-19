@@ -39,6 +39,18 @@ const GAME_ROUTES = {
     title: 'لبهٔ افق',
     component: lazy(() => import('./games/blackhole/BlackholeGame.jsx')),
   },
+  skydome: {
+    title: 'چرخ آسمان',
+    component: lazy(() => import('./games/skydome/SkyDomeGame.jsx')),
+  },
+  navigation: {
+    title: 'قطب‌نمای آسمان',
+    component: lazy(() => import('./games/navigation/NavigationGame.jsx')),
+  },
+  geocentric: {
+    title: 'فلک بطلمیوس',
+    component: lazy(() => import('./games/geocentric/GeocentricGame.jsx')),
+  },
 };
 
 const BASE_TITLE = 'رصدخانه بازی‌ها | بازی‌های آموزشی نجوم';

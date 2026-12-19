@@ -124,6 +124,7 @@ function DeckCardInner({ z, placed, locked, selected, onPointerDown, onActivate,
       </span>
       <span className="z-card__fa">{z.nameFa}</span>
       <span className="z-card__en">{z.nameEn}</span>
+      <span className="z-card__month">{z.solarMonth}</span>
       {locked && (
         <span className="z-card__lock">
           <Lock size={9} /> مرحله بعد
@@ -224,6 +225,7 @@ export function ZodiacInfoPanel({ info, onClose }) {
   let rows = [];
   let infoText = '';
   let lightText = '';
+  let specialFacts = [];
   let color = 'var(--gold)';
   let figureId = null;
 
@@ -235,6 +237,7 @@ export function ZodiacInfoPanel({ info, onClose }) {
     color = p.color;
     rows = [
       { label: 'تاریخ تقریبی', value: p.dateFa },
+      { label: 'ماه شمسی', value: p.solarMonth },
       { label: 'طول دایرةالبروجی خورشید', value: `${toFa(p.sunDeg)}°` },
       { label: 'موقعیت زمین در مدار', value: `${toFa(p.theta)}°` },
       { label: 'برج مرتبط', value: p.zodiacName },
@@ -253,10 +256,12 @@ export function ZodiacInfoPanel({ info, onClose }) {
       { label: 'نام انگلیسی', value: z.nameEn },
       { label: 'شماره ترتیب', value: toFa(z.order) },
       { label: 'مبدأ دایرةالبروجی', value: `${toFa(z.startDeg)}° تا ${toFa(z.startDeg + 30)}°` },
+      { label: 'ماه شمسی', value: z.solarMonth },
       { label: 'بازه تاریخی', value: z.dateRange },
       { label: 'فصل', value: z.seasons },
     ];
     infoText = z.info;
+    specialFacts = z.specialFacts || [];
   }
 
   return (
@@ -284,6 +289,14 @@ export function ZodiacInfoPanel({ info, onClose }) {
         ))}
       </div>
       <p className="z-info__text">{infoText}</p>
+      {specialFacts.length > 0 && (
+        <div className="z-info__special" role="note">
+          <strong><Sparkles size={13} /> نکتهٔ این برج</strong>
+          {specialFacts.map((f) => (
+            <p key={f}>{f}</p>
+          ))}
+        </div>
+      )}
       {lightText && (
         <p className="z-info__light">
           <strong>تابش خورشید:</strong> {lightText}

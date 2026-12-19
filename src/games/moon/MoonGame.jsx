@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } 
 import {
   Award,
   BookOpen,
+  Brain,
+  CalendarDays,
   CheckCircle2,
   CircleHelp,
   Clock,
@@ -20,10 +22,11 @@ import {
   Trophy,
   Volume2,
   VolumeX,
+  Waves,
   XCircle,
 } from 'lucide-react';
 import { createMoonScene } from './MoonScene.js';
-import { PHASES, phaseFromPhi, nearestSlot, normDeg } from './moonData.js';
+import { PHASES, MOON_EFFECTS, phaseFromPhi, nearestSlot, normDeg } from './moonData.js';
 import { sounds, setMuted } from '../../engine/audio.js';
 import { getBest, getMutedPref, setMutedPref, submitBest } from '../../utils/storage.js';
 import { formatClock, toFa } from '../../utils/format.js';
@@ -278,6 +281,10 @@ function MoonStartModal({ startMode, setStartMode, onStart, onExit }) {
           <Sun size={15} />
           <span><strong>نکتهٔ کلیدی:</strong> نور خورشید از سمت چپ می‌تابد و همیشه نیمی از ماه را روشن می‌کند؛ جایگاه ماه نسبت به خورشید، فاز را تعیین می‌کند.</span>
         </li>
+        <li>
+          <Sparkles size={15} />
+          <span><strong>تأثیر ماه بر زمین:</strong> با دکمهٔ «تأثیر ماه بر زمین» کنار راهنما، جزر و مد، پایداری محور زمین، ریتم خواب جانداران و گرفتگی‌ها را بخوان؛ ماه فقط تماشایی نیست، سازندهٔ زمینِ ماست!</span>
+        </li>
       </ul>
 
       <div className="modal-actions">
@@ -290,6 +297,39 @@ function MoonStartModal({ startMode, setStartMode, onStart, onExit }) {
             بازگشت به رصدخانه
           </button>
         )}
+      </div>
+    </Modal>
+  );
+}
+
+/* ============================================================
+   مودال تأثیر ماه بر زمین و جانداران
+============================================================ */
+const EFFECT_ICONS = { waves: Waves, clock: Clock, globe: Globe2, leaf: Sparkles, brain: Brain, eye: Eye, calendar: CalendarDays };
+
+function MoonEffectsModal({ onClose }) {
+  return (
+    <Modal label="تأثیر ماه بر زمین و جانداران" onClose={onClose} wide>
+      <div className="modal-icon"><Sparkles size={24} /></div>
+      <h2 className="modal-title">ماه و زمین؛ پیوندی که هرگز نمی‌خوابد</h2>
+      <p className="modal-sub">
+        ماه فقط یک قرص نورانی در آسمان نیست: گرانش و نور آن اقیانوس‌ها، محور چرخش زمین، ریتم خواب و رفتار
+        بسیاری از جانداران را شکل داده است. این‌ها مهم‌ترین تأثیرهای ماه بر سیارهٔ ما و موجوداتش هستند.
+      </p>
+      <div className="mn-effects">
+        {MOON_EFFECTS.map((fx) => {
+          const Icon = EFFECT_ICONS[fx.icon] || Sparkles;
+          return (
+            <article key={fx.id} className="mn-effect">
+              <span className="mn-effect__icon"><Icon size={18} /></span>
+              <h4>{fx.title}</h4>
+              <p>{fx.desc}</p>
+            </article>
+          );
+        })}
+      </div>
+      <div className="modal-actions modal-actions--center">
+        <button type="button" className="btn btn-primary" onClick={onClose}>متوجه شدم</button>
       </div>
     </Modal>
   );
@@ -334,6 +374,7 @@ function MoonHelpModal({ onClose }) {
         در نیم‌کرهٔ شمالی زمین، ماهِ افزاینده (از هلال تا بدر) از سمت راست روشن می‌شود و ماهِ کاهنده از سمت چپ.
         یک چرخهٔ کامل فازها حدود ۲۹٫۵ روز طول می‌کشد؛ به همین دلیل به آن «ماه قمری» می‌گویند.
         فازهای ماه با گرفتگی خورشید یا ماه فرق دارند: گرفتگی تنها وقتی رخ می‌دهد که ماه، زمین و خورشید تقریباً روی یک خط مستقیم قرار بگیرند.
+        ماه با گرانش خود جزر و مد را می‌سازد، محور زمین را پایدار نگه می‌دارد و ریتم خواب و تولیدمثل بسیاری از جانداران را تنظیم می‌کند؛ برای خواندن جزئیات بیشتر دکمهٔ «تأثیر ماه بر زمین» را بزن.
       </p>
       <div className="modal-actions modal-actions--center">
         <button type="button" className="btn btn-primary" onClick={onClose}>متوجه شدم</button>
@@ -454,6 +495,7 @@ export default function MoonGame({ onExit }) {
   const [elapsed, setElapsed] = useState(0);
   const [endStats, setEndStats] = useState(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [effectsOpen, setEffectsOpen] = useState(false);
   const [muted, setMutedState] = useState(() => getMutedPref());
   const [toast, setToast] = useState(null);
 
@@ -806,6 +848,9 @@ export default function MoonGame({ onExit }) {
             <IconButton label={muted ? 'روشن‌کردن صدا' : 'قطع صدا'} onClick={toggleMute}>
               {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
             </IconButton>
+            <IconButton label="تأثیر ماه بر زمین و جانداران" onClick={() => { sounds.click(); setEffectsOpen(true); }}>
+              <Sparkles size={17} />
+            </IconButton>
             <IconButton label="راهنمای بازی" onClick={handleHelp}>
               <CircleHelp size={17} />
             </IconButton>
@@ -981,6 +1026,7 @@ export default function MoonGame({ onExit }) {
         <MoonEndModal stats={endStats} onRestart={startQuiz} onExplore={enterExplore} onExit={onExit} />
       )}
       {helpOpen && <MoonHelpModal onClose={() => setHelpOpen(false)} />}
+      {effectsOpen && <MoonEffectsModal onClose={() => setEffectsOpen(false)} />}
       {toast && <Toast key={toast.id} toast={toast} />}
     </div>
   );

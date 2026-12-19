@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   CircleHelp,
   Clock,
+  Globe2,
   Hand,
   Info,
   Lightbulb,
@@ -16,6 +17,7 @@ import {
   Trophy,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { createStarCanvas } from './StarCanvas.js';
 import { LEVELS, LEVEL_BY_ID, edgeKey } from './constellationData.js';
@@ -102,6 +104,10 @@ function ConstStartModal({ diff, setDiff, length, setLength, onStart, onExit }) 
           <span><strong>خط بکش:</strong> از یک ستاره شروع کن، انگشت یا ماوس را نگه دار و تا ستارهٔ بعدی بکش. اگر خط درست باشد، نورانی می‌شود.</span>
         </li>
         <li>
+          <Star size={15} />
+          <span><strong>ستاره‌ها و اجرام:</strong> نام ستاره‌های نام‌دار کنارشان نوشته شده؛ روی هر ستاره بزن تا اطلاعاتش را ببینی. با کامل‌شدن شکل، تصویر اساطیری صورت فلکی پشت ستاره‌ها نمایان می‌شود و اطلاعات ستاره‌ها و اجرام ژرف‌آسمانش را می‌خوانی.</span>
+        </li>
+        <li>
           <Lightbulb size={15} />
           <span><strong>راهنما:</strong> در حالت سخت می‌توانی با دکمهٔ راهنما خطوط کمرنگ را ببینی (۲۰ امتیاز کم می‌شود و ستارهٔ کامل نمی‌گیری).</span>
         </li>
@@ -143,10 +149,10 @@ function ConstHelpModal({ onClose }) {
         <div>
           <h4 className="modal-section-title"><Hand size={14} /> چطور بازی کنیم؟</h4>
           <ul className="tip-list s-help-list">
-            <li><span>نام صورت فلکی و یک نشانه از آن نوشته می‌شود؛ ستاره‌های آن با درخشش بیشتری وسط صحنه‌اند.</span></li>
-            <li><span>از یک ستاره به ستارهٔ دیگر خط بکش تا همهٔ خط‌های صورت فلکی را کامل کنی.</span></li>
-            <li><span>اگر خطی جزو صورت فلکی نباشد، قرمز می‌شود و ۱۲ امتیاز از امتیاز آن صورت فلکی کم می‌شود.</span></li>
-            <li><span>با کامل‌شدن خط‌ها، داستان و نکتهٔ علمی آن صورت فلکی را می‌خوانی و به سراغ بعدی می‌روی.</span></li>
+            <li><span>نام صورت فلکی و یک نشانه از آن نوشته می‌شود؛ ستاره‌های آن با درخشش بیشتری وسط صحنه‌اند و نام ستاره‌های نام‌دار کنارشان دیده می‌شود.</span></li>
+            <li><span>روی هر ستاره بزن تا کارت اطلاعاتش (نام، قدر، فاصله و نکتهٔ علمی) باز شود.</span></li>
+            <li><span>از یک ستاره به ستارهٔ دیگر خط بکش تا همهٔ خط‌های صورت فلکی را کامل کنی؛ خط اشتباه ۱۲ امتیاز کم می‌کند.</span></li>
+            <li><span>با کامل‌شدن شکل، تصویر اساطیری صورت فلکی پشت ستاره‌ها نمایان می‌شود و اطلاعات ستاره‌ها و اجرام ژرف‌آسمانش را می‌خوانی.</span></li>
           </ul>
         </div>
         <div>
@@ -263,6 +269,7 @@ export default function ConstellationGame({ onExit }) {
   const [wrongRound, setWrongRound] = useState(0);
   const [hintUsedRound, setHintUsedRound] = useState(false);
   const [completeInfo, setCompleteInfo] = useState(null);
+  const [starPick, setStarPick] = useState(null);
   const [score, setScore] = useState(0);
   const [starsTotal, setStarsTotal] = useState(0);
   const [wrongTotal, setWrongTotal] = useState(0);
@@ -314,6 +321,7 @@ export default function ConstellationGame({ onExit }) {
     if (!canvas || !wrap) return undefined;
     const engine = createStarCanvas(canvas, wrap, {
       onTryEdge: (a, b) => cbRef.current.onTryEdge && cbRef.current.onTryEdge(a, b),
+      onStarPick: (key) => cbRef.current.onStarPick && cbRef.current.onStarPick(key),
     });
     engineRef.current = engine;
     if (import.meta.env.DEV) window.__constellationEngine = engine;
@@ -366,6 +374,19 @@ export default function ConstellationGame({ onExit }) {
   );
   cbRef.current.onTryEdge = handleTryEdge;
 
+  const handleStarPick = useCallback(
+    (key) => {
+      if (phase !== 'playing' || !level) return;
+      const st = level.starByKey[key];
+      if (st && st.info) {
+        setStarPick(key);
+        sounds.click();
+      }
+    },
+    [phase, level]
+  );
+  cbRef.current.onStarPick = handleStarPick;
+
   /* ---------- زمان‌سنج ---------- */
   useEffect(() => {
     if (phase !== 'playing' || completeInfo || endStats) return undefined;
@@ -392,6 +413,8 @@ export default function ConstellationGame({ onExit }) {
     setHintUsedRound(false);
     hintUsedRef.current = false;
     setCompleteInfo(null);
+    setStarPick(null);
+    engineRef.current?.setPicked?.(null);
     roundLockRef.current = false;
   }, []);
 
@@ -540,7 +563,7 @@ export default function ConstellationGame({ onExit }) {
         </div>
         <div className="scene-vignette" />
 
-        {phase === 'playing' && level && (
+        {phase === 'playing' && level && !completeInfo && (
           <>
             <div className="c-task">
               <div className="c-task__kicker">
@@ -567,37 +590,93 @@ export default function ConstellationGame({ onExit }) {
               <Hand size={13} />
               <span>از یک ستاره نگه دار و تا ستارهٔ بعدی بکش</span>
               <span className="dot-sep" />
-              <span>خط درست، نورانی می‌شود</span>
+              <span>روی هر ستاره بزن تا اطلاعاتش را ببینی</span>
             </div>
+
+            {starPick && level.starByKey[starPick]?.info && (
+              <aside className="c-star-card panel" role="status" aria-label="اطلاعات ستاره">
+                <button
+                  type="button"
+                  className="c-star-card__close"
+                  onClick={() => {
+                    setStarPick(null);
+                    engineRef.current?.setPicked?.(null);
+                  }}
+                  aria-label="بستن اطلاعات ستاره"
+                  title="بستن"
+                >
+                  <X size={14} />
+                </button>
+                <div className="c-star-card__kicker"><Star size={12} /> ستارهٔ نام‌دار {level.fa}</div>
+                <h3>{level.starByKey[starPick].info.fa}</h3>
+                <div className="c-star-card__meta">
+                  <span>قدر ظاهری: {level.starByKey[starPick].info.mag}</span>
+                  <span>فاصله: {level.starByKey[starPick].info.dist}</span>
+                </div>
+                <p>{level.starByKey[starPick].info.info}</p>
+              </aside>
+            )}
           </>
         )}
       </div>
 
-      {/* مودال پایان یک صورت فلکی */}
+      {/* پنل کامل‌شدن صورت فلکی — بدون پوشاندن صحنه تا تصویر اساطیری روی ستاره‌ها دیده شود */}
       {completeInfo && (
-        <Modal label="صورت فلکی کامل شد" hideClose className="c-complete-modal">
-          <div className="result-head">
-            <div className="modal-icon" style={{ marginBottom: 2 }}><Sparkles size={24} /></div>
+        <aside className="c-complete-panel panel" aria-label="صورت فلکی کامل شد">
+          <div className="c-complete-head">
             <span className="section-kicker"><Telescope size={13} /> صورت فلکی کامل شد</span>
             <h2 className="c-complete-name">
               {completeInfo.level.fa}
               <small>{completeInfo.level.en}</small>
             </h2>
-            <StarRating value={completeInfo.stars} size={36} />
+            <StarRating value={completeInfo.stars} size={34} />
           </div>
+          {completeInfo.level.myth && (
+            <div className="c-myth">
+              <div className="c-myth__kicker"><Sparkles size={13} /> تصویر اساطیری: {completeInfo.level.myth.title}</div>
+              <p>{completeInfo.level.myth.desc}</p>
+            </div>
+          )}
           <p className="c-complete-fact">{completeInfo.level.fact}</p>
+
+          <div className="c-info-block">
+            <h4><Star size={13} /> ستاره‌های نام‌دار این صورت فلکی</h4>
+            <ul className="c-star-list">
+              {completeInfo.level.starList.map((st) => (
+                <li key={st.key}>
+                  <div><strong>{st.fa}</strong><span>قدر {st.mag} • {st.dist}</span></div>
+                  <p>{st.info}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {completeInfo.level.deepSky.length > 0 && (
+            <div className="c-info-block">
+              <h4><Globe2 size={13} /> اجرام ژرف‌آسمان و دیدنی‌ها</h4>
+              <ul className="c-dso-list">
+                {completeInfo.level.deepSky.map((o) => (
+                  <li key={o.name}>
+                    <div><strong>{o.name}</strong><span>{o.type}</span></div>
+                    <p>{o.desc}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="c-complete-stats">
             <span className="chip ok"><CheckCircle2 size={12} /> {toFa(completeInfo.level.edges.length)} خط درست</span>
             {completeInfo.wrong > 0 && <span className="chip bad">خط اشتباه: <b>{toFa(completeInfo.wrong)}</b></span>}
             {completeInfo.usedHint && <span className="chip"><Lightbulb size={12} /> با راهنما</span>}
             <span className="chip gold"><Star size={12} /> +{toFa(completeInfo.roundScore)} امتیاز</span>
           </div>
-          <div className="modal-actions modal-actions--center">
+          <div className="c-complete-actions">
             <button type="button" className="btn btn-primary btn-lg" onClick={handleNext}>
               {isLast ? 'دیدن نتیجه' : 'صورت فلکی بعدی'}
             </button>
           </div>
-        </Modal>
+        </aside>
       )}
 
       {phase === 'start' && (

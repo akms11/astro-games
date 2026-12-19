@@ -1130,3 +1130,159 @@
     width: 42px;
   }
 }
+
+/* ---------- انتخاب سیارهٔ میدان نبرد ---------- */
+.al-planets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 10px;
+}
+.al-planet-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 10px 9px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: rgba(8, 13, 32, 0.6);
+  color: var(--ink-dim);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
+}
+.al-planet-card:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--pc, var(--gold)) 50%, transparent);
+}
+.al-planet-card.selected {
+  border-color: var(--pc, var(--gold));
+  background: color-mix(in srgb, var(--pc, var(--gold)) 13%, rgba(8, 13, 32, 0.8));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pc, var(--gold)) 30%, transparent), 0 10px 24px -14px var(--pc, var(--gold));
+}
+.al-planet-card__orb {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #fff8, transparent 44%), radial-gradient(circle at 60% 65%, var(--pc2, var(--gold)), var(--pc, #888) 72%);
+  box-shadow: 0 0 14px -2px var(--pc, var(--gold));
+}
+.al-planet-card strong {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.al-planet-card small {
+  font-size: 9.5px;
+  color: var(--ink-faint);
+  direction: rtl;
+}
+.al-planet-card em {
+  margin-top: 3px;
+  font-style: normal;
+  font-size: 10px;
+  line-height: 1.65;
+  color: var(--ink-dim);
+}
+.al-planet-info {
+  margin-bottom: 10px;
+  padding: 11px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid color-mix(in srgb, var(--pc, var(--gold)) 34%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--pc, var(--gold)) 10%, rgba(8, 13, 32, 0.7)), rgba(6, 10, 26, 0.66));
+}
+.al-planet-info__head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.al-planet-info__head strong {
+  font-size: 13.5px;
+  color: var(--pc, var(--gold));
+}
+.al-planet-info__head strong small {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink-faint);
+  margin-inline-start: 4px;
+}
+.al-planet-info__head span {
+  font-size: 11.5px;
+  line-height: 1.8;
+  color: var(--ink-dim);
+}
+.al-planet-info__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin: 8px 0 6px;
+}
+.al-planet-info__stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(6, 10, 26, 0.5);
+  border: 1px solid rgba(150, 178, 255, 0.09);
+}
+.al-planet-info__stats span {
+  font-size: 9.5px;
+  color: var(--ink-faint);
+}
+.al-planet-info__stats b {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.65;
+}
+.al-planet-info__facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.al-planet-info__facts li {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 11px;
+  line-height: 1.75;
+  color: var(--ink-dim);
+}
+.al-planet-info__facts li svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--pc, var(--gold));
+}
+.al-planet-chip {
+  color: var(--pc, var(--gold));
+  border-color: color-mix(in srgb, var(--pc, var(--gold)) 38%, transparent);
+}
+
+/* ---------- مخروط میدان دید روی رادار ---------- */
+.al-radar__cone {
+  fill: rgba(111, 214, 255, 0.09);
+  stroke: rgba(111, 214, 255, 0.28);
+  stroke-width: 0.9;
+}
+
+@media (max-width: 760px) {
+  .al-planets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .al-planet-card {
+    padding: 8px 9px;
+  }
+  .al-planet-card__orb {
+    width: 22px;
+    height: 22px;
+  }
+  .al-planet-info__stats {
+    grid-template-columns: 1fr;
+  }
+}

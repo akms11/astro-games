@@ -24,7 +24,7 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { createSaturnScene } from './saturnScene.js';
+import { SATURN_FACTS, createSaturnScene } from './saturnScene.js';
 import { sounds, setMuted } from '../../engine/audio.js';
 import { getBest, getMutedPref, setMutedPref, submitBest } from '../../utils/storage.js';
 import { formatClock, toFa } from '../../utils/format.js';
@@ -112,6 +112,10 @@ function SaturnStartModal({ onStart, onExit }) {
           <Shield size={15} />
           <span><strong>سه سپر:</strong> از شهاب‌سنگ‌ها جا خالی بده؛ با تمام‌شدن سپرها سفر به پایان می‌رسد.</span>
         </li>
+        <li>
+          <BookOpen size={15} />
+          <span><strong>دانشنامهٔ کیوان:</strong> با دکمهٔ کتاب در نوار بالا، نکته‌های علمی کامل حلقه‌ها، قمرها، جو و کاوش‌های کیوان را بخوان؛ هر جرم مهم در گذر هم کارت علمی جداگانه دارد.</span>
+        </li>
       </ul>
 
       {best > 0 && (
@@ -128,6 +132,30 @@ function SaturnStartModal({ onStart, onExit }) {
             بازگشت به رصدخانه
           </button>
         )}
+      </div>
+    </Modal>
+  );
+}
+
+/* ============================================================
+   دانشنامهٔ کیوان
+============================================================ */
+function SaturnEncyclopediaModal({ onClose }) {
+  return (
+    <Modal label="دانشنامهٔ کیوان" onClose={onClose} wide>
+      <div className="modal-icon"><Orbit size={24} /></div>
+      <h2 className="modal-title">دانشنامهٔ کیوان</h2>
+      <p className="modal-sub">
+        {toFa(SATURN_FACTS.length)} نکتهٔ علمی دربارهٔ حلقه‌ها، قمرها، جو و کاوش‌های کیوان؛ هر جرم مهمی که در سفر از کنارش بگذری
+        کارت علمی خودش را دارد و این‌ها دانستنی‌های کامل‌تر مجموعهٔ کیوان‌اند.
+      </p>
+      <ol className="st-encyclopedia">
+        {SATURN_FACTS.map((f, i) => (
+          <li key={f}><span>{toFa(i + 1)}</span><p>{f}</p></li>
+        ))}
+      </ol>
+      <div className="modal-actions modal-actions--center">
+        <button type="button" className="btn btn-primary" onClick={onClose}>بستن دانشنامه</button>
       </div>
     </Modal>
   );
@@ -165,6 +193,7 @@ function SaturnHelpModal({ onClose }) {
             <li><span><strong>بوست:</strong> Shift (یا دکمهٔ بوست) سرعت را از ۳۶ به ۶۴ می‌رساند و انرژی مصرف می‌کند؛ با زمان و جمع‌کردن غبار و حلقه‌ها پر می‌شود.</span></li>
             <li><span><strong>موبایل:</strong> اهرمک لمسی پایین-چپ، دکمهٔ بوست پایین-راست و کشیدن انگشت روی صحنه برای چرخاندن دوربین.</span></li>
             <li><span><strong>در پیش رو:</strong> نشانگر وسط صحنه به نزدیک‌ترین جرم مهم یا حلقهٔ نورانی اشاره می‌کند؛ فاصله‌اش را روی آن می‌بینی.</span></li>
+            <li><span><strong>دانشنامه:</strong> دکمهٔ کتاب در نوار بالا همهٔ نکته‌های علمی کیوان را یک‌جا نشان می‌دهد؛ کارت هر جرم مهم پس از گذر، جزئیات بیشتری از همان جرم می‌آورد.</span></li>
           </ul>
         </div>
       </div>
@@ -351,6 +380,7 @@ export default function SaturnGame({ onExit }) {
   const [landmarkCard, setLandmarkCard] = useState(null);
   const [endStats, setEndStats] = useState(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [encyclopediaOpen, setEncyclopediaOpen] = useState(false);
   const [muted, setMutedState] = useState(() => getMutedPref());
   const [toast, setToast] = useState(null);
   const [touchUI, setTouchUI] = useState(false);
@@ -453,12 +483,12 @@ export default function SaturnGame({ onExit }) {
         if (chain >= 4) sounds.starSparkle();
       }
     },
-    onLandmark: ({ name, sub, fact, bonus, near }) => {
+    onLandmark: ({ name, sub, fact, facts, bonus, near }) => {
       addPopup(`${near ? 'گذر نزدیک' : 'گذر'} +${toFa(bonus)}`, 'gold');
       sounds.starSparkle();
-      setLandmarkCard({ name, sub, fact, bonus, near });
+      setLandmarkCard({ name, sub, fact, facts: facts || [], bonus, near });
       clearTimeout(lmTimerRef.current);
-      lmTimerRef.current = setTimeout(() => setLandmarkCard(null), 7500);
+      lmTimerRef.current = setTimeout(() => setLandmarkCard(null), 10500);
     },
     onHit: ({ shieldsLeft }) => {
       showToast(`برخورد با شهاب‌سنگ! ${toFa(shieldsLeft)} سپر باقی مانده`, 'error', 2000);
@@ -614,6 +644,9 @@ export default function SaturnGame({ onExit }) {
             <IconButton label={muted ? 'روشن‌کردن صدا' : 'قطع صدا'} onClick={toggleMute}>
               {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
             </IconButton>
+            <IconButton label="دانشنامهٔ کیوان" onClick={() => { sounds.click(); setEncyclopediaOpen(true); }}>
+              <BookOpen size={17} />
+            </IconButton>
             <IconButton label="راهنمای بازی" onClick={() => { sounds.click(); setHelpOpen(true); }}>
               <CircleHelp size={17} />
             </IconButton>
@@ -701,6 +734,13 @@ export default function SaturnGame({ onExit }) {
             <h3 className="st-lm__title">{landmarkCard.name}</h3>
             <div className="st-lm__sub">{landmarkCard.sub}</div>
             <p className="st-lm__fact">{landmarkCard.fact}</p>
+            {landmarkCard.facts && landmarkCard.facts.length > 0 && (
+              <ul className="st-lm__facts">
+                {landmarkCard.facts.map((line) => (
+                  <li key={line}><Sparkles size={11} /> <span>{line}</span></li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
@@ -766,6 +806,7 @@ export default function SaturnGame({ onExit }) {
       {phase === 'start' && <SaturnStartModal onStart={startMission} onExit={onExit} />}
       {phase === 'ended' && endStats && <SaturnEndModal stats={endStats} onRestart={startMission} onExit={onExit} />}
       {helpOpen && <SaturnHelpModal onClose={() => setHelpOpen(false)} />}
+      {encyclopediaOpen && <SaturnEncyclopediaModal onClose={() => setEncyclopediaOpen(false)} />}
       {toast && <Toast key={toast.id} toast={toast} />}
     </div>
   );
