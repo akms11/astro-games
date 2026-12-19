@@ -914,7 +914,7 @@ export function NavigationPreview() {
   );
 }
 
-/* ---------- پیش‌نمایش فلک بطلمیوس ---------- */
+/* ---------- پیش‌نمایش مدل زمین مرکزی ---------- */
 export function GeocentricPreview() {
   return (
     <svg className="pv-svg" viewBox="0 0 360 184" preserveAspectRatio="xMidYMid slice" aria-hidden="true">

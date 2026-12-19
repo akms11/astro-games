@@ -48,7 +48,7 @@ const GAME_ROUTES = {
     component: lazy(() => import('./games/navigation/NavigationGame.jsx')),
   },
   geocentric: {
-    title: 'فلک بطلمیوس',
+    title: 'مدل زمین مرکزی',
     component: lazy(() => import('./games/geocentric/GeocentricGame.jsx')),
   },
   eclipse: {

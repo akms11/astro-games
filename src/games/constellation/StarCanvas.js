@@ -38,13 +38,16 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
   }
 
   function computeLayout() {
+    const shortLandscape = h <= 560 && w > h;
     const narrow = w < 700;
-    const padTop = narrow ? 224 : 198;
-    const padBottom = narrow ? 88 : 68;
+    const padTop = shortLandscape ? 92 : narrow ? 224 : 198;
+    const padBottom = shortLandscape ? 42 : narrow ? 88 : 68;
     const availH = Math.max(150, h - padTop - padBottom);
-    const availW = w * (narrow ? 0.84 : 0.54);
+    const availW = w * (shortLandscape ? 0.56 : narrow ? 0.84 : 0.54);
     const S = Math.max(140, Math.min(availW, availH));
-    layout = { cx: w / 2, cy: padTop + availH / 2, S };
+    // در افقی گوشی پنل کامل‌شدن سمت چپ است؛ صورت فلکی کمی به راست می‌رود تا پشت پنل نماند
+    const cx = shortLandscape ? w * 0.62 : w / 2;
+    layout = { cx, cy: padTop + availH / 2, S };
   }
 
   function resize() {
