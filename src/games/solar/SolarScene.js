@@ -31,7 +31,6 @@ import {
   COMET_BY_ID,
   INFO_BY_ID,
   displayRadiusForAu,
-  cometHeliocentricAu,
   cometScenePosition,
   julianDayFromGregorian,
 } from './solarData.js';
@@ -435,7 +434,7 @@ export function createSolarScene(container, callbacks = {}) {
     );
   }
 
-  /* ---------- دنباله‌دارهای نامدار با مدارهای واقعی (عناصر کپلری) ---------- */
+  /* ---------- دنباله‌دارهای نامدار: هسته، گیسو و دمِ پویا (بدون خط مدار برای شلوغ‌نشدن صحنه) ---------- */
   const cometLayerGroup = new THREE.Group();
   scene.add(cometLayerGroup);
   const cometObjs = {};
@@ -459,26 +458,7 @@ export function createSolarScene(container, callbacks = {}) {
   `;
   const tailGeo = new THREE.CylinderGeometry(1, 0.07, 1, 20, 1, true);
   tailGeo.translate(0, 0.5, 0);
-  function cometOrbitPoint(c, E) {
-    const n = TAU / (c.periodYears * 365.25);
-    const M = E - c.e * Math.sin(E);
-    const h = cometHeliocentricAu(c, c.tpJd + M / n);
-    const k = displayRadiusForAu(h.rAu) / Math.max(1e-6, h.rAu);
-    return new THREE.Vector3(h.xAu * k, h.zAu * k, -h.yAu * k);
-  }
   COMETS.forEach((c) => {
-    const orbitPts = [];
-    for (let i = 0; i <= 360; i++) orbitPts.push(cometOrbitPoint(c, (i / 360) * TAU));
-    const orbitMat = new THREE.LineBasicMaterial({
-      color: new THREE.Color(c.color),
-      transparent: true,
-      opacity: 0.22,
-      depthWrite: false,
-    });
-    const orbitLine = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(orbitPts), orbitMat);
-    orbitLine.frustumCulled = false;
-    cometLayerGroup.add(orbitLine);
-
     const group = new THREE.Group();
     cometLayerGroup.add(group);
     const nucleus = new THREE.Mesh(
@@ -531,8 +511,6 @@ export function createSolarScene(container, callbacks = {}) {
       dustTail,
       ionMat: ionTail.material,
       dustMat: dustTail.material,
-      orbitMat,
-      orbitLine,
       hit,
       pos: new THREE.Vector3(),
     };
@@ -601,8 +579,6 @@ export function createSolarScene(container, callbacks = {}) {
     cometIds.forEach((id) => {
       const com = cometObjs[id];
       com.hit.visible = !!L.comets;
-      if (!L.comets) com.orbitLine.visible = false;
-      else com.orbitLine.visible = true;
     });
   }
 
@@ -786,14 +762,6 @@ export function createSolarScene(container, callbacks = {}) {
         const target = active ? (small ? 0.55 : 0.62) : b.shape === 'asteroid' ? 0.1 : b.shape === 'kuiper' ? 0.16 : 0.18;
         bd.orbitMat.opacity += (target - bd.orbitMat.opacity) * Math.min(1, dt * 6);
       }
-    }
-
-    // مدار دنباله‌دارها: برجسته‌سازی انتخاب‌شده
-    for (const id of cometIds) {
-      const com = cometObjs[id];
-      const active = id === state.focusId || id === state.selectedId || (state.answer && state.answer.id === id);
-      const target = active ? 0.82 : 0.22;
-      com.orbitMat.opacity += (target - com.orbitMat.opacity) * Math.min(1, dt * 6);
     }
 
     // دنبال‌کردن جسم انتخاب‌شده

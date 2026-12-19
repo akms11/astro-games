@@ -48,13 +48,13 @@ import {
    ============================================================ */
 function GeoStartModal({ onStart, onExit }) {
   return (
-    <Modal label="شروع بازی فلک بطلمیوس" hideClose wide>
+    <Modal label="شروع بازی مدل زمین مرکزی" hideClose wide>
       <div className="modal-icon"><Orbit size={24} /></div>
-      <h2 className="modal-title">فلک بطلمیوس</h2>
+      <h2 className="modal-title">مدل زمین مرکزی</h2>
       <p className="modal-sub">
         نزدیک به ۱۴۰۰ سال، مردم زمین را در مرکز گیتی می‌پنداشتند و برای توضیح حرکت سیارات، هر سیاره را سوار بر
         دو دایرهٔ چرخان تصور می‌کردند: <b>فلک حامل</b> و <b>فلک تدویر</b>. حالا می‌توانی این فلک‌ها را به‌صورت
-        سه‌بعدی دور زمین ببینی، مسیر حلقه‌دار هر سیاره را دنبال کنی و در نمای تازهٔ <b>مقایسهٔ چرخش محوری</b>،
+        سه‌بعدی دور زمین ببینی، مدار هر سیاره را جداگانه یا همه را با هم دنبال کنی و در نمای تازهٔ <b>مقایسهٔ چرخش محوری</b>،
         چرخش هشت سیاره را هم‌زمان روی یک صفحه بسنجی.
       </p>
 
@@ -110,7 +110,7 @@ function GeoHelpModal({ onClose }) {
   return (
     <Modal label="راهنمای بازی" onClose={onClose} wide>
       <div className="modal-icon"><BookOpen size={24} /></div>
-      <h2 className="modal-title">راهنمای فلک بطلمیوس</h2>
+      <h2 className="modal-title">راهنمای مدل زمین مرکزی</h2>
       <p className="modal-sub">
         مدل زمین‌مرکزی بطلمیوسی، مدل غالب اخترشناسی تا بیش از هزار سال پس از میلاد بود. این بازی نسخهٔ ساده‌شده و
         آموزشی آن را به‌صورت سه‌بعدی نشان می‌دهد تا ببینی چگونه دو چرخش ساده می‌توانند مسیر پیچیدهٔ سیارات را توضیح دهند.
@@ -124,7 +124,8 @@ function GeoHelpModal({ onClose }) {
             <li><span><strong>فلک حامل:</strong> دایرهٔ بزرگ دور زمین؛ مرکز فلک تدویر روی آن می‌چرخد (نقطهٔ طلایی).</span></li>
             <li><span><strong>فلک تدویر:</strong> دایرهٔ کوچک‌تر دور نقطهٔ طلایی که سیاره روی آن می‌چرخد.</span></li>
             <li><span><strong>مسیر درخشان:</strong> مسیری که سیارهٔ انتخاب‌شده در یک دور کامل می‌پیماید؛ خط کم‌رنگ کل مسیر و خط درخشان بخش پیموده‌شده است.</span></li>
-            <li><span><strong>پنج فلک هم‌زمان:</strong> هر پنج سیارهٔ کلاسیک با فلک‌هایشان دور زمین‌اند؛ سیارهٔ انتخاب‌شده پررنگ‌تر و با مسیر کامل دیده می‌شود. صحنه را بچرخان تا عمق لایه‌ها را ببینی.</span></li>
+            <li><span><strong>نمایش مدارها:</strong> با چیپ «همهٔ مدارها» هر پنج سیارهٔ کلاسیک با فلک‌هایشان هم‌زمان دور زمین دیده می‌شوند؛ با انتخاب هر سیاره فقط مدار، فلک تدویر و مسیر همان سیاره نمایش داده می‌شود تا حلقه‌های رجعتش را راحت‌تر دنبال کنی.</span></li>
+            <li><span><strong>انتخاب سیاره:</strong> سیارهٔ انتخاب‌شده پررنگ‌تر و با مسیر کامل دیده می‌شود؛ در حالت «همهٔ مدارها» می‌توانی با کلیک روی نام سیاره در صحنه، سیارهٔ فعال را عوض کنی. صحنه را بچرخان تا عمق لایه‌ها را ببینی.</span></li>
           </ul>
         </div>
         <div>
@@ -234,6 +235,7 @@ export default function GeocentricGame({ onExit }) {
   const [phase, setPhase] = useState('start'); // start | playing
   const [mode, setMode] = useState('model'); // model | rotation
   const [planetId, setPlanetId] = useState('mars');
+  const [orbitFocus, setOrbitFocus] = useState('all'); // all | planet id
   const [rotationPlanetId, setRotationPlanetId] = useState('earth');
   const [running, setRunning] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -324,6 +326,10 @@ export default function GeocentricGame({ onExit }) {
   }, [sceneApi, planetId]);
   useEffect(() => {
     if (!sceneApi) return;
+    sceneApi.setOrbitFocus(orbitFocus);
+  }, [sceneApi, orbitFocus]);
+  useEffect(() => {
+    if (!sceneApi) return;
     sceneApi.setRotationPlanet(rotationPlanetId);
   }, [sceneApi, rotationPlanetId]);
   useEffect(() => {
@@ -341,20 +347,35 @@ export default function GeocentricGame({ onExit }) {
     setPhase('playing');
     setRunning(true);
     setProgress(0);
-    showToast('فلک بطلمیوس آغاز شد — صحنه را بچرخان و مسیر سیاره را ببین', 'info', 2600);
+    showToast('مدل زمین مرکزی آغاز شد — صحنه را بچرخان و مسیر سیاره را ببین', 'info', 2600);
   }, [showToast]);
 
   const handlePlanet = useCallback(
-    (id) => {
-      if (id === planetId) return;
+    (id, opts = {}) => {
+      // solo=true (چیپ سیاره) فقط مدار همان سیاره را نشان می‌دهد؛
+      // در حالت «همهٔ مدارها» کلیک روی برچسب صحنه فقط سیارهٔ فعال را عوض می‌کند.
+      const solo = opts.solo !== undefined ? opts.solo : orbitFocus !== 'all';
+      const nextFocus = solo ? id : orbitFocus;
+      const focusChanged = nextFocus !== orbitFocus;
+      const planetChanged = id !== planetId;
+      if (!focusChanged && !planetChanged) return;
       sounds.click();
-      setPlanetId(id);
-      setProgress(0);
-      setRetro(false);
-      if (!running) setRunning(true);
+      if (focusChanged) setOrbitFocus(nextFocus);
+      if (planetChanged) {
+        setPlanetId(id);
+        setProgress(0);
+        setRetro(false);
+        if (!running) setRunning(true);
+      }
     },
-    [planetId, running]
+    [planetId, orbitFocus, running]
   );
+
+  const handleOrbitAll = useCallback(() => {
+    if (orbitFocus === 'all') return;
+    sounds.click();
+    setOrbitFocus('all');
+  }, [orbitFocus]);
 
   const handleRotationPlanet = useCallback((id) => {
     sounds.click();
@@ -375,7 +396,7 @@ export default function GeocentricGame({ onExit }) {
       showToast(
         next === 'rotation'
           ? 'مقایسهٔ چرخش محوری — پیکان‌ها جهت و نسبت سرعت‌ها را نشان می‌دهند'
-          : 'فلک‌های سه‌بعدی بطلمیوس — سیاره‌ای را انتخاب کن',
+          : 'مدل زمین مرکزی — سیاره‌ای را انتخاب کن',
         'info',
         2500
       );
@@ -582,7 +603,7 @@ export default function GeocentricGame({ onExit }) {
   return (
     <div className="app-root geo-root">
       <TopBar
-        title="فلک بطلمیوس"
+        title="مدل زمین مرکزی"
         icon={<Orbit size={20} />}
         onExit={onExit}
         actions={
@@ -625,7 +646,7 @@ export default function GeocentricGame({ onExit }) {
       <div className="geo-stage">
         <div className="geo-bg-stars" aria-hidden="true" />
         <div className="geo-wrap">
-          <section className="geo-board panel" aria-label="صحنهٔ سه‌بعدی فلک بطلمیوس">
+          <section className="geo-board panel" aria-label="صحنهٔ سه‌بعدی مدل زمین مرکزی">
             <div className="geo-board__top">
               <div className="geo-modes" role="tablist" aria-label="نمای صحنه">
                 <button
@@ -636,7 +657,7 @@ export default function GeocentricGame({ onExit }) {
                   onClick={() => handleMode('model')}
                 >
                   <Orbit size={15} />
-                  فلک‌های بطلمیوسی
+                  فلک‌های زمین‌مرکزی
                 </button>
                 <button
                   type="button"
@@ -650,16 +671,27 @@ export default function GeocentricGame({ onExit }) {
                 </button>
               </div>
               {mode === 'model' && (
-                <div className="geo-planets" role="tablist" aria-label="انتخاب سیاره">
+                <div className="geo-planets" role="group" aria-label="نمایش مدار سیارات">
+                  <button
+                    type="button"
+                    className={`geo-planet geo-planet--all ${orbitFocus === 'all' ? 'active' : ''}`}
+                    aria-pressed={orbitFocus === 'all'}
+                    onClick={handleOrbitAll}
+                    title="نمایش هم‌زمان مدار همهٔ سیارات"
+                  >
+                    <Layers size={12} />
+                    همهٔ مدارها
+                  </button>
+                  <span className="geo-planets__sep" aria-hidden="true" />
                   {GEO_PLANETS.map((p) => (
                     <button
                       key={p.id}
                       type="button"
-                      role="tab"
-                      aria-selected={planetId === p.id}
-                      className={`geo-planet ${planetId === p.id ? 'active' : ''}`}
+                      className={`geo-planet ${orbitFocus === p.id ? 'active' : ''}`}
+                      aria-pressed={orbitFocus === p.id}
                       style={{ '--pc': p.color }}
-                      onClick={() => handlePlanet(p.id)}
+                      onClick={() => handlePlanet(p.id, { solo: true })}
+                      title={`نمایش فقط مدار ${p.fa}`}
                     >
                       <span className="geo-planet__dot" />
                       {p.fa}
@@ -703,7 +735,11 @@ export default function GeocentricGame({ onExit }) {
                 {mode === 'model' ? (
                   <>
                     <Orbit size={13} />
-                    <span>{planet.fa} • {toFa(planet.loops)} حلقه در یک دور</span>
+                    <span>
+                      {orbitFocus === 'all'
+                        ? `${planet.fa} • ${toFa(planet.loops)} حلقه در یک دور`
+                        : `فقط مدار ${planet.fa} • ${toFa(planet.loops)} حلقه در یک دور`}
+                    </span>
                   </>
                 ) : (
                   <>

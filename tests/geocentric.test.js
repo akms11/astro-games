@@ -7,6 +7,7 @@ import {
   epicyclePosition,
   epicycleState,
   tracePoints,
+  orbitVisible,
 } from '../src/games/geocentric/geocentricData.js';
 
 test('five classical planets have closed full-cycle loops and retrograde phases', () => {
@@ -63,4 +64,11 @@ test('axial rotations cover all eight planets with real periods and directions',
   }
   assert.ok(ROTATION_BY_ID.venus.tiltDeg > 170, 'Venus flipped');
   assert.ok(ROTATION_BY_ID.uranus.tiltDeg > 90, 'Uranus sideways');
+});
+
+test('orbit visibility supports all orbits together and a single planet orbit', () => {
+  const ids = GEO_PLANETS.map((p) => p.id);
+  for (const id of ids) assert.equal(orbitVisible('all', id), true);
+  assert.equal(orbitVisible('mars', 'mars'), true);
+  for (const id of ids) if (id !== 'mars') assert.equal(orbitVisible('mars', id), false);
 });

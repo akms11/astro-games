@@ -1,4 +1,4 @@
-// صحنهٔ سه‌بعدی «فلک بطلمیوس»: مدل زمین‌مرکزی با فلک‌های حامل و تدویرِ سه‌بعدی،
+// صحنهٔ سه‌بعدی «مدل زمین مرکزی»: مدل بطلمیوسی با فلک‌های حامل و تدویرِ سه‌بعدی،
 // به‌همراه نمای «مقایسهٔ چرخش محوری» هشت سیاره روی یک صفحه با نسبت سرعت واقعی.
 
 import * as THREE from 'three';
@@ -31,6 +31,7 @@ import {
   relativeRotationSpeed,
   rotationDirection,
   rotationDisplayRadius,
+  orbitVisible,
 } from './geocentricData.js';
 
 const TAU = Math.PI * 2;
@@ -523,6 +524,7 @@ export function createGeocentricScene(container, callbacks = {}) {
   const state = {
     mode: 'model', // model | rotation
     selectedPlanet: 'mars',
+    orbitFocus: 'all', // all | planet id → فقط مدار همان سیاره
     selectedRotation: 'earth',
     phaseT: 0,
     spinT: 0,
@@ -534,6 +536,15 @@ export function createGeocentricScene(container, callbacks = {}) {
     rotDefaultR: fitRotationRadius(),
   };
   let disposed = false;
+
+  function applyOrbitFocus() {
+    GEO_PLANETS.forEach((p) => {
+      const s = systems[p.id];
+      const vis = orbitVisible(state.orbitFocus, p.id);
+      s.sys.visible = vis;
+      s.sightLine.visible = vis;
+    });
+  }
 
   function applySelection() {
     GEO_PLANETS.forEach((p) => {
@@ -702,6 +713,7 @@ export function createGeocentricScene(container, callbacks = {}) {
 
   /* ---------- مقداردهی اولیه ---------- */
   layoutRotation();
+  applyOrbitFocus();
   applySelection();
   updateModelPositions(0, 0);
   orbit.set({ target: [0, -0.1, 0], theta: 0.52, phi: 0.95, radius: fitModelRadius(), immediate: true });
@@ -733,6 +745,13 @@ export function createGeocentricScene(container, callbacks = {}) {
       applySelection();
       if (callbacks.onViewChange) callbacks.onViewChange();
     },
+    setOrbitFocus(id) {
+      const next = id === 'all' || GEO_PLANET_BY_ID[id] ? id : 'all';
+      if (state.orbitFocus === next) return;
+      state.orbitFocus = next;
+      applyOrbitFocus();
+      if (callbacks.onViewChange) callbacks.onViewChange();
+    },
     setRotationPlanet(id) {
       if (!rotPlanets[id]) return;
       state.selectedRotation = id;
@@ -762,6 +781,7 @@ export function createGeocentricScene(container, callbacks = {}) {
         if (e.visible) labels.push({ id: 'earth', fa: 'زمین', x: e.x, y: e.y, visible: true });
         GEO_PLANETS.forEach((p) => {
           const s = systems[p.id];
+          if (!s.sys.visible) return;
           s.planetMesh.getWorldPosition(tmpV);
           tmpV.y += s.planetR + 0.3;
           const pr = project(tmpV);
@@ -809,6 +829,8 @@ export function createGeocentricScene(container, callbacks = {}) {
       return {
         mode: state.mode,
         selectedPlanet: state.selectedPlanet,
+        orbitFocus: state.orbitFocus,
+        visiblePlanets: GEO_PLANETS.filter((p) => systems[p.id].sys.visible).map((p) => p.id),
         selectedRotation: state.selectedRotation,
         phaseT: state.phaseT,
         running: state.running,
