@@ -1,5 +1,5 @@
 /* ============================================================
-   بازی تازه: فلک بطلمیوس (مدل زمین‌مرکزی، فلک حامل و فلک تدویر)
+   بازی «مدل زمین مرکزی» (فلک حامل و فلک تدویر بطلمیوسی)
    ============================================================ */
 
 .geo-root {
@@ -87,6 +87,20 @@
   border-radius: 50%;
   background: var(--pc, var(--gold));
   box-shadow: 0 0 8px var(--pc, var(--gold));
+}
+.geo-planet--all {
+  --pc: var(--gold);
+  gap: 4px;
+}
+.geo-planet--all svg {
+  flex-shrink: 0;
+}
+.geo-planets__sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 3px 2px;
+  background: rgba(150, 178, 255, 0.18);
+  flex-shrink: 0;
 }
 .geo-canvas-stage {
   position: relative;
@@ -428,11 +442,12 @@
 
 @media (max-width: 920px) {
   .geo-wrap {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .geo-board,
   .geo-side {
     border-radius: 18px;
+    min-width: 0;
   }
   .geo-side {
     max-height: none;
@@ -899,9 +914,21 @@
   .geo-board__top {
     align-items: stretch;
     flex-direction: column;
+    min-width: 0;
   }
   .geo-modes {
     width: 100%;
+  }
+  .geo-board__top .geo-planets {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    row-gap: 6px;
+  }
+  .geo-planets__sep {
+    display: none;
   }
   .geo-modebtn {
     flex: 1;
@@ -978,6 +1005,13 @@
     flex: 1 1 auto;
     min-width: 0;
     padding: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+    width: auto;
+  }
+  .geo-planets__sep {
+    display: block;
   }
   .geo-planet {
     padding: 3px 8px;
