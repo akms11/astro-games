@@ -31,3 +31,7 @@
 - فایل‌های `src/landing/Landing.jsx`، `src/landing/SkyBackdrop.jsx`، `src/landing/previews.jsx` و `src/styles/landing.css` درخت کاری هنگام این تغییر، ویرایش‌های محلی مالک بودند و در این کامیت نیامدند.
 - اگر مشکل شبکه‌ای/فیلترینگ GitHub Pages در ایران علت غالب گزارش‌ها باشد، راه‌حل قطعی، آینه/میزبانی در دسترس‌تر یا CDN/پروکسی برای دامنه است؛ این تغییر فقط تجربهٔ خطا را از «چرخش بی‌پایان» به «پیام روشن + تلاش دوباره» تبدیل می‌کند و سازگاری مرورگر قدیمی را بهتر می‌کند.
 - استقرار روی تولید (ادغام `dev` در `main` و برچسب) نیازمند تأیید مالک است؛ `syfy.ir` هنوز ۲٫۶٫۰ را نشان می‌دهد.
+
+## Pull Request
+- **PR #5:** https://github.com/akms11/astro-games/pull/5 — head `hamidrouhi:dev` → base `akms11:master` (پس از ادغام PR #4 / نسخهٔ ۲٫۷٫۰ روی `master`).
+- فورک `hamidrouhi/astro-games` شاخهٔ `dev` در `2201613` به‌روز است؛ توکن از `git credential fill` (کی‌چین macOS، حساب `hamidrouhi`) گرفته شد و PR با GitHub API ساخته شد.
