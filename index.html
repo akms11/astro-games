@@ -89,7 +89,85 @@
       }
       @keyframes bootSpin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .boot__ring { animation-duration: 6s; } }
+      .boot--error .boot__orb { display: none; }
+      .boot__title { margin: 0; color: #f4f7ff; font-size: 17px; font-weight: 700; }
+      .boot__msg { margin: 0; max-width: 360px; text-align: center; line-height: 1.9; }
+      .boot__btn {
+        border: 0; cursor: pointer; font: inherit; font-weight: 700; color: #1b1304;
+        background: linear-gradient(180deg, #ffd98a, #ffb347); border-radius: 999px; padding: 10px 28px;
+        box-shadow: 0 6px 20px rgba(255, 180, 71, 0.28);
+      }
+      .boot__btn:focus-visible { outline: 2px solid #6fd6ff; outline-offset: 3px; }
+      .boot__hint { margin: 0; max-width: 360px; text-align: center; font-size: 12px; color: #8592b5; line-height: 1.9; }
     </style>
+    <script>
+      // محافظ راه‌اندازی: اگر بستهٔ اصلی بارگذاری یا اجرا نشد، به‌جای انتظار بی‌پایان پیام و دکمهٔ تلاش دوباره نشان بده
+      (function () {
+        var TIMEOUT_MS = 20000;
+        var done = false;
+        var failed = false;
+        var timer = 0;
+
+        function bootVisible() {
+          var boot = document.querySelector('.boot');
+          return !!(boot && boot.parentNode);
+        }
+
+        function finish() {
+          if (done || failed || bootVisible()) return false;
+          var root = document.getElementById('root');
+          if (!root || root.children.length === 0) return false;
+          done = true;
+          if (timer) clearTimeout(timer);
+          if (observer) observer.disconnect();
+          return true;
+        }
+
+        function fail(kind) {
+          if (done || failed || !bootVisible()) return;
+          failed = true;
+          if (timer) clearTimeout(timer);
+          if (observer) observer.disconnect();
+          var boot = document.querySelector('.boot');
+          if (!boot) return;
+          boot.className = 'boot boot--error';
+          boot.setAttribute('role', 'alert');
+          var title = kind === 'timeout' ? 'بارگذاری بازی‌ها طول کشید' : 'بازی‌ها باز نشدند';
+          var msg = kind === 'timeout'
+            ? 'اتصال به سرور کند است یا قطع شده. لطفاً دوباره تلاش کن.'
+            : 'فایل‌های بازی از سرور دریافت نشد. اتصال اینترنت را بررسی کن و دوباره تلاش کن.';
+          boot.innerHTML =
+            '<p class="boot__title">' + title + '</p>' +
+            '<p class="boot__msg">' + msg + '</p>' +
+            '<button type="button" class="boot__btn" id="boot-retry">تلاش دوباره</button>' +
+            '<p class="boot__hint">اگر باز هم باز نشد، ممکن است دسترسی به سرور در شبکهٔ شما محدود شده باشد؛ از شبکه یا مرورگر دیگری امتحان کن.</p>';
+          var btn = document.getElementById('boot-retry');
+          if (btn) btn.addEventListener('click', function () { window.location.reload(); });
+        }
+
+        var observer = null;
+        if (window.MutationObserver) {
+          observer = new MutationObserver(finish);
+          observer.observe(document.documentElement, { childList: true, subtree: true });
+        }
+
+        window.addEventListener('error', function (event) {
+          var target = event.target;
+          if (target && target !== window && target.tagName) {
+            if (target.tagName === 'SCRIPT') fail('network');
+            return;
+          }
+          if (event.message && /ResizeObserver loop/i.test(event.message)) return;
+          fail('runtime');
+        }, true);
+
+        window.addEventListener('unhandledrejection', function () {
+          fail('runtime');
+        });
+
+        timer = setTimeout(function () { fail('timeout'); }, TIMEOUT_MS);
+      })();
+    </script>
   </head>
   <body>
     <div id="root">
@@ -98,6 +176,17 @@
         <span>در حال گشودن گنبد آسمان…</span>
       </div>
     </div>
+    <script nomodule>
+      (function () {
+        var boot = document.querySelector('.boot');
+        if (!boot) return;
+        boot.className = 'boot boot--error';
+        boot.setAttribute('role', 'alert');
+        boot.innerHTML =
+          '<p class="boot__title">مرورگر شما قدیمی است</p>' +
+          '<p class="boot__msg">این بازی‌ها به مرورگر تازه‌تری نیاز دارند. لطفاً مرورگر را به‌روزرسانی کن یا با کروم، فایرفاکس یا سافاری باز کن.</p>';
+      })();
+    </script>
     <noscript>
       <div style="position: fixed; inset: 0; display: grid; place-items: center; color: #f4f7ff; background: #05070f; text-align: center; padding: 24px; direction: rtl; font-family: Tahoma, sans-serif;">
         برای اجرای بازی‌های رصدخانه، جاوااسکریپت مرورگر را فعال کنید.

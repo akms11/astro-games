@@ -18,7 +18,8 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    target: 'es2022',
+    // مرورگرهای قدیمی‌تر (از جمله WebViewهای داخل‌برنامه‌ای) هم باید بسته را اجرا کنند
+    target: ['es2019', 'safari13'],
     chunkSizeWarningLimit: 1600,
     cssCodeSplit: true,
   },

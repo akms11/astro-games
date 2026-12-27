@@ -1,7 +1,7 @@
 {
   "name": "astro-games",
   "private": true,
-  "version": "2.7.0",
+  "version": "2.7.1",
   "type": "module",
   "description": "رصدخانه بازی‌های آموزشی نجوم — سیزده بازی تعاملی سه‌بعدی و دوبعدی برای یادگیری نجوم",
   "license": "MIT",
