@@ -231,18 +231,23 @@ export class ErrorBoundary extends Component {
           <div className="modal-card modal-card--sm" style={{ textAlign: 'center' }}>
             <h2 className="modal-title" style={{ fontSize: 26 }}>مشکلی پیش آمد</h2>
             <p className="modal-sub" style={{ margin: '8px 0 16px' }}>
-              نمایش این بخش ممکن نشد. اگر مرورگر شما از WebGL پشتیبانی نمی‌کند، آن را فعال کنید یا با مرورگر دیگری امتحان کنید.
+              نمایش این بخش ممکن نشد. اگر اینترنت قطع یا کند است دوباره تلاش کن؛ اگر مشکل ادامه داشت، شاید مرورگر شما از WebGL پشتیبانی نمی‌کند — آن را فعال کن یا با مرورگر دیگری امتحان کن.
             </p>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                window.location.hash = '#/';
-                window.location.reload();
-              }}
-            >
-              بازگشت به رصدخانه
-            </button>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+                تلاش دوباره
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  window.location.hash = '#/';
+                  window.location.reload();
+                }}
+              >
+                بازگشت به رصدخانه
+              </button>
+            </div>
           </div>
         </div>
       );
