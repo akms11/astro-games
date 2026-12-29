@@ -7,10 +7,11 @@ import {
   createComposer,
   createSunMaterial,
   createSunGlow,
+  createEarthMaterial,
+  createCloudMaterial,
+  createAtmosphereMaterial,
   createStarfield,
   createMilkyWay,
-  createNebula,
-  createSkybox,
   createSpaceEnvironment,
   disposeScene,
   disposeRenderer,
@@ -20,12 +21,11 @@ import {
 import {
   makePlanetTexture,
   makePlanetBump,
-  makeEarthTextures,
   makeRingTexture,
   makeHaloTexture,
   makeGlowTexture,
   makeDotTexture,
-  makeSkyboxTexture,
+  makeRockMaps,
 } from '../../engine/textures.js';
 import { createLensFlare } from '../../engine/lensflare.js';
 import { SmoothOrbit } from '../../engine/orbit.js';
@@ -44,8 +44,52 @@ import { gaussian, mulberry32 } from '../../utils/noise.js';
 
 const TAU = Math.PI * 2;
 const _sunOrigin = new THREE.Vector3(0, 0, 0);
+/** خواندن کیفیت اجباری از آدرس: ‎?quality=low|mid|high‎ (در search یا پس از #/) */
+function readQualityParam() {
+  try {
+    let q = new URLSearchParams(window.location.search).get('quality');
+    if (!q) {
+      const hash = window.location.hash || '';
+      const qi = hash.indexOf('?');
+      if (qi >= 0) q = new URLSearchParams(hash.slice(qi + 1)).get('quality');
+    }
+    return q === 'low' || q === 'mid' || q === 'high' ? q : null;
+  } catch {
+    return null;
+  }
+}
+
 const OORT_INNER = 46;
 const OORT_OUTER = 72;
+const ASSET_BASE = import.meta.env.BASE_URL || './';
+const SOLAR_TEX = `${ASSET_BASE}assets/solar/`;
+const PLANET_TEX_KEY = {
+  mercury: 'mercury',
+  venus: 'venus',
+  earth: 'earth',
+  mars: 'mars',
+  jupiter: 'jupiter',
+  saturn: 'saturn',
+  uranus: 'uranus',
+  neptune: 'neptune',
+};
+
+/** سنگ کوچک کمربند سیارک‌ها با فرم نامنظم و نرمال هموار */
+function makeRockGeo(seed = 1) {
+  const geo = new THREE.SphereGeometry(1, 9, 7);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n =
+      Math.sin(v.x * 3.1 + seed) * Math.cos(v.y * 2.7 + v.z * 2.3 + seed * 1.7) * 0.17 +
+      Math.sin(v.z * 5.1 - seed) * Math.cos(v.x * 2.2 + seed) * 0.08;
+    v.multiplyScalar(1 + n);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
 
 /** حلقه با UV شعاعی: u از ۰ (لبه داخلی) تا ۱ (لبه بیرونی) */
 function makeRadialRingGeometry(inner, outer, segments = 128) {
@@ -57,7 +101,7 @@ function makeRadialRingGeometry(inner, outer, segments = 128) {
     const c = Math.cos(a);
     const s = Math.sin(a);
     pos.push(c * inner, 0, s * inner, c * outer, 0, s * outer);
-    uv.push(0, (i / segments) * 4, 1, (i / segments) * 4);
+    uv.push(0, 0.5, 1, 0.5);
     if (i < segments) {
       const b = i * 2;
       idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
@@ -71,51 +115,112 @@ function makeRadialRingGeometry(inner, outer, segments = 128) {
   return geo;
 }
 
-/** هندسهٔ صخره‌ای نامنظم سیارک با رنگ‌آمیزی رأس‌ها */
+/** هندسهٔ صخره‌ای نامنظم (کرهٔ تغییرشکل‌یافته با UV و نرمال هموار) */
 function makeAsteroidGeometry(radius, seed) {
-  const geo = new THREE.IcosahedronGeometry(radius, 3);
+  const geo = new THREE.SphereGeometry(radius, 30, 20);
   const pos = geo.attributes.position;
-  const colors = new Float32Array(pos.count * 3);
   const ph = (seed % 17) * 0.61;
   for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i);
-    let y = pos.getY(i);
-    let z = pos.getZ(i);
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
     const nx = x / radius;
     const ny = y / radius;
     const nz = z / radius;
-    // برجستگی‌ها و گودی‌های شبه‌تصادفی روی سطح (تابعی از جهت، بدون درز)
     const bump =
-      0.17 * Math.sin(nx * 5.3 + ph) * Math.sin(ny * 4.1 + 1.2) +
-      0.13 * Math.sin(nz * 6.7 + ph * 0.7) +
-      0.09 * Math.sin((nx + ny) * 8.3 + 0.4) +
-      0.07 * Math.sin((ny - nz) * 11.1 + 2.1);
+      0.15 * Math.sin(nx * 4.6 + ph) * Math.sin(ny * 3.7 + 1.2) +
+      0.11 * Math.sin(nz * 6.1 + ph * 0.7) +
+      0.08 * Math.sin((nx + ny) * 7.6 + 0.4) +
+      (seed % 3 === 0 ? 0.11 * Math.sin(nx * 2.1 + nz * 1.7 + seed) : 0);
     const k = 1 + bump;
-    x *= k;
-    y *= k;
-    z *= k;
-    pos.setXYZ(i, x, y, z);
-    const shade = clamp(0.76 + bump * 1.3 + 0.08 * Math.sin((nx * 3.1 + nz * 4.2) * 4.0 + ph), 0.48, 1.0);
-    colors[i * 3] = shade * 1.0;
-    colors[i * 3 + 1] = shade * 0.94;
-    colors[i * 3 + 2] = shade * 0.86;
+    pos.setXYZ(i, x * k, y * k, z * k);
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   return geo;
 }
 
 export function createSolarScene(container, callbacks = {}) {
+  const tier = getDeviceTier();
+  const qOverride = readQualityParam();
+  const quality = qOverride || tier.tier;
+  const highQ = quality === 'high';
+  const lowQ = quality === 'low';
+  const reduceMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05070f);
   const camera = new THREE.PerspectiveCamera(46, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 900);
-  const renderer = createRenderer(container);
+  const renderer = createRenderer(container, { pixelRatioCap: 2 });
+  renderer.toneMappingExposure = 1.0;
   const { composer, bloom } = createComposer(renderer, scene, camera, {
-    strength: 0.5,
-    radius: 0.48,
-    threshold: 0.8,
+    strength: 0.34,
+    radius: 0.58,
+    threshold: 0.9,
+    vignette: 0.24,
+    grain: 0.014,
+    chroma: 0.0006,
+    contrast: 1.05,
+    saturation: 1.06,
+    sharpen: 0.28,
+    samples: highQ ? 4 : lowQ ? 0 : 2,
   });
   const env = createSpaceEnvironment(renderer);
   scene.environment = env.texture;
+
+  /* ---------- بارگذاری بافت‌های واقعی (WebP خودمیزبان) با نوار پیشرفت ---------- */
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const texLoader = new THREE.TextureLoader();
+  const loadedTextures = [];
+  const loadStats = { total: 0, done: 0, readyFired: false };
+  function fireReady() {
+    if (loadStats.readyFired) return;
+    loadStats.readyFired = true;
+    if (callbacks.onReady) callbacks.onReady();
+  }
+  function tickProgress() {
+    if (callbacks.onProgress) callbacks.onProgress(loadStats.total ? loadStats.done / loadStats.total : 1);
+    if (loadStats.done >= loadStats.total) fireReady();
+  }
+  function loadTex(file, { srgb = true, clampV = false } = {}) {
+    loadStats.total += 1;
+    const tex = texLoader.load(
+      SOLAR_TEX + file,
+      () => {
+        loadStats.done += 1;
+        tickProgress();
+      },
+      undefined,
+      () => {
+        loadStats.done += 1;
+        tickProgress();
+      }
+    );
+    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = clampV ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+    tex.anisotropy = maxAniso;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    loadedTextures.push(tex);
+    return tex;
+  }
+  const readyTimer = window.setTimeout(() => fireReady(), 9000);
+
+  const texBase = {};
+  for (const key of ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']) {
+    texBase[key] = loadTex(`${key}_1k.webp`);
+  }
+  const earthMaps = {
+    day: loadTex('earth_day_1k.webp'),
+    night: loadTex('earth_night_1k.webp'),
+    clouds: loadTex('earth_clouds_1k.webp'),
+    spec: loadTex('earth_spec_1k.webp', { srgb: false }),
+    normal: loadTex('earth_normal_1k.webp', { srgb: false }),
+  };
+  const saturnRingTex = loadTex(highQ ? 'saturn_ring_2k.webp' : 'saturn_ring_1k.webp', { clampV: true });
+
+  let earthMat = null;
+  let earthCloud = null;
+  let earthAtmo = null;
 
   function fitRadius(aspect) {
     const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
@@ -137,43 +242,51 @@ export function createSolarScene(container, callbacks = {}) {
     target: VIEW_TARGET,
     minRadius: 2.6,
     maxRadius: 320,
-    damping: 5.5,
+    damping: reduceMotion ? 45 : 5.5,
     rotateSpeed: 0.005,
     onChange: () => callbacks.onViewChange && callbacks.onViewChange(),
   });
 
   /* ---------- بافت‌ها و آسمان ---------- */
-  const tier = getDeviceTier();
-  const starFactor = Math.max(0.5, tier.stars);
+  const starFactor = highQ ? 1 : quality === 'mid' ? 0.72 : 0.45;
   const halo = makeHaloTexture(256);
   const glow = makeGlowTexture(128);
-  const earthTex = makeEarthTextures();
   const ringTex = makeRingTexture();
 
-  const skybox = createSkybox(makeSkyboxTexture(), 430);
-  scene.add(skybox);
-  const lensFlare = createLensFlare({ color: 0xffe2b4, intensity: 1, size: 0.88, ghosts: 4 });
+  // آسمان: یک میدان ستاره‌ای واحد و تمیز (بدون اسکای‌باکس بلوری و سحابی‌های لکه‌ای)
+  const lensFlare = createLensFlare({ color: 0xffe2be, intensity: 0.8, size: 0.6, ghosts: 2 });
   scene.add(lensFlare.group);
   const skyGroup = new THREE.Group();
   scene.add(skyGroup);
-  const field = createStarfield({ count: Math.round(1700 * starFactor), rMin: 170, rMax: 320, size: 2.1, opacity: 0.9, seed: 31 });
+  const field = createStarfield({ count: Math.round(2600 * starFactor), rMin: 180, rMax: 360, size: 1.75, opacity: 0.9, seed: 31 });
   skyGroup.add(field.points);
-  const milky = createMilkyWay({ count: Math.round(2200 * starFactor), rMin: 200, rMax: 330, size: 1.7, opacity: 0.48, seed: 37, tilt: [0.95, 0.2, 0.62] });
+  const milky = createMilkyWay({ count: Math.round(1800 * starFactor), rMin: 220, rMax: 380, size: 1.35, opacity: 0.26, seed: 37, tilt: [0.95, 0.2, 0.62] });
   skyGroup.add(milky.group);
-  const nebula = createNebula({ textures: { halo }, radius: 280, seed: 11 });
-  skyGroup.add(nebula);
 
-  /* ---------- نورها ---------- */
-  scene.add(new THREE.AmbientLight(0x8ea4d8, 0.52));
-  const sunLight = new THREE.PointLight(0xfff2dc, 3.3, 0, 0);
+  /* ---------- نورها: خورشید تنها منبع اصلی نور است ---------- */
+  scene.add(new THREE.AmbientLight(0x6f82ad, 0.085));
+  scene.add(new THREE.HemisphereLight(0x223355, 0x04060c, 0.5));
+  const sunLight = new THREE.PointLight(0xfff4e6, 3.15, 0, 0);
+  sunLight.castShadow = !lowQ;
+  if (sunLight.castShadow) {
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const sm = highQ ? 2048 : 1024;
+    sunLight.shadow.mapSize.set(sm, sm);
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 80;
+    sunLight.shadow.bias = -0.0008;
+    sunLight.shadow.normalBias = 0.02;
+    sunLight.shadow.camera.updateProjectionMatrix();
+  }
   scene.add(sunLight);
 
   /* ---------- خورشید ---------- */
-  const sunMat = createSunMaterial({ intensity: 1.65, speed: 1 });
-  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(BODY_BY_ID.sun.radius, 56, 40), sunMat);
+  const sunMat = createSunMaterial({ intensity: 0.9, speed: 0.9, rich: true });
+  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(BODY_BY_ID.sun.radius, 96, 64), sunMat);
   scene.add(sunMesh);
-  const sunGlow = createSunGlow({ halo, opacity: 0.72 });
-  sunGlow.scale.setScalar(0.72);
+  const sunGlow = createSunGlow({ halo, opacity: 0.42 });
+  sunGlow.scale.setScalar(0.62);
   scene.add(sunGlow);
 
   /* ---------- سیاره‌ها ---------- */
@@ -195,51 +308,124 @@ export function createSolarScene(container, callbacks = {}) {
     }
 
     let mesh;
+    let planetMat = null;
+    let texKey = null;
     if (b.shape === 'asteroid' || b.shape === 'kuiper') {
-      // سیارک/سیارهٔ کوتوله/جسم کویپر: صخرهٔ نامنظم با بافت رأس‌رنگ
+      // سیارک/سیارهٔ کوتوله/جسم کویپر: صخرهٔ نامنظم با بافت صخره‌ای واقع‌گرایانه
+      const rockMaps = makeRockMaps('rock');
+      const tint = new THREE.Color(b.color || '#b9b3aa').lerp(new THREE.Color(0xffffff), 0.12);
       const mat = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.94,
-        metalness: 0.04,
-        flatShading: true,
-        color: b.shape === 'kuiper' ? new THREE.Color(b.color) : 0xffffff,
+        map: rockMaps.map,
+        bumpMap: rockMaps.bumpMap,
+        bumpScale: 0.9,
+        color: tint,
+        roughness: 0.95,
+        metalness: 0.03,
+        envMapIntensity: 0.05,
       });
       const geo = makeAsteroidGeometry(b.radius, b.seed || 1);
       mesh = new THREE.Mesh(geo, mat);
       mesh.rotation.set(0.4, b.startAngle || 0, b.tilt || 0);
       if (b.id === 'haumea') mesh.scale.set(1.45, 0.82, 0.95);
     } else {
-      const map = b.texture === 'earth' ? earthTex.dayMap : makePlanetTexture(b.texture);
+      texKey = PLANET_TEX_KEY[b.texture] || null;
       const rocky = ['mercury', 'mars', 'pluto', 'moon'].includes(b.texture);
-      const mat = new THREE.MeshStandardMaterial({
-        map,
-        bumpMap: rocky ? makePlanetBump(b.texture === 'pluto' ? 'mercury' : b.texture) : null,
-        bumpScale: rocky ? 0.22 : 0,
-        roughness: 0.94,
-        metalness: 0.0,
-      });
-      mesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius, 48, 32), mat);
+      if (texKey === 'earth') {
+        planetMat = createEarthMaterial({
+          dayMap: earthMaps.day,
+          nightMap: earthMaps.night,
+          specMap: earthMaps.spec,
+          normalMap: earthMaps.normal,
+          sunDirection: [0, 0, 1],
+          nightBoost: 1.2,
+          normalScale: 0.65,
+        });
+        earthMat = planetMat;
+        mesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius, 96, 64), planetMat);
+      } else if (texKey) {
+        planetMat = new THREE.MeshStandardMaterial({
+          map: texBase[texKey],
+          bumpMap: rocky ? makePlanetBump(texKey) : null,
+          bumpScale: rocky ? 0.14 : 0,
+          roughness: rocky ? 0.93 : b.texture === 'venus' ? 0.86 : 0.74,
+          metalness: 0.0,
+          envMapIntensity: 0.06,
+        });
+        mesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius, 64, 44), planetMat);
+      } else {
+        const map = makePlanetTexture(b.texture);
+        planetMat = new THREE.MeshStandardMaterial({
+          map,
+          bumpMap: rocky ? makePlanetBump(b.texture === 'pluto' ? 'mercury' : b.texture) : null,
+          bumpScale: rocky ? 0.22 : 0,
+          roughness: 0.94,
+          metalness: 0.0,
+          envMapIntensity: 0.08,
+        });
+        mesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius, 48, 32), planetMat);
+      }
       mesh.rotation.z = b.tilt || 0;
     }
     scene.add(mesh);
 
+    // زمین: لایهٔ ابر جداگانه و پوستهٔ جو
+    if (b.texture === 'earth') {
+      const cloudMat = createCloudMaterial(earthMaps.clouds, [0, 0, 1], 0.86);
+      const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius * 1.012, 72, 48), cloudMat);
+      cloudMesh.rotation.z = b.tilt || 0;
+      scene.add(cloudMesh);
+      const atmoMat = createAtmosphereMaterial(0x4b9bff, 2.7, 1.2);
+      const atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius * 1.06, 64, 44), atmoMat);
+      scene.add(atmoMesh);
+      earthCloud = { mesh: cloudMesh, mat: cloudMat };
+      earthAtmo = { mesh: atmoMesh, mat: atmoMat };
+    }
+
     let ringMesh = null;
     if (b.ring) {
-      const tex = ringTex.clone();
-      tex.needsUpdate = true;
-      const ringMat = new THREE.MeshBasicMaterial({
-        map: tex,
-        color: b.id === 'saturn' ? 0xf2dfb4 : 0x9fd8e6,
-        transparent: true,
-        opacity: b.ring.opacity,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
+      let ringMat;
+      if (b.id === 'saturn') {
+        ringMat = new THREE.MeshStandardMaterial({
+          map: saturnRingTex,
+          emissiveMap: saturnRingTex,
+          emissive: new THREE.Color(0xfff0d8),
+          emissiveIntensity: 0.62,
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.98,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          roughness: 1.0,
+          metalness: 0.0,
+          envMapIntensity: 0.02,
+          alphaTest: 0.02,
+        });
+      } else {
+        const tex = ringTex.clone();
+        tex.needsUpdate = true;
+        ringMat = new THREE.MeshBasicMaterial({
+          map: tex,
+          color: 0x9fd8e6,
+          transparent: true,
+          opacity: b.ring.opacity,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+      }
       ringMesh = new THREE.Mesh(
         makeRadialRingGeometry(b.radius * b.ring.inner, b.radius * b.ring.outer, 128),
         ringMat
       );
       mesh.add(ringMesh);
+    }
+    // سایه‌های دوطرفهٔ حلقه و کیوان (فقط روی صحنه‌های دارای سایه)
+    if (b.id === 'saturn' && renderer.shadowMap.enabled) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      if (ringMesh) {
+        ringMesh.castShadow = true;
+        ringMesh.receiveShadow = true;
+      }
     }
 
     // مدار (اجرام کویپر می‌توانند مدار مایل داشته باشند)
@@ -252,7 +438,7 @@ export function createSolarScene(container, callbacks = {}) {
     const orbitMat = new THREE.LineBasicMaterial({
       color: new THREE.Color(b.color),
       transparent: true,
-      opacity: b.shape === 'asteroid' || b.shape === 'kuiper' ? 0.14 : 0.2,
+      opacity: b.shape === 'asteroid' || b.shape === 'kuiper' ? 0.07 : 0.1,
       depthWrite: false,
     });
     const orbitLine = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), orbitMat);
@@ -273,7 +459,7 @@ export function createSolarScene(container, callbacks = {}) {
     hitMeshes.push(hit);
 
     const seed = b.startAngle !== undefined ? b.startAngle : (b.orbit * 13.7) % TAU;
-    bodies[b.id] = { data: b, mesh, hit, orbitMat, orbitLine, ringMesh, angle0: seed, orbitTilt };
+    bodies[b.id] = { data: b, mesh, hit, orbitMat, orbitLine, ringMesh, angle0: seed, orbitTilt, mat: planetMat, texKey, hiLoaded: false };
   });
 
   /* ---------- کمربند سیارک‌ها: ذرات ریز + صخره‌های سه‌بعدی ---------- */
@@ -310,10 +496,19 @@ export function createSolarScene(container, callbacks = {}) {
     });
     beltGroup.add(new THREE.Points(beltGeo, beltMat));
 
-    // صخره‌های سه‌بعدی کمربند
-    const rockCount = 210;
-    const rockGeo = new THREE.IcosahedronGeometry(1, 1);
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0.03, flatShading: true });
+    // صخره‌های سه‌بعدی کمربند: سنگ‌ریزه‌های کوچک با بافت صخره‌ای واقع‌گرایانه
+    const rockCount = tier.isHigh ? 150 : Math.round(150 * 0.65);
+    const rockGeo = makeRockGeo(3);
+    const rockMaps = makeRockMaps('rock');
+    const rockMat = new THREE.MeshStandardMaterial({
+      map: rockMaps.map,
+      bumpMap: rockMaps.bumpMap,
+      bumpScale: 0.7,
+      color: 0x9a9ca6,
+      roughness: 0.96,
+      metalness: 0.02,
+      envMapIntensity: 0.05,
+    });
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
     const rr = mulberry32(1977);
     const m4 = new THREE.Matrix4();
@@ -323,17 +518,17 @@ export function createSolarScene(container, callbacks = {}) {
     const pp = new THREE.Vector3();
     const col = new THREE.Color();
     for (let i = 0; i < rockCount; i++) {
-      const r = 8.5 + Math.pow(rr(), 0.82) * 2.5;
+      const r = 8.65 + Math.pow(rr(), 0.82) * 2.35;
       const a = rr() * TAU;
-      const size = 0.055 + Math.pow(rr(), 2.1) * 0.24;
-      pp.set(Math.cos(a) * r, gaussian(rr) * 0.28, Math.sin(a) * r);
+      const size = 0.032 + Math.pow(rr(), 2.5) * 0.13;
+      pp.set(Math.cos(a) * r, gaussian(rr) * 0.26, Math.sin(a) * r);
       eul.set(rr() * TAU, rr() * TAU, rr() * TAU);
       q.setFromEuler(eul);
       sc.set(size * (0.75 + rr() * 0.6), size * (0.55 + rr() * 0.5), size * (0.75 + rr() * 0.6));
       m4.compose(pp, q, sc);
       rocks.setMatrixAt(i, m4);
-      const v = 0.5 + rr() * 0.35;
-      col.setRGB(v, v * 0.9, v * 0.78);
+      const v = 0.7 + rr() * 0.3;
+      col.setRGB(v * 0.96, v * 0.98, v * 1.03);
       rocks.setColorAt(i, col);
     }
     rocks.instanceMatrix.needsUpdate = true;
@@ -478,7 +673,7 @@ export function createSolarScene(container, callbacks = {}) {
     cometLayerGroup.add(group);
     const nucleus = new THREE.Mesh(
       new THREE.IcosahedronGeometry(0.1, 1),
-      new THREE.MeshStandardMaterial({ color: 0xd7e4f4, roughness: 0.9, metalness: 0.05, emissive: 0x24365e, emissiveIntensity: 0.55, flatShading: true })
+      new THREE.MeshStandardMaterial({ color: 0xd7e4f4, roughness: 0.9, metalness: 0.05, envMapIntensity: 0.1, emissive: 0x24365e, emissiveIntensity: 0.55, flatShading: true })
     );
     group.add(nucleus);
     const comaMat = new THREE.SpriteMaterial({
@@ -568,10 +763,10 @@ export function createSolarScene(container, callbacks = {}) {
       com.dustTail.quaternion.copy(qTail);
       const lenDust = lenIon * 0.62;
       com.dustTail.scale.set(0.18 + lenIon * 0.13, lenDust, 0.18 + lenIon * 0.13);
-      com.ionMat.uniforms.uOpacity.value = 0.86 * vis;
-      com.dustMat.uniforms.uOpacity.value = 0.42 * vis;
+      com.ionMat.uniforms.uOpacity.value = 0.62 * vis;
+      com.dustMat.uniforms.uOpacity.value = 0.3 * vis;
       com.coma.scale.setScalar(0.5 + lenIon * 0.17);
-      com.coma.material.opacity = 0.18 + 0.72 * vis;
+      com.coma.material.opacity = 0.14 + 0.58 * vis;
       com.nucleus.scale.setScalar(0.78 + 0.45 * vis);
       com.hit.position.copy(com.group.position);
       if (!bodyPos[c.id]) bodyPos[c.id] = new THREE.Vector3();
@@ -622,7 +817,7 @@ export function createSolarScene(container, callbacks = {}) {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.945, 1.0, 72), mat);
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.985, 1.0, 72), mat);
     mesh.visible = false;
     mesh.renderOrder = 5;
     scene.add(mesh);
@@ -725,7 +920,7 @@ export function createSolarScene(container, callbacks = {}) {
   ro.observe(container);
   window.addEventListener('resize', onResize);
 
-  /* ---------- حلقه انیمیشن ---------- */
+  /* ---------- حلقه انیمیشن (با توقف در تب پنهان) ---------- */
   let disposed = false;
   let raf = 0;
   let last = performance.now();
@@ -774,8 +969,24 @@ export function createSolarScene(container, callbacks = {}) {
       if (bd.orbitMat) {
         const active = id === state.focusId || id === state.selectedId || (state.answer && state.answer.id === id);
         const small = b.shape === 'asteroid' || b.shape === 'kuiper';
-        const target = active ? (small ? 0.55 : 0.62) : b.shape === 'asteroid' ? 0.1 : b.shape === 'kuiper' ? 0.16 : 0.18;
+        const target = active ? (small ? 0.42 : 0.46) : b.shape === 'asteroid' ? 0.07 : b.shape === 'kuiper' ? 0.09 : 0.11;
         bd.orbitMat.opacity += (target - bd.orbitMat.opacity) * Math.min(1, dt * 6);
+      }
+    }
+
+    // زمین: هم‌گام‌سازی ابرها، جو و جهت نور خورشید با موقعیت مداری
+    if (earthMat && bodies.earth) {
+      const ep = bodies.earth.mesh.position;
+      const sd = tmpV.copy(ep).multiplyScalar(-1).normalize();
+      earthMat.uniforms.uSunDir.value.copy(sd);
+      if (earthCloud) {
+        earthCloud.mesh.position.copy(ep);
+        earthCloud.mesh.rotation.y += dt * 0.03;
+        earthCloud.mat.uniforms.uSunDir.value.copy(sd);
+      }
+      if (earthAtmo) {
+        earthAtmo.mesh.position.copy(ep);
+        earthAtmo.mat.uniforms.uSunDir.value.copy(sd);
       }
     }
 
@@ -809,13 +1020,13 @@ export function createSolarScene(container, callbacks = {}) {
       if (color !== undefined) marker.material.color.setHex(color);
     };
     const hoverId = state.hoverId && state.hoverId !== state.selectedId && !(state.answer && state.answer.id === state.hoverId) ? state.hoverId : null;
-    placeMarker(hoverMarker, hoverId, 0xbfefff, 1.14, 0.26, 3, 0);
-    hoverMarker.material.opacity = 0.62;
-    placeMarker(selectMarker, state.selectedId, 0x6fd6ff, 1.3, 0.3, 2.6, 0.8);
-    selectMarker.material.opacity = 0.5;
+    placeMarker(hoverMarker, hoverId, 0xcfe8ff, 1.06, 0.06, 3, 0);
+    hoverMarker.material.opacity = 0.4;
+    placeMarker(selectMarker, state.selectedId, 0xffb454, 1.07, 0.07, 2.6, 0.8);
+    selectMarker.material.opacity = Math.min(0.5, 0.28 + Math.sin(t * 2.6) * 0.05);
     if (state.answer) {
-      placeMarker(answerMarker, state.answer.id, state.answer.ok ? 0x4fe0a8 : 0xff6b7a, 1.36, 0.32, 4.2, 0.4);
-      answerMarker.material.opacity = 0.85;
+      placeMarker(answerMarker, state.answer.id, state.answer.ok ? 0x4fe0a8 : 0xff6b7a, 1.14, 0.1, 4.2, 0.4);
+      answerMarker.material.opacity = 0.7;
     } else {
       answerMarker.visible = false;
     }
@@ -829,17 +1040,70 @@ export function createSolarScene(container, callbacks = {}) {
     kuiperGroup.rotation.y += dt * 0.007;
     oortGroup.rotation.y += dt * 0.0012;
     const gl = sunGlow.children;
-    gl[0].material.opacity = 0.58 + Math.sin(t * 1.5) * 0.05;
-    gl[1].material.opacity = 0.22 + Math.sin(t * 1.1 + 0.7) * 0.04;
-    gl[2].material.opacity = 0.08 + Math.sin(t * 0.8 + 1.3) * 0.02;
+    gl[0].material.opacity = 0.3 + Math.sin(t * 1.5) * 0.03;
+    gl[1].material.opacity = 0.11 + Math.sin(t * 1.1 + 0.7) * 0.02;
+    gl[2].material.opacity = 0.04 + Math.sin(t * 0.8 + 1.3) * 0.012;
 
-    skybox.rotation.y += dt * 0.0012;
     orbit.update(dt);
-    lensFlare.update(camera, _sunOrigin, 0.52);
+    lensFlare.update(camera, _sunOrigin, state.focusId === 'sun' ? 0.0 : 0.3);
     composer.render();
     raf = requestAnimationFrame(animate);
   }
-  raf = requestAnimationFrame(animate);
+  function startLoop() {
+    if (disposed || raf) return;
+    last = performance.now();
+    raf = requestAnimationFrame(animate);
+  }
+  function stopLoop() {
+    if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  }
+  function onVisibility() {
+    if (document.hidden) stopLoop();
+    else startLoop();
+  }
+  document.addEventListener('visibilitychange', onVisibility);
+  if (!document.hidden) startLoop();
+
+  /** ارتقای بافت جسم به ۲K هنگام فوکوس روی دسکتاپ (بارگذاری تنبل) */
+  function upgradeBodyTexture(id) {
+    if (!highQ) return;
+    const bd = bodies[id];
+    if (!bd || !bd.texKey || bd.hiLoaded) return;
+    bd.hiLoaded = true;
+    const key = bd.texKey;
+    const apply = (t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = maxAniso;
+      t.wrapS = THREE.RepeatWrapping;
+      t.generateMipmaps = true;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      if (disposed) {
+        t.dispose();
+        return false;
+      }
+      loadedTextures.push(t);
+      return true;
+    };
+    if (key === 'earth' && earthMat) {
+      texLoader.load(SOLAR_TEX + 'earth_day_2k.webp', (t) => {
+        if (apply(t)) earthMat.uniforms.uDay.value = t;
+      });
+      texLoader.load(SOLAR_TEX + 'earth_night_2k.webp', (t) => {
+        if (apply(t)) earthMat.uniforms.uNight.value = t;
+      });
+    } else {
+      texLoader.load(SOLAR_TEX + `${key}_2k.webp`, (t) => {
+        if (!apply(t)) return;
+        if (bd.mat) {
+          bd.mat.map = t;
+          bd.mat.needsUpdate = true;
+        }
+      });
+    }
+  }
 
   /* ---------- API ---------- */
   return {
@@ -848,7 +1112,17 @@ export function createSolarScene(container, callbacks = {}) {
       if (!b) return;
       state.focusId = id;
       state.region = null;
-      orbit.set({ radius: focusRadiusFor(b) });
+      // دوربین را به سمت روشن جسم بچرخان تا ترمیناتور و جزئیات دیده شوند
+      if (id !== 'sun' && bodyPos[id]) {
+        const p = bodyPos[id];
+        const sunTheta = Math.atan2(-p.x, -p.z);
+        const cur = orbit.desired.theta;
+        const litTheta = sunTheta + 0.42;
+        orbit.set({ theta: cur + shortestAngleDelta(cur, litTheta), phi: 1.04, radius: focusRadiusFor(b) });
+      } else {
+        orbit.set({ radius: focusRadiusFor(b) });
+      }
+      upgradeBodyTexture(id);
     },
     focusRegion(region) {
       focusRegion(region);
@@ -915,24 +1189,39 @@ export function createSolarScene(container, callbacks = {}) {
       const w = container.clientWidth;
       const h = container.clientHeight;
       const L = state.layers;
+      const radiusPx = (p, s, worldRadius) => {
+        tmpV.set(p.x, p.y + Math.max(0.05, worldRadius), p.z);
+        const top = projectToScreen(tmpV, camera, w, h);
+        return Math.max(4, Math.abs(top.y - s.y));
+      };
       const out = BODIES.map((b) => {
         const p = bodyPos[b.id] || new THREE.Vector3();
         const s = projectToScreen(p, camera, w, h);
         const hidden = b.shape === 'kuiper' && !L.kuiper;
-        return { id: b.id, x: s.x, y: s.y, visible: s.visible && !hidden, z: s.z, kind: b.shape === 'kuiper' ? 'kuiper' : b.shape === 'asteroid' ? 'asteroid' : 'planet' };
+        return {
+          id: b.id,
+          x: s.x,
+          y: s.y,
+          r: radiusPx(p, s, b.id === 'sun' ? b.radius : b.radius * 1.05),
+          visible: s.visible && !hidden,
+          z: s.z,
+          kind: b.shape === 'kuiper' ? 'kuiper' : b.shape === 'asteroid' ? 'asteroid' : 'planet',
+        };
       });
       if (L.comets) {
         COMETS.forEach((c) => {
           const p = bodyPos[c.id] || new THREE.Vector3();
           const s = projectToScreen(p, camera, w, h);
-          out.push({ id: c.id, x: s.x, y: s.y, visible: s.visible, z: s.z, kind: 'comet' });
+          out.push({ id: c.id, x: s.x, y: s.y, r: 10, visible: s.visible, z: s.z, kind: 'comet' });
         });
       }
       return out;
     },
     dispose() {
       disposed = true;
-      cancelAnimationFrame(raf);
+      clearTimeout(readyTimer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      stopLoop();
       ro.disconnect();
       window.removeEventListener('resize', onResize);
       dom.removeEventListener('pointerup', onPointerUp);
@@ -940,6 +1229,7 @@ export function createSolarScene(container, callbacks = {}) {
       dom.removeEventListener('pointerleave', onPointerLeave);
       orbit.dispose();
       env.dispose();
+      loadedTextures.forEach((t) => t && t.dispose && t.dispose());
       disposeScene(scene);
       disposeRenderer(renderer);
     },
