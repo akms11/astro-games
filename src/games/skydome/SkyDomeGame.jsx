@@ -466,6 +466,7 @@ export default function SkyDomeGame({ onExit }) {
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
   const elapsedRef = useRef(0);
   elapsedRef.current = elapsed;
   const answeredRef = useRef(false);
@@ -583,6 +584,7 @@ export default function SkyDomeGame({ onExit }) {
   /* ---------- شروع حالت‌ها ---------- */
   const enterExplore = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('aurora', { volume: 0.85 });
     setMode('explore');
     setPhase('playing');
     setPlaying(false);
@@ -601,6 +603,7 @@ export default function SkyDomeGame({ onExit }) {
 
   const startQuiz = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('aurora', { volume: 0.85 });
     const q = shuffle(SKY_QUIZ).slice(0, QUIZ_LEN);
     setMode('quiz');
     setPhase('playing');

@@ -8,22 +8,29 @@ import {
   createStarfield,
   createMilkyWay,
   createNebula,
+  createSkybox,
+  createSpaceEnvironment,
   disposeScene,
   disposeRenderer,
   getDeviceTier,
 } from '../../engine/three.js';
 import {
   makeEarthTextures,
-  makeMoonTexture,
+  makeMoonMaps,
   makePlanetTexture,
+  makePlanetBump,
   makeRingTexture,
   makeGlowTexture,
   makeHaloTexture,
+  makeSkyboxTexture,
 } from '../../engine/textures.js';
+import { sounds } from '../../engine/audio.js';
 import { SmoothOrbit } from '../../engine/orbit.js';
+import { mulberry32 } from '../../utils/noise.js';
 import { makeLabelSprite, makeGlowSprite, disposeObjectTree } from '../../engine/lab3d.js';
 import { WORKSHOP_BY_ID } from './workshopData.js';
 
+const TAU = Math.PI * 2;
 const BODY_R = 2.0;
 const PHI_START = 0;
 const PHI_LEN = Math.PI * 1.5;
@@ -58,13 +65,19 @@ export function createWorkshopScene(container, callbacks = {}) {
   const camera = new THREE.PerspectiveCamera(42, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 400);
   const renderer = createRenderer(container);
   const { composer, fxPass } = createComposer(renderer, scene, camera, {
-    strength: 0.5,
+    strength: 0.52,
     radius: 0.5,
-    threshold: 0.82,
-    vignette: 0.26,
+    threshold: 0.84,
+    vignette: 0.32,
     grain: 0.02,
     chroma: 0.0008,
+    contrast: 1.07,
+    saturation: 1.12,
+    sharpen: 0.34,
   });
+  const env = createSpaceEnvironment(renderer);
+  scene.environment = env.texture;
+  const localTextures = [];
 
   const aspectOf = () => container.clientWidth / Math.max(1, container.clientHeight);
   function fitRadius() {
@@ -90,23 +103,25 @@ export function createWorkshopScene(container, callbacks = {}) {
   /* ---------- پس‌زمینهٔ کیهانی ---------- */
   const glowTex = makeGlowTexture(128);
   const haloTex = makeHaloTexture(256);
+  const skybox = createSkybox(makeSkyboxTexture(), 330);
+  scene.add(skybox);
   const sky = new THREE.Group();
   scene.add(sky);
   const field = createStarfield({
-    count: Math.round(1900 * Math.max(0.5, tier.stars)),
+    count: Math.round(1200 * Math.max(0.5, tier.stars)),
     rMin: 55,
     rMax: 140,
     size: 1.9,
-    opacity: 0.9,
+    opacity: 0.85,
     seed: 41,
   });
   sky.add(field.points);
   const milky = createMilkyWay({
-    count: Math.round(1500 * Math.max(0.5, tier.stars)),
+    count: Math.round(900 * Math.max(0.5, tier.stars)),
     rMin: 70,
     rMax: 150,
-    size: 1.55,
-    opacity: 0.42,
+    size: 1.5,
+    opacity: 0.3,
     seed: 43,
     tilt: [0.95, 0.4, 0.5],
   });
@@ -115,31 +130,52 @@ export function createWorkshopScene(container, callbacks = {}) {
   sky.add(nebula);
 
   /* ---------- نورپردازی ---------- */
-  scene.add(new THREE.AmbientLight(0x8fa4d8, 0.72));
-  const keyLight = new THREE.DirectionalLight(0xfff2dc, 2.0);
+  scene.add(new THREE.AmbientLight(0x7f93c8, 0.5));
+  const keyLight = new THREE.DirectionalLight(0xfff3e2, 3.0);
   keyLight.position.set(6, 8, 5);
   scene.add(keyLight);
-  const fillLight = new THREE.DirectionalLight(0x5f7fff, 0.7);
+  const fillLight = new THREE.DirectionalLight(0x5f7fff, 0.85);
   fillLight.position.set(-7, -2, -5);
   scene.add(fillLight);
-  const bodyLight = new THREE.PointLight(0xfff0d0, 18, 30, 1.6);
+  const rimLight = new THREE.DirectionalLight(0x9fc4ff, 0.6);
+  rimLight.position.set(-2, 5, -8);
+  scene.add(rimLight);
+  const bodyLight = new THREE.PointLight(0xfff0d0, 10, 30, 1.7);
   bodyLight.position.set(3.5, 2.5, 3.5);
   scene.add(bodyLight);
 
   /* ---------- بافت‌ها (کش مشترک) ---------- */
   const texCache = {};
   const earthTex = makeEarthTextures();
+  const moonMaps = makeMoonMaps();
+  Object.values(earthTex).forEach((t) => localTextures.push(t));
+  Object.values(moonMaps).forEach((t) => localTextures.push(t));
   function textureFor(id) {
     if (texCache[id]) return texCache[id];
     let tex;
     if (id === 'sun') tex = null;
-    else if (id === 'moon') tex = makeMoonTexture();
+    else if (id === 'moon') tex = moonMaps.map;
     else if (id === 'earth') tex = earthTex.dayMap;
     else tex = makePlanetTexture(id);
+    if (id !== 'sun' && id !== 'moon' && id !== 'earth') localTextures.push(tex);
     texCache[id] = tex;
     return tex;
   }
+  const bumpCache = {};
+  function bumpFor(id) {
+    if (bumpCache[id]) return bumpCache[id];
+    let tex = null;
+    if (id === 'mercury' || id === 'mars') {
+      tex = makePlanetBump(id);
+      localTextures.push(tex);
+    } else if (id === 'moon') {
+      tex = moonMaps.bumpMap;
+    }
+    bumpCache[id] = tex;
+    return tex;
+  }
   const ringTex = makeRingTexture({ inner: 0.62, outer: 1.0 });
+  localTextures.push(ringTex);
 
   /* ---------- ساخت بدنهٔ برش‌خورده ---------- */
   const root = new THREE.Group();
@@ -153,6 +189,58 @@ export function createWorkshopScene(container, callbacks = {}) {
   let labelSprite = null;
   let selHighlight = null;
   let bodySpin = 0;
+  let animMats = [];
+  // ذرات پلاسما داخل برش خورشید
+  const plasmaCount = 220;
+  const plasmaGeo = new THREE.BufferGeometry();
+  const plasmaPos = new Float32Array(plasmaCount * 3);
+  const plasmaSeed = mulberry32(88);
+  const plasmaData = [];
+  for (let i = 0; i < plasmaCount; i++) {
+    plasmaData.push({
+      r: 0.12 + Math.pow(plasmaSeed(), 0.7) * 1.55,
+      th: plasmaSeed() * TAU,
+      ph: Math.acos(2 * plasmaSeed() - 1),
+      sp: 0.35 + plasmaSeed() * 1.1,
+      sw: (plasmaSeed() - 0.5) * 0.7,
+      size: 0.05 + plasmaSeed() * 0.12,
+    });
+  }
+  plasmaGeo.setAttribute('position', new THREE.BufferAttribute(plasmaPos, 3));
+  const plasmaMat = new THREE.PointsMaterial({
+    map: glowTex,
+    color: 0xffc060,
+    size: 0.24,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const plasmaPoints = new THREE.Points(plasmaGeo, plasmaMat);
+  plasmaPoints.frustumCulled = false;
+  plasmaPoints.visible = false;
+  scene.add(plasmaPoints);
+  function updatePlasma(t) {
+    if (!plasmaPoints.visible) return;
+    for (let i = 0; i < plasmaCount; i++) {
+      const p = plasmaData[i];
+      const th = p.th + t * p.sp * 0.22;
+      const ph = p.ph + Math.sin(t * 0.4 * p.sw + i) * 0.2;
+      const r = p.r * (0.92 + 0.08 * Math.sin(t * 0.8 + i));
+      plasmaPos[i * 3] = Math.sin(ph) * Math.cos(th) * r;
+      plasmaPos[i * 3 + 1] = Math.cos(ph) * r * 0.95;
+      plasmaPos[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * r;
+    }
+    plasmaGeo.attributes.position.needsUpdate = true;
+  }
+  function resetPlasma() {
+    plasmaMat.opacity = 0.85;
+    plasmaPoints.visible = currentBody && currentBody.id === 'sun';
+    plasmaPoints.position.set(0, 0, 0);
+    plasmaPoints.rotation.set(0, 0, 0);
+    updatePlasma(0);
+  }
 
   function ringSector(rIn, rOut, planeIndex, mat) {
     // نیم‌حلقهٔ کامل (از قطب جنوب تا قطب شمال) برای صفحهٔ برش:
@@ -171,6 +259,7 @@ export function createWorkshopScene(container, callbacks = {}) {
     const body = WORKSHOP_BY_ID[id];
     if (!body) return;
     currentBody = body;
+    animMats = [];
     currentGroup = new THREE.Group();
     // ربع برش‌خوردهٔ کره (x<0, z<0) را رو به دوربین پیش‌فرض (+x, +y, +z) می‌چرخانیم تا لایه‌های درون دیده شوند
     currentGroup.rotation.y = Math.PI;
@@ -181,7 +270,7 @@ export function createWorkshopScene(container, callbacks = {}) {
     const texLayer = TEXTURE_LAYER[id];
     const hazeList = HAZE_LAYERS[id] || [];
 
-    body.layers.forEach((layer) => {
+    body.layers.forEach((layer, layerIdx) => {
       const rOut = BODY_R * layer.span[0];
       const rIn = BODY_R * layer.span[1];
       const isTex = layer.id === texLayer;
@@ -189,12 +278,14 @@ export function createWorkshopScene(container, callbacks = {}) {
       const mats = [];
       const meshes = [];
       const col = new THREE.Color(layer.color);
+      const depth = 1 - layerIdx / Math.max(1, body.layers.length - 1); // ۰ بیرون تا ۱ درون
 
       let shellMat;
       if (isTex && id === 'sun') {
-        shellMat = createSunMaterial({ intensity: 0.78, speed: 0.75 });
+        shellMat = createSunMaterial({ intensity: 0.66, speed: 0.75 });
+        animMats.push(shellMat);
       } else if (isHaze) {
-        const hazeOpacity = id === 'sun' ? (layer.id === 'corona' ? 0.06 : 0.1) : layer.id === 'exosphere' ? 0.09 : 0.15;
+        const hazeOpacity = id === 'sun' ? (layer.id === 'corona' ? 0.05 : 0.08) : layer.id === 'exosphere' ? 0.08 : 0.11;
         shellMat = new THREE.MeshBasicMaterial({
           color: col,
           transparent: true,
@@ -204,42 +295,63 @@ export function createWorkshopScene(container, callbacks = {}) {
           depthWrite: false,
           toneMapped: false,
         });
+        shellMat.userData.baseOpacity = hazeOpacity;
       } else if (isTex) {
-        shellMat = new THREE.MeshStandardMaterial({
+        const std = {
           map: textureFor(id),
-          roughness: 0.86,
+          roughness: 0.82,
           metalness: 0.02,
-          emissive: new THREE.Color(0x111a33),
-          emissiveIntensity: 0.35,
-        });
+          envMapIntensity: 0.85,
+          emissive: new THREE.Color(0x0a1224),
+          emissiveIntensity: 0.16,
+        };
+        if (id === 'earth') {
+          std.normalMap = earthTex.normalMap;
+          std.normalScale = new THREE.Vector2(0.7, 0.7);
+        } else if (id === 'moon' || id === 'mercury' || id === 'mars') {
+          std.bumpMap = bumpFor(id);
+          std.bumpScale = id === 'moon' ? 0.5 : 0.32;
+          std.roughness = 0.9;
+        } else if (id === 'jupiter' || id === 'saturn' || id === 'uranus' || id === 'neptune') {
+          std.roughness = 0.62;
+          std.envMapIntensity = 0.6;
+          std.emissiveIntensity = 0.22;
+        }
+        shellMat = new THREE.MeshStandardMaterial(std);
+        shellMat.userData.baseEmissive = shellMat.emissiveIntensity;
       } else {
+        const metal = (id === 'jupiter' || id === 'saturn') && (layer.id === 'metallic-hydrogen' || layer.id === 'liquid-hydrogen');
         shellMat = new THREE.MeshStandardMaterial({
           color: col,
-          roughness: 0.62,
-          metalness: 0.06,
+          roughness: metal ? 0.32 : 0.62,
+          metalness: metal ? 0.72 : 0.06,
+          envMapIntensity: metal ? 1.2 : 0.7,
           emissive: col.clone(),
-          emissiveIntensity: 0.16,
+          emissiveIntensity: (id === 'sun' ? 0.34 : 0.16) + depth * (id === 'sun' ? 0.36 : 0.28),
         });
+        shellMat.userData.baseEmissive = shellMat.emissiveIntensity;
       }
       mats.push(shellMat);
 
       // پوستهٔ برش‌خورده: سه‌چهارم کره
-      const shellGeo = new THREE.SphereGeometry(rOut, 64, 44, PHI_START, PHI_LEN);
+      const shellGeo = new THREE.SphereGeometry(rOut, 96, 64, PHI_START, PHI_LEN);
       const shell = new THREE.Mesh(shellGeo, shellMat);
       shell.userData.layerId = layer.id;
       currentGroup.add(shell);
       meshes.push(shell);
       pickables.push(shell);
 
-      // دو صفحهٔ برش (ربع حلقوی) با رنگ لایه
+      // دو صفحهٔ برش (نیم‌حلقهٔ کامل) با رنگ لایه و درخشش گرم درونی
+      const heat = (id === 'sun' ? 0.34 : 0.3) + depth * (id === 'sun' ? 0.52 : 0.8);
       const cutMat = new THREE.MeshStandardMaterial({
-        color: isTex && id === 'sun' ? new THREE.Color('#ffd166') : col.clone().multiplyScalar(0.94),
-        roughness: 0.8,
-        metalness: 0.0,
-        emissive: col.clone(),
-        emissiveIntensity: isHaze ? 0.08 : 0.2,
+        color: isTex && id === 'sun' ? new THREE.Color('#ffc247') : id === 'earth' && layer.id === 'atmosphere' ? new THREE.Color('#4f9bff') : col.clone().multiplyScalar(0.92),
+        roughness: 0.72,
+        metalness: 0.04,
+        emissive: isHaze ? col.clone().multiplyScalar(0.5) : col.clone(),
+        emissiveIntensity: isHaze ? 0.12 : heat,
         side: THREE.DoubleSide,
       });
+      cutMat.userData.baseEmissive = cutMat.emissiveIntensity;
       mats.push(cutMat);
       const c0 = ringSector(rIn, rOut, 0, cutMat);
       const c1 = ringSector(rIn, rOut, 1, cutMat);
@@ -300,6 +412,7 @@ export function createWorkshopScene(container, callbacks = {}) {
     labelSprite = null;
 
     bodySpin = 0;
+    resetPlasma();
     setSelectedLayer(callbacks.getSelectedLayer ? callbacks.getSelectedLayer(id) : callbacks.selectedLayer || body.layers[0].id);
   }
 
@@ -330,9 +443,11 @@ export function createWorkshopScene(container, callbacks = {}) {
       const hov = lid === hoveredId;
       entry.mats.forEach((m) => {
         if (m.isMeshStandardMaterial) {
-          m.emissiveIntensity = sel ? 0.62 : hov ? 0.42 : entry.layer.id === 'core' ? 0.25 : 0.14;
+          const base = m.userData.baseEmissive ?? 0.2;
+          m.emissiveIntensity = base * (sel ? 2.3 : hov ? 1.7 : 1.0);
         } else if (m.isMeshBasicMaterial) {
-          m.opacity = sel ? 0.5 : hov ? 0.38 : currentBody.layers.find((l) => l.id === lid).id === 'corona' ? 0.22 : 0.26;
+          const base = m.userData.baseOpacity ?? 0.2;
+          m.opacity = base * (sel ? 1.7 : hov ? 1.35 : 1.0);
         }
       });
     });
@@ -374,7 +489,10 @@ export function createWorkshopScene(container, callbacks = {}) {
       if (lid === selectedId) return;
       const hov = lid === hoveredId;
       entry.mats.forEach((m) => {
-        if (m.isMeshStandardMaterial) m.emissiveIntensity = hov ? 0.42 : 0.14;
+        if (m.isMeshStandardMaterial) {
+          const base = m.userData.baseEmissive ?? 0.2;
+          m.emissiveIntensity = base * (hov ? 1.7 : 1.0);
+        }
       });
     });
     renderer.domElement.style.cursor = id ? 'pointer' : 'default';
@@ -439,6 +557,12 @@ export function createWorkshopScene(container, callbacks = {}) {
       bodySpin = Math.sin(tAcc * 0.32) * 0.14;
       currentGroup.rotation.y = Math.PI + bodySpin;
     }
+    animMats.forEach((m) => { if (m.uniforms && m.uniforms.uTime) m.uniforms.uTime.value = tAcc; });
+    updatePlasma(tAcc);
+    if (plasmaPoints.visible) {
+      plasmaMat.opacity = 0.68 + Math.sin(tAcc * 2.1) * 0.16;
+    }
+    skybox.rotation.y += dt * 0.003;
     field.material.uniforms.uTime.value = tAcc;
     milky.material.uniforms.uTime.value = tAcc;
     if (fxPass) fxPass.uniforms.uTime.value = tAcc;
@@ -501,8 +625,11 @@ export function createWorkshopScene(container, callbacks = {}) {
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerup', onPointerUp);
       orbit.dispose();
-      Object.values(texCache).forEach((t) => t && t.dispose && t.dispose());
+      localTextures.forEach((t) => t && t.dispose && t.dispose());
+      plasmaGeo.dispose();
+      plasmaMat.dispose();
       disposeScene(scene);
+      env.dispose();
       disposeRenderer(renderer);
     },
   };

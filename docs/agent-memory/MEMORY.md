@@ -96,7 +96,7 @@
 
 ## وضعیت فعلی
 
-- نسخه: **2.9.0** (رصدخانه با بیست بازی؛ شش آزمایشگاه سه‌بعدی، بازی تازهٔ سپر زمین، فهرست واحد ۲۰ بازی؛ آزمون‌های واحد `npm test` و مستندات `TESTING`/`SEO`).
+- نسخه: **2.10.0** (رصدخانه با بیست بازی؛ ظاهر و صدای واقع‌گرایانه در همهٔ صحنه‌ها، موسیقی محیطی برای هر ۲۰ بازی، هفت آزمایشگاه سه‌بعدی + سپر زمین؛ ۱۰۳ آزمون واحد `npm test`).
 - شاخه‌ها: `main`/`master` (نسخهٔ ۱٫۰٫۰ اولیه)، `dev` (شامل ۲٫۰٫۰ تا ۲٫۹٫۰؛ همگام با فورک شخصی روی GitHub). جزئیات در `branches.md`.
 - انتشار: مخزن اصلی `akms11/astro-games` فقط با حساب دارای دسترسی push/PR قابل انتشار است؛ تغییرات از طریق فورک و Pull Request ارسال می‌شود.
 
@@ -151,3 +151,15 @@
 - **نام‌ها:** «خط‌نگار آسمان» (کوتاه؛ تست `fixes` باید نبود «خط‌نگار صورفلکی آسمان» را بسنجد).
 - **تست‌ها:** ۹۷ آزمون در ۱۹ فایل (`defense.test.js` و `lab3d.test.js` تازه؛ earthmotion/fixes/boot به‌روز). مرورگر واقعی: همهٔ مسیرهای تازه/تغییریافته در دسکتاپ ۱۴۴۰×۹۰۰، موبایل ۳۹۰×۸۴۴ و افقی ۸۴۴×۳۹۰ بدون خطا/سرریز؛ مودال‌های راهنما و آزمون هر هفت بازی آزمایشگاهی باز و پاسخ داده شدند؛ بازی کامل سپر زمین تا پیروزی و ذخیرهٔ رکورد آزموده شد.
 - **انتشار/باز:** شاخه با `--no-ff` در `dev` ادغام و روی فورک push شد؛ PR شمارهٔ ۷ باز است (https://github.com/akms11/astro-games/pull/7). انتشار روی تولید، ادغام در `main` و برچسب `v2.9.0` نیازمند تأیید مالک است؛ `public/og-image.png` هنوز متن قدیمی ۱۳ بازی را دارد و باید با تصویر تازهٔ ۲۰ بازی جایگزین شود.
+
+## نسخهٔ ۲٫۱۰٫۰ — ظاهر و صدای فوتورئال
+
+- **شاخه:** `feat-014-photoreal-visuals-and-sound` (از `dev` روی `24ec6d1`). نسخه ۲٫۱۰٫۰.
+- **موتور بافت (`src/engine/textures.js`):** `makeEarthTextures()` با کش بوم: روز ۲۰۴۸، شب با هالهٔ شهرها، spec، ابر ۱۰۲۴×۵۱۲، `normalMap` از نقشهٔ ارتفاع (خروجی `{dayMap,nightMap,specMap,cloudMap,normalMap}`)؛ `makeMoonMaps()` (albedo+bump+normal)؛ `makePlanetTexture`/`makePlanetBump` (برجستگی سنگی)؛ `makeGalaxyTexture`، `makeNebulaTexture({size,seed,palette,density,ring,dust})`، `makeRockMaps(kind)`، `makeSkyboxTexture()` (equirect ۲۰۴۸×۱۰۲۴ با راه شیری، سحابی و ۵۲۰۰ ستاره، کش‌شده). **نکته:** روشنایی ابر/شب کم نگه داشته شود وگرنه با بلوم سفید اشباع می‌شود.
+- **موتور سه‌بعدی (`three.js`):** شیدرهای تازهٔ `createSunMaterial` (گرانول دو مقیاس، تیره‌شدن لبه)، `createEarthMaterial` (normalMap با TBN کروی، گرگ‌ومیش گرم، درخشش اقیانوس، شب + هاله، رینگ جو؛ `normalMap` پیش‌فرض DataTexture)، `createCloudMaterial`، `createAtmosphereMaterial`؛ `FINISH_SHADER` با شارپن ۳×۳ (`uTexel`)، کنتراست/اشباع/وینیت/دانه/انحراف؛ `createComposer` حالا `{composer, bloom, fxPass}` برمی‌گرداند؛ `createSpaceEnvironment(renderer)` (PMREM → `{texture,dispose}`)؛ `createSkybox(tex, radius)`.
+- **`src/engine/lensflare.js`:** `createLensFlare({color,intensity,size,ghosts})` → `{group, update(camera, lightPos, strength)}`؛ اندازه‌ها و شدت در صحنه‌ها ملایم (۰٫۵–۰٫۷۵) تا بلوم زیاد نشود.
+- **صدا (`audio.js`):** کمپرسور + ریورب کانولوشنی؛ همهٔ صداهای قدیمی بازطراحی شدند؛ افکت‌های تازه (defenseLaser/Railgun/Missile/Explosion/Gravity/Build/Upgrade/Sell/Slot/Wave/Boss/Hit/WaveClear/Victory/Defeat، modeSwitch، stageTurn، bodySwitch، layerPick، sweep، flare، warp، chime، impact)؛ `sounds.startAmbience(preset,{volume})`/`stopAmbience()` با ۹ پریست: space، earth، twilight، cosmos، aurora، defense، lunar، mars، temple. **همهٔ ۲۰ بازی** در `sounds.unlock()` امبیانس را شروع می‌کنند و در cleanup `stopAmbience()` می‌شوند (الگوی خودکار روی فایل‌ها اعمال شد؛ `useEffect(() => () => sounds.stopAmbience(), [])` بعد از `toastTimerRef`).
+- **صحنه‌ها:** `defenseScene.js` (شیلد شیدری، مدل برج‌ها، سیارک‌ها با `makeRockMaps`، پرتو دولایه، استخر شوک‌ویو/فلاش، موشک PBR، ذرات، لرزش دوربین، `sunDir (0.82,0.26,-0.3)`), `workshopScene.js` (پلاسمای درونی خورشید، برش‌ها، PBR), `earthMotionScene.js` (شش حالت، کهکشان/خوشه بافت‌دار، لنزفلر حالت وضعی), `crescentScene.js` (ابرهای گرگ‌ومیش، ماه با برجستگی، لنزفلر، `moonMaps`), `starLifeScene.js` (آسمان، لنزفلر، سحابی‌های بافت‌دار، دیسک برافزایشی، پلاسما), `auroraScene.js` (پرده‌های موج‌دار، ابرهای CME بافت‌دار، کمربندهای پرتراکم‌تر، لنزفلر), `transitScene.js` (نمای تلسکوپی: `teleStars`، خورشید `uIntensity 0.74`، بلوم `0.34/0.92`، سیاره `0x000000 toneMapped:false`، skybox/sky پنهان؛ نمای مداری: لنزفلر/هاله). `solar/eclipse/moon/zodiac/geocentric` هم skybox + env + لنزفلر (ماه/زودیاک/گرفتگی) و `normalMap` زمین و bump سیارات سنگی گرفتند.
+- **رابط:** `ui.css`/`lab.css` انتهای فایل بلوک «پالایش بصری ۲٫۱۰» (شیشه‌ای‌تر، عنوان گرادیانی، درخشش دکمه‌ها، خط بالای مودال، اسکرول‌بار نازک)؛ `base.css` لودر سینمایی `.route-loader`/`.orbit-loader`؛ `ErrorBoundary` تشخیص WebGL و پیام راهنما.
+- **تست‌ها:** `tests/engine.test.js` تازه (۶ آزمون) → مجموع ۱۰۳ در ۲۰ فایل؛ `lab3d.test.js` رشتهٔ `SphereGeometry(rOut, 96, 64, PHI_START, PHI_LEN)` و `fixes.test.js` نسخهٔ ۲٫۱۰٫۰. مرورگر واقعی: هر ۲۰ مسیر دسکتاپ ۱۴۴۰×۹۰۰ و موبایل ۳۹۰×۸۴۴ بدون خطا/سرریز؛ نماهای تلسکوپی گذر، هلال، حرکت زمین و کارگاه بررسی شد.
+- **باز:** انتشار روی تولید، ادغام در `main` و برچسب `v2.10.0` نیازمند تأیید مالک است.

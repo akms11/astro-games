@@ -475,6 +475,7 @@ export default function RoverGame({ onExit }) {
   const popupIdRef = useRef(0);
   const popupTimers = useRef([]);
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
   const cardTimerRef = useRef(null);
   const controlsRef = useRef({ up: false, down: false, left: false, right: false, boost: false });
   const discoveredRef = useRef(null);
@@ -694,6 +695,7 @@ export default function RoverGame({ onExit }) {
       const safeIdx = Math.max(0, Math.min(ROVER_MISSIONS.length - 1, typeof index === 'number' ? index : missionIndexRef.current));
       const m = ROVER_MISSIONS[safeIdx];
       sounds.unlock();
+      sounds.startAmbience('lunar', { volume: 0.85 });
       missionRef.current = m;
       missionIndexRef.current = safeIdx;
       setMissionIndex(safeIdx);

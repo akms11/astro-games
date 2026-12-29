@@ -570,6 +570,7 @@ export default function SolarGame({ onExit }) {
   answeredRef.current = answered;
   const wrongTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
 
   const quizBody = mode === 'quiz' ? BODY_BY_ID[queue[idx]] : null;
   const total = queue.length;
@@ -776,6 +777,7 @@ export default function SolarGame({ onExit }) {
   const enterExplore = useCallback(() => {
     clearTimeout(wrongTimerRef.current);
     sounds.unlock();
+    sounds.startAmbience('space', { volume: 0.85 });
     setMode('explore');
     setPhase('playing');
     setSelectedBody(null);
@@ -799,6 +801,7 @@ export default function SolarGame({ onExit }) {
   const startQuiz = useCallback(() => {
     clearTimeout(wrongTimerRef.current);
     sounds.unlock();
+    sounds.startAmbience('space', { volume: 0.85 });
     const q = shuffle(BODIES.map((b) => b.id));
     setMode('quiz');
     setPhase('playing');
@@ -833,6 +836,7 @@ export default function SolarGame({ onExit }) {
   const handleStart = useCallback(
     (chosen) => {
       sounds.unlock();
+      sounds.startAmbience('space', { volume: 0.85 });
       if (chosen === 'quiz') startQuiz();
       else enterExplore();
     },

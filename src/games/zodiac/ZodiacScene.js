@@ -13,6 +13,8 @@ import {
   createStarfield,
   createMilkyWay,
   createNebula,
+  createSkybox,
+  createSpaceEnvironment,
   disposeScene,
   disposeRenderer,
   projectToScreen,
@@ -22,7 +24,9 @@ import {
   makeGlowTexture,
   makeStarTexture,
   makeHaloTexture,
+  makeSkyboxTexture,
 } from '../../engine/textures.js';
+import { createLensFlare } from '../../engine/lensflare.js';
 import { SmoothOrbit } from '../../engine/orbit.js';
 import { AXIAL_TILT, clamp, degToRad, easeOutBack, shortestAngleDelta } from '../../utils/math.js';
 import { ZODIACS, SEASONAL_POINTS, SEASON_COLORS } from './zodiacData.js';
@@ -88,16 +92,20 @@ function createRingBandMaterial() {
 /* ============================================================
    ساخت صحنه
 ============================================================ */
+const _sunOrigin = new THREE.Vector3(0, 0, 0);
+
 export function createZodiacScene(container, callbacks = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(46, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 3000);
 
   const renderer = createRenderer(container);
   const { composer, bloom } = createComposer(renderer, scene, camera, {
-    strength: 0.5,
-    radius: 0.45,
-    threshold: 0.72,
+    strength: 0.44,
+    radius: 0.46,
+    threshold: 0.84,
   });
+  const env = createSpaceEnvironment(renderer);
+  scene.environment = env.texture;
 
   // شعاع دوربین بر اساس نسبت ابعاد صحنه طوری تنظیم می‌شود که کل حلقه و برچسب‌هایش جا شوند
   function fitRadius(aspect) {
@@ -129,6 +137,10 @@ export function createZodiacScene(container, callbacks = {}) {
   const starTex = makeStarTexture(128);
 
   /* ---------- آسمان ---------- */
+  const skybox = createSkybox(makeSkyboxTexture(), 620);
+  scene.add(skybox);
+  const lensFlare = createLensFlare({ color: 0xffe2b4, intensity: 1, size: 0.8, ghosts: 4 });
+  scene.add(lensFlare.group);
   const skyGroup = new THREE.Group();
   scene.add(skyGroup);
 
@@ -142,10 +154,10 @@ export function createZodiacScene(container, callbacks = {}) {
   skyGroup.add(nebula);
 
   /* ---------- خورشید ---------- */
-  const sunMat = createSunMaterial({ intensity: 1.7, speed: 1 });
+  const sunMat = createSunMaterial({ intensity: 1.25, speed: 1 });
   const sun = new THREE.Mesh(new THREE.SphereGeometry(1.02, 48, 48), sunMat);
   scene.add(sun);
-  const sunGlow = createSunGlow({ halo: haloTex, opacity: 0.8 });
+  const sunGlow = createSunGlow({ halo: haloTex, opacity: 0.62 });
   sunGlow.scale.setScalar(0.95);
   scene.add(sunGlow);
 
@@ -480,6 +492,8 @@ export function createZodiacScene(container, callbacks = {}) {
     dayMap: earthTex.dayMap,
     nightMap: earthTex.nightMap,
     specMap: earthTex.specMap,
+    normalMap: earthTex.normalMap,
+    normalScale: 0.75,
     sunDirection: [1, 0, 0],
   });
   const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, 64, 64), earthMat);
@@ -764,7 +778,9 @@ export function createZodiacScene(container, callbacks = {}) {
       ud.beam.material.opacity = 0.3 + Math.sin(t * 2 + i) * 0.12 + hk * 0.25;
     });
 
+    skybox.rotation.y += dt * 0.0012;
     orbit.update(dt);
+    lensFlare.update(camera, _sunOrigin, 0.52);
     composer.render();
     clock.raf = requestAnimationFrame(animate);
   }
@@ -903,6 +919,7 @@ export function createZodiacScene(container, callbacks = {}) {
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       orbit.dispose();
+      env.dispose();
       disposeScene(scene);
       disposeRenderer(renderer);
     },

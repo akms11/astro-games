@@ -555,6 +555,7 @@ export default function AliensGame({ onExit }) {
   const bannerTimerRef = useRef(null);
   const bannerIdRef = useRef(0);
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
   const keysRef = useRef({ up: false, down: false, left: false, right: false, space: false });
   const joyRef = useRef({ x: 0, y: 0 });
   const fireTouchRef = useRef(false);
@@ -753,6 +754,7 @@ export default function AliensGame({ onExit }) {
   /* ---------- شروع نبرد ---------- */
   const startMission = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('mars', { volume: 0.85 });
     endedRef.current = false;
     lowWarnedRef.current = false;
     keysRef.current = { up: false, down: false, left: false, right: false, space: false };

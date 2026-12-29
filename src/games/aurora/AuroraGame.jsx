@@ -166,7 +166,13 @@ export default function AuroraGame({ onExit }) {
     setToast({ message, type, id: Date.now() });
     toastTimerRef.current = setTimeout(() => setToast(null), dur);
   }, []);
-  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(toastTimerRef.current);
+      sounds.stopAmbience();
+    },
+    []
+  );
 
   /* ---------- ساخت صحنهٔ سه‌بعدی ---------- */
   useEffect(() => {
@@ -198,20 +204,22 @@ export default function AuroraGame({ onExit }) {
   useEffect(() => { if (sceneApi) sceneApi.setPlaying(phase === 'playing' && playing); }, [sceneApi, phase, playing]);
 
   const selectView = useCallback((name) => {
-    sounds.click();
+    sounds.modeSwitch?.();
     setView(name);
     apiRef.current?.setView(name);
   }, []);
 
   const handleStart = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('aurora', { volume: 0.85 });
+    sounds.whoosh();
     setPhase('playing');
     setPlaying(true);
     showToast('سفر سه‌بعدی ذرهٔ خورشیدی آغاز شد — صحنه را بچرخان و مراحل را دنبال کن', 'info', 2600);
   }, [showToast]);
 
   const toggleMag = useCallback(() => {
-    sounds.click();
+    sounds.modeSwitch?.();
     setMagOn((v) => {
       const next = !v;
       showToast(
@@ -227,7 +235,8 @@ export default function AuroraGame({ onExit }) {
 
   const selectActivity = useCallback(
     (id) => {
-      sounds.click();
+      if (id === 'storm') sounds.flare?.();
+      else sounds.click();
       setActivity(id);
       const a = ACTIVITY_BY_ID[id];
       showToast(`سطح فعالیت خورشید: ${a.fa} — ${a.desc}`, 'info', 2800);
@@ -374,7 +383,7 @@ export default function AuroraGame({ onExit }) {
                     aria-selected={stepId === s.id}
                     className={`aurora-step ${stepId === s.id ? 'is-active' : ''}`}
                     style={{ '--sc': s.color }}
-                    onClick={() => { sounds.click(); setStepId(s.id); }}
+                    onClick={() => { sounds.stageTurn?.(); setStepId(s.id); }}
                   >
                     <span className="aurora-step__num">{toFa(i + 1)}</span>
                     <Ic size={14} />

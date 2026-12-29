@@ -153,7 +153,13 @@ export default function StarLifeGame({ onExit }) {
     setToast({ message, type, id: Date.now() });
     toastTimerRef.current = setTimeout(() => setToast(null), dur);
   }, []);
-  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(toastTimerRef.current);
+      sounds.stopAmbience();
+    },
+    []
+  );
 
   /* ---------- ساخت صحنهٔ سه‌بعدی ---------- */
   useEffect(() => {
@@ -178,14 +184,18 @@ export default function StarLifeGame({ onExit }) {
     };
   }, [host]);
 
+  const lastStageRef = useRef(null);
   useEffect(() => {
     if (!sceneApi) return;
     sceneApi.setStage(stage, mass, trackId);
+    if (lastStageRef.current && lastStageRef.current !== stage.id) sounds.stageTurn?.();
+    lastStageRef.current = stage.id;
   }, [sceneApi, stage.id, mass, trackId]);
 
   // اگر شاخه با تغییر جرم عوض شد، مرحلهٔ «رشتهٔ اصلی» شاخهٔ تازه انتخاب شود
   const handleMass = useCallback((next) => {
     const value = clamp(parseFloat(next) || 1, 0.1, 40);
+    sounds.bodySwitch?.();
     setMass(value);
     const nextTrack = STAR_TRACKS[trackForMass(value)];
     const mainStage = nextTrack.stages.find((s) => s.visual === 'main') || nextTrack.stages[0];
@@ -208,20 +218,18 @@ export default function StarLifeGame({ onExit }) {
   }, [autoPlay, phase, track]);
 
   const goStage = useCallback((dir) => {
-    sounds.click();
     setAutoPlay(false);
     const next = clamp(stageIdx + dir, 0, track.stages.length - 1);
     setStageId(track.stages[next].id);
   }, [stageIdx, track]);
 
   const selectStage = useCallback((id) => {
-    sounds.click();
     setAutoPlay(false);
     setStageId(id);
   }, []);
 
   const gotoSun = useCallback(() => {
-    sounds.click();
+    sounds.whoosh?.();
     setAutoPlay(false);
     setMass(1);
     setStageId('main');
@@ -230,6 +238,8 @@ export default function StarLifeGame({ onExit }) {
 
   const handleStart = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('cosmos', { volume: 0.85 });
+    sounds.whoosh();
     setPhase('playing');
     showToast('سفر ستاره آغاز شد — جرم را عوض کن و مراحل زندگی را ببین', 'info', 2500);
   }, [showToast]);

@@ -248,6 +248,7 @@ export default function GeocentricGame({ onExit }) {
   const [muted, setMutedState] = useState(() => getMutedPref());
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
 
   const planet = GEO_BODY_BY_ID[planetId] || GEO_PLANETS[0];
   const rotationPlanet = ROTATION_BY_ID[rotationPlanetId] || AXIAL_ROTATIONS[0];
@@ -346,6 +347,7 @@ export default function GeocentricGame({ onExit }) {
   /* ---------- کنترل‌ها ---------- */
   const handleStart = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('temple', { volume: 0.85 });
     setPhase('playing');
     setRunning(true);
     setProgress(0);

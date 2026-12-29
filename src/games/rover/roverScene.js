@@ -274,6 +274,8 @@ export function createRoverScene(container, callbacks = {}) {
     dayMap: earthTex.dayMap,
     nightMap: earthTex.nightMap,
     specMap: earthTex.specMap,
+    normalMap: earthTex.normalMap,
+    normalScale: 0.75,
     sunDirection: [1, 1, 0],
     nightBoost: 1.6,
   });

@@ -15,12 +15,15 @@ import {
   createStarfield,
   createMilkyWay,
   createNebula,
+  createSkybox,
+  createSpaceEnvironment,
   disposeScene,
   disposeRenderer,
   projectToScreen,
   getDeviceTier,
 } from '../../engine/three.js';
-import { makeEarthTextures, makeMoonTexture, makeHaloTexture, makeGlowTexture } from '../../engine/textures.js';
+import { makeEarthTextures, makeMoonTexture, makeHaloTexture, makeGlowTexture, makeSkyboxTexture } from '../../engine/textures.js';
+import { createLensFlare } from '../../engine/lensflare.js';
 import { SmoothOrbit } from '../../engine/orbit.js';
 import { clamp, degToRad } from '../../utils/math.js';
 import {
@@ -189,6 +192,8 @@ export function createEclipseScene(container, callbacks = {}) {
     radius: 0.48,
     threshold: 0.84,
   });
+  const env = createSpaceEnvironment(renderer);
+  scene.environment = env.texture;
 
   function fitRadius(aspect) {
     const tanHalf = Math.tan((FOV * Math.PI) / 360);
@@ -224,6 +229,10 @@ export function createEclipseScene(container, callbacks = {}) {
   const moonTex = makeMoonTexture();
   const earthTex = makeEarthTextures();
 
+  const skybox = createSkybox(makeSkyboxTexture(), 430);
+  scene.add(skybox);
+  const lensFlare = createLensFlare({ color: 0xffe4b8, intensity: 1, size: 0.84, ghosts: 4 });
+  scene.add(lensFlare.group);
   const skyGroup = new THREE.Group();
   scene.add(skyGroup);
   const starCount = Math.round(1700 * Math.max(0.5, tier.stars));
@@ -267,6 +276,8 @@ export function createEclipseScene(container, callbacks = {}) {
     dayMap: earthTex.dayMap,
     nightMap: earthTex.nightMap,
     specMap: earthTex.specMap,
+    normalMap: earthTex.normalMap,
+    normalScale: 0.75,
     sunDirection: [sunDirWorld.x, sunDirWorld.y, sunDirWorld.z],
     nightBoost: 1.25,
   });
@@ -568,7 +579,9 @@ export function createEclipseScene(container, callbacks = {}) {
     gl[2].material.opacity = 0.06 + Math.sin(t * 0.8 + 1.2) * 0.01;
     spotMat.opacity = 0.78 + Math.sin(t * 3.1) * 0.16;
 
+    skybox.rotation.y += dt * 0.0012;
     orbit.update(dt);
+    lensFlare.update(camera, SUN_POS, 0.58);
     composer.render();
     frame += 1;
     hudClock += dt;
@@ -681,6 +694,7 @@ export function createEclipseScene(container, callbacks = {}) {
       orbit.dispose();
       spotMat.dispose();
       spotTex.dispose();
+      env.dispose();
       disposeScene(scene);
       disposeRenderer(renderer);
     },

@@ -757,6 +757,7 @@ export default function EclipseGame({ onExit }) {
   const [toast, setToast] = useState(null);
   const [quizKey, setQuizKey] = useState(0);
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
 
   const geom = useMemo(() => eclipseGeometry({ mode, nodeDeg, distanceU }), [mode, nodeDeg, distanceU]);
   const activePreset = useMemo(() => {
@@ -866,6 +867,7 @@ export default function EclipseGame({ onExit }) {
   /* ---------- شروع ---------- */
   const startLab = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('space', { volume: 0.85 });
     setView('lab');
     setPhase('playing');
     setEndStats(null);
@@ -874,6 +876,7 @@ export default function EclipseGame({ onExit }) {
 
   const startQuiz = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('space', { volume: 0.85 });
     setView('quiz');
     setPhase('playing');
     setEndStats(null);

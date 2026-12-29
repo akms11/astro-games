@@ -510,6 +510,7 @@ export default function MoonGame({ onExit }) {
   const elapsedRef = useRef(0);
   elapsedRef.current = elapsed;
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
   const wrongRingTimer = useRef(null);
 
   const targetPhase = mode === 'quiz' && queue.length ? PHASES[queue[idx]] : null;
@@ -623,6 +624,7 @@ export default function MoonGame({ onExit }) {
   const enterExplore = useCallback(() => {
     clearTimeout(wrongRingTimer.current);
     sounds.unlock();
+    sounds.startAmbience('earth', { volume: 0.85 });
     setMode('explore');
     setPhase('playing');
     setPlaying(false);
@@ -642,6 +644,7 @@ export default function MoonGame({ onExit }) {
   const startQuiz = useCallback(() => {
     clearTimeout(wrongRingTimer.current);
     sounds.unlock();
+    sounds.startAmbience('earth', { volume: 0.85 });
     const q = shuffle(PHASES.map((p) => p.index));
     setMode('quiz');
     setPhase('playing');
@@ -674,6 +677,7 @@ export default function MoonGame({ onExit }) {
   const handleStart = useCallback(
     (chosen) => {
       sounds.unlock();
+      sounds.startAmbience('earth', { volume: 0.85 });
       if (chosen === 'quiz') startQuiz();
       else enterExplore();
     },

@@ -440,6 +440,7 @@ export default function MeteorGame({ onExit }) {
 
   /* ---------- اعلان ---------- */
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
   const showToast = useCallback((message, type = 'info', dur = 2200) => {
     clearTimeout(toastTimerRef.current);
     setToast({ message, type, id: Date.now() });
@@ -560,6 +561,7 @@ export default function MeteorGame({ onExit }) {
     const cfg = DIFFICULTIES[difficulty];
     const q = shuffle(cfg.targets).map((id) => SHOWER_BY_ID[id]);
     sounds.unlock();
+    sounds.startAmbience('cosmos', { volume: 0.85 });
     setDiff(difficulty);
     setQueue(q);
     setIdx(0);

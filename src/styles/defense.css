@@ -831,3 +831,18 @@
     overflow-y: auto;
   }
 }
+
+/* ---------- فلاش آسیب زمین ---------- */
+.defense-hit-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(255, 70, 50, 0) 38%, rgba(255, 70, 50, 0.42) 100%);
+  animation: defense-hit-flash 0.75s ease-out forwards;
+}
+
+@keyframes defense-hit-flash {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}

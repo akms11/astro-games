@@ -168,7 +168,13 @@ export default function EarthMotionGame({ onExit }) {
     setToast({ message, type, id: Date.now() });
     toastTimerRef.current = setTimeout(() => setToast(null), dur);
   }, []);
-  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(toastTimerRef.current);
+      sounds.stopAmbience();
+    },
+    []
+  );
 
   /* ---------- ساخت صحنهٔ سه‌بعدی ---------- */
   useEffect(() => {
@@ -177,7 +183,10 @@ export default function EarthMotionGame({ onExit }) {
     try {
       api = createEarthMotionScene(host, {
         onSeason: (id) => {
-          if (id) setSeasonId(id);
+          if (id) {
+            setSeasonId(id);
+            if (sounds.chime) sounds.chime(2);
+          }
         },
       });
     } catch (err) {
@@ -216,6 +225,8 @@ export default function EarthMotionGame({ onExit }) {
 
   const handleStart = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('earth', { volume: 0.82 });
+    sounds.whoosh();
     setPhase('playing');
     setPlaying(true);
     showToast('کاوش سه‌بعدی حرکت‌های زمین آغاز شد — صحنه را بچرخان و حرکت‌ها را ببین', 'info', 2600);
@@ -224,7 +235,6 @@ export default function EarthMotionGame({ onExit }) {
   const selectMode = useCallback(
     (id) => {
       if (id === mode) return;
-      sounds.click();
       setMode(id);
       setPlaying(true);
       const m = MOTION_BY_ID[id];
@@ -235,7 +245,7 @@ export default function EarthMotionGame({ onExit }) {
 
   const selectSeason = useCallback(
     (id) => {
-      sounds.click();
+      sounds.chime?.(0);
       setPlaying(false);
       setSeasonId(id);
       apiRef.current?.setSeason(id);
