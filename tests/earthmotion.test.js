@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   AXIAL_TILT_DEG,
   EARTH_QUIZ,
-  OBSERVATION_NIGHT,
+  MOTIONS,
+  MOTION_IDS,
+  MOTION_BY_ID,
   SEASONS,
   SEASON_BY_ID,
   SIDEREAL_DAY,
@@ -13,13 +16,12 @@ import {
   SOLAR_DAY_SECONDS,
   TROPICAL_YEAR_DAYS,
   TROPICAL_YEAR_TEXT,
-  formatClockMinutes,
   isJalaliLeapYear,
-  isStarOverChimney,
-  nextNightTransitMinutes,
   rotationDuringSolarDayDeg,
-  starHourAngleDeg,
+  seasonForOrbitDeg,
 } from '../src/games/earthmotion/earthMotionData.js';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 test('sidereal day is 23h 56m 4.1s and about four minutes shorter than the solar day', () => {
   assert.ok(Math.abs(SIDEREAL_DAY.totalSeconds - 86164.09) < 0.01);
@@ -28,22 +30,6 @@ test('sidereal day is 23h 56m 4.1s and about four minutes shorter than the solar
   assert.ok(Math.abs(SIDEREAL_EARLY_MINUTES - 3.9318) < 0.01);
   assert.ok(Math.abs(rotationDuringSolarDayDeg() - 360.9856) < 0.001);
   assert.equal(SOLAR_DAY_SECONDS, 86400);
-});
-
-test('chimney example: a star over the chimney at 22:08 is there at 22:04 the next night', () => {
-  assert.equal(OBSERVATION_NIGHT.first.minutes, 22 * 60 + 8);
-  assert.equal(OBSERVATION_NIGHT.second.minutes, 22 * 60 + 4);
-  const next = nextNightTransitMinutes(OBSERVATION_NIGHT.first.minutes);
-  assert.ok(Math.abs(next - (22 * 60 + 4.068)) < 0.01);
-  assert.equal(formatClockMinutes(Math.round(next)), '۲۲:۰۴');
-  assert.equal(isStarOverChimney('first', OBSERVATION_NIGHT.first.minutes), true);
-  assert.equal(isStarOverChimney('second', OBSERVATION_NIGHT.second.minutes), true);
-  // در شب اول ساعت ۲۲:۰۴ ستاره هنوز به دودکش نرسیده و در شب دوم ساعت ۲۲:۰۸ از آن گذشته است
-  assert.equal(isStarOverChimney('first', OBSERVATION_NIGHT.second.minutes), false);
-  assert.equal(isStarOverChimney('second', OBSERVATION_NIGHT.first.minutes), false);
-  assert.ok(starHourAngleDeg('first', 22 * 60 + 4) < 0);
-  assert.ok(starHourAngleDeg('second', 22 * 60 + 8) > 0);
-  assert.equal(starHourAngleDeg('first', 22 * 60 + 8), 0);
 });
 
 test('tropical year is 365d 5h 48m 46s and Solar Hijri leap years follow the 33-year cycle', () => {
@@ -65,10 +51,62 @@ test('four seasons explain where the Sun shines vertically and northern-hemisphe
   assert.ok(SEASON_BY_ID.summer.desc.includes('تابستان'));
   assert.ok(SEASON_BY_ID.winter.desc.includes('زمستان'));
   assert.equal(new Set(SEASONS.map((s) => s.orbitDeg)).size, 4);
+  // نگاشت زاویهٔ مداری به فصل
+  assert.equal(seasonForOrbitDeg(SEASON_BY_ID.spring.orbitDeg).id, 'spring');
+  assert.equal(seasonForOrbitDeg(SEASON_BY_ID.summer.orbitDeg).id, 'summer');
+  assert.equal(seasonForOrbitDeg(SEASON_BY_ID.autumn.orbitDeg).id, 'autumn');
+  assert.equal(seasonForOrbitDeg(SEASON_BY_ID.winter.orbitDeg).id, 'winter');
+  assert.equal(seasonForOrbitDeg(SEASON_BY_ID.summer.orbitDeg + 360).id, 'summer');
 });
 
-test('earth quiz questions are well-formed', () => {
-  assert.ok(EARTH_QUIZ.length >= 6);
+test('six 3D motions cover rotation, revolution, precession, nutation, galaxy and cluster', () => {
+  assert.deepEqual(MOTION_IDS, ['rotation', 'revolution', 'precession', 'nutation', 'galaxy', 'cluster']);
+  assert.equal(MOTIONS.length, 6);
+  for (const m of MOTIONS) {
+    assert.ok(m.fa && m.en && m.tagline, m.id);
+    assert.ok(m.desc.length > 120, `${m.id} description`);
+    assert.ok(m.stats.length >= 5, `${m.id} stats`);
+    assert.ok(m.facts.length >= 3, `${m.id} facts`);
+  }
+  assert.ok(MOTION_BY_ID.precession.fa.includes('تقدیمی'));
+  assert.ok(MOTION_BY_ID.nutation.fa.includes('رقص محوری'));
+  assert.ok(MOTION_BY_ID.galaxy.fa.includes('کهکشان'));
+  assert.ok(MOTION_BY_ID.cluster.fa.includes('خوشه'));
+  assert.ok(MOTION_BY_ID.precession.stats.some(([, v]) => v.includes('۲۵٬۷۷۲')));
+  assert.ok(MOTION_BY_ID.nutation.stats.some(([, v]) => v.includes('۱۸٫۶')));
+  assert.ok(MOTION_BY_ID.galaxy.stats.some(([, v]) => v.includes('۲۳۰ میلیون')));
+  assert.ok(MOTION_BY_ID.cluster.stats.some(([k]) => k.includes('آندرومدا')));
+});
+
+test('the old house and chimney star-observation example is completely removed', () => {
+  const data = read('src/games/earthmotion/earthMotionData.js');
+  const game = read('src/games/earthmotion/EarthMotionGame.jsx');
+  const scene = read('src/games/earthmotion/earthMotionScene.js');
+  for (const src of [data, game, scene]) {
+    assert.ok(!src.includes('دودکش'), 'no chimney');
+    assert.ok(!src.includes('Chimney'), 'no chimney identifier');
+    assert.ok(!src.includes('isStarOverChimney'), 'no chimney helper');
+    assert.ok(!src.includes('OBSERVATION_NIGHT'), 'no observation-night constants');
+  }
+});
+
+test('earth-motion game and scene are fully 3D with all six mode groups', () => {
+  const game = read('src/games/earthmotion/EarthMotionGame.jsx');
+  const scene = read('src/games/earthmotion/earthMotionScene.js');
+  assert.ok(game.includes("from './earthMotionScene.js'"));
+  assert.ok(game.includes('createEarthMotionScene'));
+  assert.ok(game.includes('scene-container'), '3D host container');
+  assert.ok(!game.includes('<canvas'), 'no raw 2D canvas element left in JSX');
+  assert.ok(scene.includes('createEarthMaterial'), 'realistic Earth');
+  for (const id of ['rotation', 'revolution', 'precession', 'nutation', 'galaxy', 'cluster']) {
+    assert.ok(scene.includes(`'${id}'`), `scene group ${id}`);
+  }
+  assert.ok(scene.includes('makeSpiralGalaxy'), 'galaxy mode');
+  assert.ok(scene.includes('precession') && scene.includes('nutation'));
+});
+
+test('earth quiz questions are well-formed and cover all six motions', () => {
+  assert.ok(EARTH_QUIZ.length >= 12);
   const ids = new Set();
   for (const q of EARTH_QUIZ) {
     assert.ok(!ids.has(q.id), q.id);
@@ -76,4 +114,9 @@ test('earth quiz questions are well-formed', () => {
     assert.ok(q.options.length >= 3 && q.answer >= 0 && q.answer < q.options.length, q.id);
     assert.ok(q.explain.length > 20, q.id);
   }
+  const joined = EARTH_QUIZ.map((q) => `${q.q} ${q.explain}`).join(' ');
+  assert.ok(joined.includes('تقدیم'));
+  assert.ok(joined.includes('رقص محوری'));
+  assert.ok(joined.includes('کهکشان'));
+  assert.ok(joined.includes('خوشه'));
 });

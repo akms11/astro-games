@@ -1,87 +1,205 @@
 /* ============================================================
-   بازی تازه: چرخش و گردش زمین (حرکت وضعی و انتقالی)
+   بازی «انواع حرکت سیاره زمین در فضا» — صحنه‌های سه‌بعدی
    ============================================================ */
 
 .earth-stage {
-  min-height: 300px;
+  min-height: 320px;
 }
 
 .earth-canvas-host {
   position: absolute;
   inset: 0;
+  background: #02040c;
 }
 
 .earth-badge {
   top: 10px;
   inset-inline-start: 12px;
+  gap: 5px;
 }
 
-.earth-badge.is-aligned {
-  border-color: rgba(255, 209, 102, 0.6);
-  color: #ffe2a0;
-  background: rgba(34, 24, 6, 0.78);
-}
-
-.earth-badge--end {
+.lab-overlay-badge.earth-badge--end {
   top: auto;
   bottom: 10px;
+  inset-inline-start: 12px;
   background: rgba(6, 10, 26, 0.72);
 }
 
-.earth-clock-field {
-  flex: 1 1 260px;
+.earth-title-en {
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-faint);
+  direction: ltr;
 }
 
-.earth-clock-field b.earth-clock-val {
-  min-width: 48px;
-  text-align: center;
-  font-size: 14px;
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
-}
-
-.earth-answer {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.earth-motion-tag {
   font-size: 11.5px;
   line-height: 1.7;
   color: var(--ink-dim);
+  max-width: 52ch;
+  text-align: end;
 }
 
-.earth-answer svg {
-  color: var(--green);
+.earth-modes {
   flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: rgba(6, 10, 24, 0.38);
+  scrollbar-width: thin;
 }
 
-.earth-answer b {
+.earth-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: rgba(150, 178, 255, 0.06);
+  color: var(--ink-dim);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.7;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.earth-mode:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.earth-mode svg {
+  color: var(--mc);
+}
+
+.earth-mode.is-active {
+  color: #fff;
+  border-color: color-mix(in srgb, var(--mc) 65%, transparent);
+  background: color-mix(in srgb, var(--mc) 18%, rgba(10, 16, 40, 0.7));
+  box-shadow: 0 0 18px -8px var(--mc);
+}
+
+.earth-controls {
+  justify-content: flex-start;
+}
+
+.earth-seasons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.earth-info-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.earth-info-head__icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--mc);
+  background: color-mix(in srgb, var(--mc) 14%, rgba(6, 10, 26, 0.6));
+  border: 1px solid color-mix(in srgb, var(--mc) 45%, transparent);
+}
+
+.earth-info-head h3 {
+  font-size: 25px;
+  line-height: 1.35;
+}
+
+.earth-lead {
+  font-size: 12.5px;
+  line-height: 2;
+  color: var(--ink-dim);
+}
+
+.earth-side .lab-facts li {
+  font-size: 11.5px;
+  line-height: 1.9;
+}
+
+.earth-side .lab-note svg {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-inline-end: 3px;
   color: var(--gold);
 }
 
-.earth-root .lab-chip small {
-  font-size: 9.5px;
+.earth-stats--wide .earth-stat {
+  grid-column: span 2;
+}
+
+.earth-stat {
+  padding: 8px 10px;
+}
+
+.earth-stat span {
+  font-size: 10.5px;
   color: var(--ink-faint);
-  font-weight: 500;
+}
+
+.earth-stat b {
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+
+@media (max-width: 920px) {
+  .earth-stage {
+    min-height: 270px;
+  }
+  .earth-motion-tag {
+    display: none;
+  }
+  .earth-controls {
+    justify-content: flex-start;
+  }
 }
 
 @media (max-width: 640px) {
-  .earth-stage {
-    min-height: 240px;
+  .earth-canvas-host {
+    min-height: 0;
   }
-  .earth-badge {
-    font-size: 10px;
-    padding: 3px 8px;
+  .earth-modes {
+    padding: 6px 8px;
+    gap: 4px;
   }
-  .earth-clock-field {
-    flex: 1 1 100%;
+  .earth-mode {
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+  .earth-info-head h3 {
+    font-size: 22px;
+  }
+  .earth-side .lab-note {
+    font-size: 11px;
   }
 }
 
 @media (orientation: landscape) and (max-height: 560px) {
-  .earth-stage {
-    min-height: 150px;
+  .earth-modes {
+    padding: 4px 8px;
+  }
+  .earth-mode {
+    padding: 3px 8px;
+    font-size: 10px;
   }
   .earth-badge--end {
     display: none;
+  }
+  .earth-seasons {
+    flex-wrap: nowrap;
   }
 }

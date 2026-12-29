@@ -51,7 +51,7 @@ const GAME_ROUTES = {
     component: lazyGame(() => import('./games/moon/MoonGame.jsx')),
   },
   constellation: {
-    title: 'خط‌نگار صورفلکی آسمان',
+    title: 'خط‌نگار آسمان',
     component: lazyGame(() => import('./games/constellation/ConstellationGame.jsx')),
   },
   rover: {
@@ -87,7 +87,7 @@ const GAME_ROUTES = {
     component: lazyGame(() => import('./games/eclipse/EclipseGame.jsx')),
   },
   earthmotion: {
-    title: 'چرخش و گردش زمین',
+    title: 'انواع حرکت سیاره زمین در فضا',
     component: lazyGame(() => import('./games/earthmotion/EarthMotionGame.jsx')),
   },
   crescent: {
@@ -95,7 +95,7 @@ const GAME_ROUTES = {
     component: lazyGame(() => import('./games/crescent/CrescentGame.jsx')),
   },
   workshop: {
-    title: 'کارگاه منظومه شمسی',
+    title: 'ساختار اجرام منظومه شمسی',
     component: lazyGame(() => import('./games/workshop/WorkshopGame.jsx')),
   },
   starlife: {
@@ -109,6 +109,10 @@ const GAME_ROUTES = {
   transit: {
     title: 'گذر عطارد و ناهید',
     component: lazyGame(() => import('./games/transit/TransitGame.jsx')),
+  },
+  defense: {
+    title: 'سپر زمین',
+    component: lazyGame(() => import('./games/defense/DefenseGame.jsx')),
   },
 };
 

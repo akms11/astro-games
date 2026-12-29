@@ -28,6 +28,7 @@ import './styles/workshop.css';
 import './styles/starlife.css';
 import './styles/aurora.css';
 import './styles/transit.css';
+import './styles/defense.css';
 import './styles/lab.css';
 
 import App from './App.jsx';
