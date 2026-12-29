@@ -8,17 +8,19 @@ import {
   createComposer,
   createAtmosphereMaterial,
   createEarthMaterial,
+  createCloudMaterial,
   createStarfield,
   createMilkyWay,
-  createNebula,
+  createSpaceEnvironment,
   disposeScene,
   disposeRenderer,
 } from '../../engine/three.js';
-import { makeParticleSystem, makeEnvironment } from '../../engine/particles.js';
-import { makeEarthTextures, makeGlowTexture, makeHaloTexture } from '../../engine/textures.js';
+import { makeParticleSystem } from '../../engine/particles.js';
+import { makeEarthTextures, makeGlowTexture, makeHaloTexture, makeNebulaTexture, makeRockMaps } from '../../engine/textures.js';
+import { createLensFlare } from '../../engine/lensflare.js';
 import { sounds, startEngine, updateEngine, stopEngine } from '../../engine/audio.js';
 import { clamp, damp } from '../../utils/math.js';
-import { mulberry32 } from '../../utils/noise.js';
+import { mulberry32, valueNoise2D } from '../../utils/noise.js';
 import { CRATERS, CRATER_BY_ID, MARIA, ROVER_MISSIONS, WORLD_HALF, WORLD_BOUND } from './roverData.js';
 
 const TAU = Math.PI * 2;
@@ -142,43 +144,252 @@ function makeBlobTexture() {
   return new THREE.CanvasTexture(c);
 }
 
+/* ============================================================
+   بافت‌های واقع‌گرایانهٔ سنگ‌ریزهٔ ماه (آلبدو + نرمال) — با کش بوم
+============================================================ */
+function tileHash(ix, iy, seed) {
+  let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(seed, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967295;
+}
+function tileValue(x, y, period, seed) {
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const fx = x - x0;
+  const fy = y - y0;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const wrap = (v) => ((v % period) + period) % period;
+  const xa = wrap(x0);
+  const xb = wrap(x0 + 1);
+  const ya = wrap(y0);
+  const yb = wrap(y0 + 1);
+  const v00 = tileHash(xa, ya, seed);
+  const v10 = tileHash(xb, ya, seed);
+  const v01 = tileHash(xa, yb, seed);
+  const v11 = tileHash(xb, yb, seed);
+  const a = v00 + (v10 - v00) * sx;
+  const b = v01 + (v11 - v01) * sx;
+  return a + (b - a) * sy;
+}
+function tileFbm(u, v, basePeriod, octaves, seed) {
+  let amp = 0.5;
+  let freq = 1;
+  let sum = 0;
+  let norm = 0;
+  for (let o = 0; o < octaves; o++) {
+    const p = basePeriod * freq;
+    sum += amp * tileValue(u * p, v * p, p, seed + o * 101);
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2;
+  }
+  return sum / norm;
+}
+
+let _regolithCanvases = null;
+function buildRegolithCanvases() {
+  if (_regolithCanvases) return _regolithCanvases;
+  const S = 512;
+  const hgt = new Float32Array(S * S);
+  const rr = mulberry32(90210);
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const n = tileFbm(u, v, 6, 4, 11);
+      const ridged = 1 - Math.abs(tileFbm(u, v, 12, 2, 29) * 2 - 1);
+      hgt[y * S + x] = 0.5 + (n - 0.5) * 0.62 + (ridged - 0.5) * 0.14;
+    }
+  }
+  const stamp = (cxp, cyp, radPx, depth, rimK) => {
+    const r = Math.ceil(radPx * 1.45);
+    const cx = Math.round(cxp);
+    const cy = Math.round(cyp);
+    for (let dy = -r; dy <= r; dy++) {
+      const yy = ((cy + dy) % S + S) % S;
+      for (let dx = -r; dx <= r; dx++) {
+        const d = Math.hypot(dx, dy) / radPx;
+        if (d > 1.45) continue;
+        const xx = ((cx + dx) % S + S) % S;
+        const bowl = d < 1 ? -depth * Math.pow(1 - d * d, 1.5) : 0;
+        const rim = depth * rimK * Math.exp(-Math.pow((d - 1) / 0.22, 2));
+        hgt[yy * S + xx] += bowl + rim;
+      }
+    }
+  };
+  for (let i = 0; i < 30; i++) {
+    const rad = 3 + Math.pow(rr(), 2.6) * 21;
+    stamp(rr() * S, rr() * S, rad, 0.04 + rr() * 0.075, 0.3 - rad * 0.003);
+  }
+  for (let i = 0; i < 190; i++) {
+    stamp(rr() * S, rr() * S, 1.2 + rr() * 2.4, 0.02 + rr() * 0.03, 0.28);
+  }
+  for (let i = 0; i < 480; i++) {
+    const px = Math.floor(rr() * S);
+    const py = Math.floor(rr() * S);
+    const rad = 0.8 + rr() * 2.0;
+    const k = 0.028 + rr() * 0.045;
+    for (let dy = -3; dy <= 3; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        const d = Math.hypot(dx, dy) / rad;
+        if (d > 1.2) continue;
+        const yy = (py + dy + S) % S;
+        const xx = (px + dx + S) % S;
+        hgt[yy * S + xx] += k * Math.exp(-d * d * 2.2);
+      }
+    }
+  }
+  const mapC = document.createElement('canvas');
+  mapC.width = mapC.height = S;
+  const mctx = mapC.getContext('2d');
+  const mimg = mctx.createImageData(S, S);
+  const md = mimg.data;
+  const nrmC = document.createElement('canvas');
+  nrmC.width = nrmC.height = S;
+  const nctx = nrmC.getContext('2d');
+  const nimg = nctx.createImageData(S, S);
+  const nd = nimg.data;
+  const hAt = (x, y) => hgt[((y + S) % S) * S + ((x + S) % S)];
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const i = y * S + x;
+      const h = hgt[i];
+      const tint = tileFbm(x / S, y / S, 4, 3, 71);
+      const grain = tileValue(x * 0.31, y * 0.31, 100000, 5) - 0.5;
+      let lum = 0.62 + (h - 0.5) * 0.68 + (tint - 0.5) * 0.16 + grain * 0.085;
+      lum = clamp(lum, 0.22, 0.95);
+      md[i * 4] = Math.min(255, Math.round(255 * Math.pow(lum * 0.985, 1.05)));
+      md[i * 4 + 1] = Math.min(255, Math.round(255 * Math.pow(lum * 0.99, 1.05)));
+      md[i * 4 + 2] = Math.min(255, Math.round(255 * Math.pow(lum * 1.04, 1.05)));
+      md[i * 4 + 3] = 255;
+      const dx = (hAt(x + 1, y) - hAt(x - 1, y)) * 5.2;
+      const dy = (hAt(x, y + 1) - hAt(x, y - 1)) * 5.2;
+      let nx = -dx;
+      let ny = -dy;
+      const inv = 1 / Math.hypot(nx, ny, 1);
+      nx *= inv;
+      ny *= inv;
+      nd[i * 4] = Math.round((nx * 0.5 + 0.5) * 255);
+      nd[i * 4 + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      nd[i * 4 + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+      nd[i * 4 + 3] = 255;
+    }
+  }
+  mctx.putImageData(mimg, 0, 0);
+  nctx.putImageData(nimg, 0, 0);
+  _regolithCanvases = { mapC, nrmC };
+  return _regolithCanvases;
+}
+function makeRegolithMaps() {
+  const { mapC, nrmC } = buildRegolithCanvases();
+  const map = new THREE.CanvasTexture(mapC);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(30, 30);
+  map.anisotropy = 8;
+  const normalMap = new THREE.CanvasTexture(nrmC);
+  normalMap.colorSpace = THREE.NoColorSpace;
+  normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.repeat.set(30, 30);
+  normalMap.anisotropy = 8;
+  return { map, normalMap };
+}
+
+/** سنگ ماه با فرم نامنظم و نرمال‌های هموار (سه گونهٔ متفاوت برای تنوع) */
+function makeBoulderGeo(seed) {
+  const geo = new THREE.SphereGeometry(1, 18, 13);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n1 = valueNoise2D(v.x * 2.1 + seed * 3.17, v.z * 2.1 + v.y * 1.8, seed, 0);
+    const n2 = valueNoise2D(v.x * 4.6 - seed * 1.31, v.z * 4.6 + v.y * 3.0, seed + 13, 0);
+    const n3 = valueNoise2D(v.x * 9.2 + seed, v.z * 9.2 - v.y * 6.0, seed + 29, 0);
+    const k = 0.62 + n1 * 0.5 + (n2 - 0.5) * 0.22 + (n3 - 0.5) * 0.08;
+    v.multiplyScalar(k);
+    // کمی پهن‌تر و تخت‌تر در پایه
+    v.y *= 0.9;
+    if (v.y < -0.42) v.y = -0.42 - (v.y + 0.42) * 0.08;
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 export function createRoverScene(container, callbacks = {}) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x070b16, 0.00115);
+  scene.fog = new THREE.FogExp2(0x070b16, 0.0009);
 
   const camera = new THREE.PerspectiveCamera(54, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 2600);
   const renderer = createRenderer(container);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const { composer, bloom, fxPass } = createComposer(renderer, scene, camera, {
-    strength: 0.38,
-    radius: 0.5,
-    threshold: 0.9,
-    vignette: 0.24,
-    grain: 0.02,
-    chroma: 0.0008,
+    strength: 0.42,
+    radius: 0.52,
+    threshold: 0.86,
+    vignette: 0.3,
+    grain: 0.018,
+    chroma: 0.0009,
+    contrast: 1.07,
+    saturation: 1.13,
+    sharpen: 0.36,
   });
 
   /* ---------- بافت‌ها و محیط ---------- */
   const glowTex = makeGlowTexture(128);
   const haloTex = makeHaloTexture(256);
   const earthTex = makeEarthTextures();
-  const env = makeEnvironment(renderer, {
-    top: '#08122e',
-    horizon: '#8fb2e8',
-    bottom: '#2a2d36',
-    sun: '#fff4d8',
-  });
+  const env = createSpaceEnvironment(renderer);
+  const envTex = env.texture;
+  scene.environment = envTex;
 
-  /* ---------- آسمان ---------- */
+  /* ---------- آسمان: میدان ستارگان عمیق، راه شیری و سحابی‌های نرم + هالهٔ افق ---------- */
+  scene.background = new THREE.Color(0x01020a);
+  const skyNebulaTexA = makeNebulaTexture({ size: 256, seed: 41, palette: ['#3b4fd8', '#7a5cff', '#1f8fc8'], density: 0.5 });
+  const skyNebulaTexB = makeNebulaTexture({ size: 256, seed: 57, palette: ['#2a6fd0', '#8a4fd0', '#2fb0c8'], density: 0.46 });
+  const skyNebulas = [];
+  (
+    [
+      [skyNebulaTexA, [-0.62, 0.36, -0.7], 560, 0.2, 0.5],
+      [skyNebulaTexB, [0.7, 0.3, -0.62], 480, 0.16, 2.1],
+      [skyNebulaTexA, [0.22, 0.52, 0.82], 430, 0.13, 4.0],
+      [skyNebulaTexB, [-0.8, 0.42, 0.4], 400, 0.11, 1.1],
+    ]
+  ).forEach(([tex, dir, scale, op, rot]) => {
+    const sp = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: tex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: op,
+        rotation: rot,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      })
+    );
+    const d = new THREE.Vector3(...dir).normalize();
+    sp.position.copy(d).multiplyScalar(920);
+    sp.scale.set(scale, scale * 0.74, 1);
+    sp.userData.baseOpacity = op;
+    scene.add(sp);
+    skyNebulas.push(sp);
+  });
   const skyUniforms = {
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
     uDayK: { value: 1 },
     uTwilight: { value: 0 },
+    uTime: { value: 0 },
   };
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
+    transparent: true,
     depthWrite: false,
+    blending: THREE.AdditiveBlending,
     fog: false,
     uniforms: skyUniforms,
     vertexShader: /* glsl */ `
@@ -195,50 +406,34 @@ export function createRoverScene(container, callbacks = {}) {
       varying vec3 vDir;
       void main() {
         vec3 dir = normalize(vDir);
-        float h = clamp(dir.y, -0.25, 1.0);
-        vec3 dayZ = vec3(0.004, 0.009, 0.032);
-        vec3 dayH = vec3(0.045, 0.065, 0.14);
-        vec3 nightZ = vec3(0.001, 0.002, 0.008);
-        vec3 nightH = vec3(0.006, 0.01, 0.03);
-        vec3 zc = mix(nightZ, dayZ, uDayK);
-        vec3 hc = mix(nightH, dayH, uDayK);
-        vec3 col = mix(hc, zc, pow(smoothstep(0.0, 0.8, h), 0.55));
+        float h = dir.y;
+        float horizon = exp(-pow(max(h, 0.0) / 0.085, 2.0));
         float sd = max(dot(dir, uSunDir), 0.0);
-        col += vec3(1.0, 0.4, 0.16) * pow(sd, 3.0) * (0.34 * uTwilight) * (1.0 - smoothstep(0.0, 0.5, h));
-        col += vec3(1.0, 0.78, 0.5) * pow(sd, 48.0) * (0.62 * uDayK + 0.22);
-        col += vec3(0.08, 0.12, 0.22) * exp(-pow(h / 0.055, 2.0)) * (0.08 + 0.2 * uDayK);
-        if (dir.y < 0.0) {
-          vec3 below = vec3(0.014, 0.018, 0.032) + hc * 0.22 * uDayK;
-          col = mix(col, below, smoothstep(0.0, -0.16, dir.y));
-        }
+        vec3 col = vec3(0.0);
+        // تاج و هالهٔ نرم خورشید در آسمان بی‌هوای ماه
+        col += vec3(0.95, 0.82, 0.62) * pow(sd, 190.0) * (0.42 * uDayK + 0.2);
+        col += vec3(0.62, 0.55, 0.46) * pow(sd, 16.0) * (0.1 * uDayK + 0.03);
+        vec3 dayHaze = vec3(0.1, 0.15, 0.24);
+        vec3 duskHaze = vec3(0.9, 0.42, 0.18);
+        vec3 nightHaze = vec3(0.03, 0.05, 0.11);
+        vec3 hazeCol = mix(nightHaze, dayHaze, uDayK) + duskHaze * (uTwilight * (0.3 + 0.7 * pow(sd, 2.0)));
+        col += hazeCol * horizon * (0.24 + 0.5 * uDayK + 0.35 * uTwilight * pow(sd, 1.5));
+        // زمین‌تاب بسیار ملایم روی افق
+        col += vec3(0.06, 0.12, 0.24) * horizon * (1.0 - uDayK) * 0.5;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1200, 40, 24), skyMat);
-  skyDome.renderOrder = -10;
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1050, 48, 28), skyMat);
+  skyDome.renderOrder = 2;
   scene.add(skyDome);
 
-  const field = createStarfield({ count: 2600, rMin: 520, rMax: 1000, size: 2.5, opacity: 1, seed: 61 });
+  const field = createStarfield({ count: 2600, rMin: 520, rMax: 1000, size: 2.15, opacity: 1, seed: 61 });
   field.material.fog = false;
   scene.add(field.points);
-  const milky = createMilkyWay({ count: 2600, rMin: 600, rMax: 1040, size: 2.1, opacity: 0.55, seed: 67, tilt: [1.02, 0.4, 0.42] });
+  const milky = createMilkyWay({ count: 2400, rMin: 600, rMax: 1040, size: 1.95, opacity: 0.5, seed: 67, tilt: [1.02, 0.4, 0.42] });
   milky.material.fog = false;
   scene.add(milky.group);
-  const nebula = createNebula({
-    textures: { halo: haloTex },
-    seed: 23,
-    radius: 860,
-    configs: [
-      { color: 0x4f56d8, scale: 660, opacity: 0.1, pos: [-480, 300, -700] },
-      { color: 0x1f86c0, scale: 580, opacity: 0.09, pos: [560, 190, -620] },
-      { color: 0x9a3f96, scale: 480, opacity: 0.06, pos: [140, 470, 660] },
-    ],
-  });
-  nebula.traverse((o) => {
-    if (o.material) o.material.fog = false;
-  });
-  scene.add(nebula);
 
   // خورشید در آسمان
   const sunDisc = new THREE.Sprite(
@@ -265,69 +460,75 @@ export function createRoverScene(container, callbacks = {}) {
       fog: false,
     })
   );
-  sunCore.scale.setScalar(52);
+  sunCore.scale.setScalar(46);
   scene.add(sunCore);
+  const lensFlare = createLensFlare({ color: 0xfff0d4, intensity: 1, size: 0.9, ghosts: 4 });
+  scene.add(lensFlare.group);
 
-  // زمین در آسمان ماه
-  const earthDir = new THREE.Vector3(0.58, 0.44, -0.68).normalize();
+  // زمین در آسمان ماه با ابر، جو و چراغ‌های شب
+  const earthDir = new THREE.Vector3(0.58, 0.44, -0.66).normalize();
   const earthMat = createEarthMaterial({
     dayMap: earthTex.dayMap,
     nightMap: earthTex.nightMap,
     specMap: earthTex.specMap,
     normalMap: earthTex.normalMap,
-    normalScale: 0.75,
+    normalScale: 0.85,
     sunDirection: [1, 1, 0],
-    nightBoost: 1.6,
+    nightBoost: 1.25,
   });
-  const earthSky = new THREE.Mesh(new THREE.SphereGeometry(30, 48, 36), earthMat);
-  earthSky.position.copy(earthDir).multiplyScalar(760);
+  const earthSky = new THREE.Mesh(new THREE.SphereGeometry(36, 96, 64), earthMat);
+  earthSky.position.copy(earthDir).multiplyScalar(820);
+  earthSky.rotation.z = 0.41;
   scene.add(earthSky);
+  const earthCloudMat = createCloudMaterial(earthTex.cloudMap, [1, 1, 0], 0.84);
+  const earthClouds = new THREE.Mesh(new THREE.SphereGeometry(36 * 1.012, 72, 48), earthCloudMat);
+  earthClouds.position.copy(earthSky.position);
+  earthClouds.rotation.z = 0.41;
+  scene.add(earthClouds);
   const earthGlow = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: haloTex,
       color: 0x4a9cff,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.28,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
     })
   );
   earthGlow.position.copy(earthSky.position);
-  earthGlow.scale.setScalar(140);
+  earthGlow.scale.setScalar(150);
   scene.add(earthGlow);
-  const earthAtmo = new THREE.Mesh(new THREE.SphereGeometry(30 * 1.06, 40, 28), createAtmosphereMaterial(0x4fa8ff, 3.0, 1.15));
+  const earthAtmo = new THREE.Mesh(new THREE.SphereGeometry(36 * 1.055, 56, 40), createAtmosphereMaterial(0x4fa8ff, 3.0, 1.3));
   earthAtmo.position.copy(earthSky.position);
   scene.add(earthAtmo);
-  const sunStreak = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: glowTex, color: 0xffe6b8, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
-  );
-  sunStreak.scale.set(520, 46, 1);
-  scene.add(sunStreak);
-
   /* ---------- نورها ---------- */
-  const sunLight = new THREE.DirectionalLight(0xfff2dc, 2.6);
+  const sunLight = new THREE.DirectionalLight(0xfff2dc, 3.0);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.camera.left = -36;
-  sunLight.shadow.camera.right = 36;
-  sunLight.shadow.camera.top = 36;
-  sunLight.shadow.camera.bottom = -36;
-  sunLight.shadow.camera.near = 1;
-  sunLight.shadow.camera.far = 230;
-  sunLight.shadow.bias = -0.0005;
-  sunLight.shadow.normalBias = 0.035;
+  const shadowCam = sunLight.shadow.camera;
+  shadowCam.left = -30;
+  shadowCam.right = 30;
+  shadowCam.top = 30;
+  shadowCam.bottom = -30;
+  shadowCam.near = 1;
+  shadowCam.far = 260;
+  sunLight.shadow.bias = -0.00035;
+  sunLight.shadow.normalBias = 0.03;
   scene.add(sunLight);
   scene.add(sunLight.target);
-  const hemi = new THREE.HemisphereLight(0x9fb8e8, 0x3c414c, 0.75);
+  const hemi = new THREE.HemisphereLight(0x9fb8e8, 0x3c414c, 0.7);
   scene.add(hemi);
-  const nightFill = new THREE.DirectionalLight(0x6f8fff, 0);
+  const nightFill = new THREE.DirectionalLight(0x7fa8ff, 0);
   nightFill.position.copy(earthDir).multiplyScalar(120);
   scene.add(nightFill);
+  const rimLight = new THREE.DirectionalLight(0x8fb4ff, 0.12);
+  rimLight.position.set(-60, 40, 80);
+  scene.add(rimLight);
 
   /* ---------- سطح ماه ---------- */
   const TERRAIN_SIZE = 580;
-  const SEG = 248;
+  const SEG = 300;
   const terrainGeo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, SEG, SEG);
   terrainGeo.rotateX(-Math.PI / 2);
   {
@@ -390,8 +591,8 @@ export function createRoverScene(container, callbacks = {}) {
           shade += ray * Math.exp(-td / 95) * 0.12;
         }
       }
-      shade = clamp(shade, 0.23, 0.84);
-      const lin = Math.pow(shade, 2.15) * 0.95;
+      shade = clamp(shade, 0.26, 0.88);
+      const lin = Math.pow(shade, 2.05) * 1.42;
       colors[i * 3] = Math.min(1, lin * 0.97);
       colors[i * 3 + 1] = Math.min(1, lin * 0.99);
       colors[i * 3 + 2] = Math.min(1, lin * 1.06 + tintB * 0.24);
@@ -399,123 +600,87 @@ export function createRoverScene(container, callbacks = {}) {
     terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     terrainGeo.computeVertexNormals();
   }
-  // بافت ریز سنگ‌ریزه، ترک‌ها و برجستگی سطح
-  const regolith = (() => {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
-    const g = c.getContext('2d');
-    const rr = mulberry32(99);
-    g.fillStyle = '#cfcfcf';
-    g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 3400; i++) {
-      const x = rr() * 512;
-      const y = rr() * 512;
-      const r = 0.7 + rr() * 4.6;
-      const v = Math.round(150 + rr() * 105);
-      g.fillStyle = `rgba(${v},${v},${v},${0.16 + rr() * 0.26})`;
-      g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
-      g.fill();
-    }
-    for (let i = 0; i < 70; i++) {
-      const x = rr() * 512;
-      const y = rr() * 512;
-      const r = 6 + rr() * 20;
-      g.strokeStyle = `rgba(110,112,124,${0.12 + rr() * 0.12})`;
-      g.lineWidth = 1.3;
-      g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
-      g.stroke();
-      g.fillStyle = 'rgba(80,84,96,0.09)';
-      g.beginPath();
-      g.arc(x, y, r * 0.85, 0, Math.PI * 2);
-      g.fill();
-    }
-    // ترک‌های ریز
-    for (let i = 0; i < 46; i++) {
-      let x = rr() * 512;
-      let y = rr() * 512;
-      g.strokeStyle = `rgba(64,66,78,${0.1 + rr() * 0.1})`;
-      g.lineWidth = 0.9 + rr() * 0.8;
-      g.beginPath();
-      g.moveTo(x, y);
-      for (let k = 0; k < 4; k++) {
-        x += (rr() - 0.5) * 34;
-        y += (rr() - 0.5) * 34;
-        g.lineTo(x, y);
-      }
-      g.stroke();
-    }
-    const tx = new THREE.CanvasTexture(c);
-    tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
-    tx.repeat.set(64, 64);
-    tx.anisotropy = 8;
-    tx.colorSpace = THREE.SRGBColorSpace;
-    return tx;
-  })();
+  // بافت واقع‌گرایانهٔ سنگ‌ریزه: آلبدوی ریزدانه + نقشهٔ نرمال برای برجستگی
+  const regolith = makeRegolithMaps();
   const terrain = new THREE.Mesh(
     terrainGeo,
     new THREE.MeshStandardMaterial({
       vertexColors: true,
-      map: regolith,
-      bumpMap: regolith,
-      bumpScale: 0.6,
-      roughness: 0.97,
-      metalness: 0.03,
-      envMap: env,
-      envMapIntensity: 0.16,
+      map: regolith.map,
+      normalMap: regolith.normalMap,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughness: 0.95,
+      metalness: 0.02,
+      envMap: envTex,
+      envMapIntensity: 0.22,
+      dithering: true,
     })
   );
   terrain.receiveShadow = true;
   scene.add(terrain);
 
-  // سنگ‌ها و صخره‌های پراکنده روی سطح ماه
+  // سنگ‌ها و صخره‌های پراکنده روی سطح ماه: سه گونهٔ مدل با بافت صخره و توزیع طبیعی
   {
-    const rockGeo = new THREE.IcosahedronGeometry(1, 1);
+    const rockMaps = makeRockMaps('rock');
+    const rockAlbedo = rockMaps.map.clone();
+    rockAlbedo.needsUpdate = true;
+    const rockBump = rockMaps.bumpMap.clone();
+    rockBump.needsUpdate = true;
     const rockMat = new THREE.MeshStandardMaterial({
-      color: 0x8d9199,
-      roughness: 0.9,
-      metalness: 0.04,
-      flatShading: true,
-      envMap: env,
-      envMapIntensity: 0.28,
+      color: new THREE.Color(0.76, 0.87, 1.06),
+      map: rockAlbedo,
+      bumpMap: rockBump,
+      bumpScale: 1.15,
+      roughness: 0.92,
+      metalness: 0.02,
+      envMap: envTex,
+      envMapIntensity: 0.32,
     });
-    const rockCount = 420;
-    const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
-    rocks.castShadow = true;
-    rocks.receiveShadow = true;
+    const rockGeos = [makeBoulderGeo(11), makeBoulderGeo(29), makeBoulderGeo(53)];
+    const rockCounts = [330, 300, 190];
+    const sizeRanges = [
+      [0.16, 0.62],
+      [0.42, 1.15],
+      [0.9, 2.4],
+    ];
     const rr = mulberry32(31337);
     const m4 = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const eul = new THREE.Euler();
-    const sc = new THREE.Vector3();
+    const scv = new THREE.Vector3();
     const pp = new THREE.Vector3();
     const col = new THREE.Color();
-    let placed = 0;
-    let guard = 0;
-    while (placed < rockCount && guard < 7000) {
-      guard++;
-      const x = (rr() * 2 - 1) * (WORLD_HALF - 14);
-      const z = (rr() * 2 - 1) * (WORLD_HALF - 14);
-      if (Math.hypot(x, z) < 10) continue;
-      if (CRATERS.some((c) => Math.hypot(x - c.x, z - c.z) < Math.min(c.r * 0.42, 9))) continue;
-      const size = 0.22 + Math.pow(rr(), 2.6) * 1.55;
-      pp.set(x, terrainHeight(x, z) + size * 0.22, z);
-      eul.set(rr() * TAU, rr() * TAU, rr() * TAU);
-      q.setFromEuler(eul);
-      sc.set(size * (0.8 + rr() * 0.5), size * (0.55 + rr() * 0.45), size * (0.8 + rr() * 0.5));
-      m4.compose(pp, q, sc);
-      rocks.setMatrixAt(placed, m4);
-      const v = 0.38 + rr() * 0.24;
-      col.setRGB(v, v * 1.01, v * 1.06);
-      rocks.setColorAt(placed, col);
-      placed++;
-    }
-    rocks.count = placed;
-    rocks.instanceMatrix.needsUpdate = true;
-    if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
-    scene.add(rocks);
+    rockGeos.forEach((geo, gi) => {
+      const rocks = new THREE.InstancedMesh(geo, rockMat, rockCounts[gi]);
+      rocks.castShadow = true;
+      rocks.receiveShadow = true;
+      const [sMin, sMax] = sizeRanges[gi];
+      let placed = 0;
+      let guard = 0;
+      while (placed < rockCounts[gi] && guard < rockCounts[gi] * 26) {
+        guard++;
+        const x = (rr() * 2 - 1) * (WORLD_HALF - 12);
+        const z = (rr() * 2 - 1) * (WORLD_HALF - 12);
+        if (Math.hypot(x, z) < 9) continue;
+        if (CRATERS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r * (gi === 2 ? 0.82 : 0.48))) continue;
+        const size = sMin + Math.pow(rr(), 1.7) * (sMax - sMin);
+        pp.set(x, terrainHeight(x, z) + size * 0.2, z);
+        eul.set((rr() - 0.5) * 0.6, rr() * TAU, (rr() - 0.5) * 0.6);
+        q.setFromEuler(eul);
+        scv.set(size * (0.82 + rr() * 0.42), size * (0.62 + rr() * 0.46), size * (0.82 + rr() * 0.42));
+        m4.compose(pp, q, scv);
+        rocks.setMatrixAt(placed, m4);
+        const v = 1.02 + rr() * 0.26;
+        col.setRGB(v * 0.97, v, v * 1.04);
+        rocks.setColorAt(placed, col);
+        placed++;
+      }
+      rocks.count = placed;
+      rocks.instanceMatrix.needsUpdate = true;
+      if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
+      if (rocks.computeBoundingSphere) rocks.computeBoundingSphere();
+      scene.add(rocks);
+    });
   }
 
   /* ---------- ماه‌نورد ---------- */
@@ -648,9 +813,44 @@ export function createRoverScene(container, callbacks = {}) {
     tx.anisotropy = 8;
     return tx;
   };
+  const makeTireTexture = () => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const g = c.getContext('2d');
+    const grd = g.createLinearGradient(0, 0, 0, 128);
+    grd.addColorStop(0, '#23262d');
+    grd.addColorStop(0.5, '#353a44');
+    grd.addColorStop(1, '#1f2229');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 256, 128);
+    // آج‌های شورون دور چرخ
+    g.strokeStyle = 'rgba(150,160,176,0.55)';
+    g.lineWidth = 5;
+    for (let i = -2; i < 18; i++) {
+      const x = i * 20;
+      g.beginPath();
+      g.moveTo(x, 10);
+      g.lineTo(x + 15, 64);
+      g.lineTo(x, 118);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(6,8,12,0.5)';
+    for (let i = 0; i < 18; i++) g.fillRect(i * 20 + 5, 0, 7, 128);
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.fillRect(0, 0, 256, 8);
+    g.fillRect(0, 120, 256, 8);
+    const tx = new THREE.CanvasTexture(c);
+    tx.colorSpace = THREE.SRGBColorSpace;
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+    tx.repeat.set(3, 1);
+    tx.anisotropy = 8;
+    return tx;
+  };
   const hullTex = makeHullTexture();
   const foilTex = makeFoilTexture();
   const solarTex = makeSolarTexture();
+  const tireTex = makeTireTexture();
 
   const rover = new THREE.Group();
   scene.add(rover);
@@ -661,16 +861,16 @@ export function createRoverScene(container, callbacks = {}) {
   roverBlob.rotation.x = -Math.PI / 2;
   roverBlob.renderOrder = 1;
   scene.add(roverBlob);
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: hullTex, roughness: 0.44, metalness: 0.42, envMap: env, envMapIntensity: 0.95 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x232b3c, roughness: 0.42, metalness: 0.66, envMap: env, envMapIntensity: 0.85 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xe0aa3a, roughness: 0.28, metalness: 0.88, envMap: env, envMapIntensity: 1.4 });
-  const foilMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: foilTex, bumpMap: foilTex, bumpScale: 0.4, roughness: 0.38, metalness: 0.78, envMap: env, envMapIntensity: 1.45 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x14171f, roughness: 0.88, metalness: 0.25, envMap: env, envMapIntensity: 0.35 });
-  const hubMat = new THREE.MeshStandardMaterial({ color: 0xc4ccd8, roughness: 0.26, metalness: 0.85, envMap: env, envMapIntensity: 1.35 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: hullTex, roughness: 0.44, metalness: 0.42, envMap: envTex, envMapIntensity: 0.95 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x232b3c, roughness: 0.42, metalness: 0.66, envMap: envTex, envMapIntensity: 0.85 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xe0aa3a, roughness: 0.28, metalness: 0.88, envMap: envTex, envMapIntensity: 1.4 });
+  const foilMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: foilTex, bumpMap: foilTex, bumpScale: 0.4, roughness: 0.38, metalness: 0.78, envMap: envTex, envMapIntensity: 1.45 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tireTex, bumpMap: tireTex, bumpScale: 0.85, roughness: 0.86, metalness: 0.22, envMap: envTex, envMapIntensity: 0.4 });
+  const hubMat = new THREE.MeshStandardMaterial({ color: 0xc4ccd8, roughness: 0.26, metalness: 0.85, envMap: envTex, envMapIntensity: 1.35 });
   const headMat = new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xffe6b0, emissiveIntensity: 0.5, roughness: 0.25 });
   const tailMat = new THREE.MeshStandardMaterial({ color: 0x5a0a0a, emissive: 0xff3b3b, emissiveIntensity: 0.35, roughness: 0.5 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x061420, emissive: 0x1f6fb0, emissiveIntensity: 0.4, roughness: 0.06, metalness: 0.9, envMap: env, envMapIntensity: 1.8 });
-  const solarMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: solarTex, roughness: 0.18, metalness: 0.72, emissive: 0x0a1b40, emissiveIntensity: 0.2, envMap: env, envMapIntensity: 1.4 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x061420, emissive: 0x1f6fb0, emissiveIntensity: 0.4, roughness: 0.06, metalness: 0.9, envMap: envTex, envMapIntensity: 1.8 });
+  const solarMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: solarTex, roughness: 0.18, metalness: 0.72, emissive: 0x0a1b40, emissiveIntensity: 0.2, envMap: envTex, envMapIntensity: 1.4 });
 
   const part = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, parent = rover, shadow = true) => {
     const m = new THREE.Mesh(geo, mat);
@@ -819,6 +1019,41 @@ export function createRoverScene(container, callbacks = {}) {
     wheels.push({ pivot, wheel, steerable });
   });
 
+  // شاسی راکر-بوگی، دستگیره‌ها و جزئیات بدنه
+  [-1, 1].forEach((sgn) => {
+    // تیر طولی کنار بدنه و بازوهای اتصال به چرخ‌ها
+    part(new THREE.CylinderGeometry(0.05, 0.05, 2.68, 8), hubMat, sgn * 1.13, 0.9, 0, Math.PI / 2, 0, 0);
+    part(new THREE.CylinderGeometry(0.043, 0.043, 0.98, 8), hubMat, sgn * 1.155, 0.78, 0.86, 0.46, 0, 0);
+    part(new THREE.CylinderGeometry(0.043, 0.043, 0.98, 8), hubMat, sgn * 1.155, 0.78, -0.92, -0.46, 0, 0);
+    part(new THREE.SphereGeometry(0.085, 12, 10), darkMat, sgn * 1.13, 0.9, 0.35);
+    part(new THREE.SphereGeometry(0.085, 12, 10), darkMat, sgn * 1.13, 0.9, -0.42);
+    // پوستهٔ رادیاتور کناری با فویل طلایی
+    part(rb(0.055, 0.3, 1.2, 0.02), foilMat, sgn * 1.115, 1.04, 0.12);
+    // نوار چراغ وضعیت کناری
+    part(
+      rb(0.03, 0.045, 0.62, 0.012),
+      new THREE.MeshStandardMaterial({ color: 0x0a2030, emissive: 0x4fcfff, emissiveIntensity: 0.65, roughness: 0.3 }),
+      sgn * 1.128,
+      1.19,
+      1.15,
+      0,
+      0,
+      0,
+      rover,
+      false
+    );
+    // نردهٔ بالای عرشه
+    part(new THREE.CylinderGeometry(0.022, 0.022, 1.62, 8), hubMat, sgn * 0.76, 1.5, -0.16, Math.PI / 2, 0, 0);
+    part(new THREE.CylinderGeometry(0.02, 0.02, 0.24, 6), hubMat, sgn * 0.76, 1.4, 0.6);
+    part(new THREE.CylinderGeometry(0.02, 0.02, 0.24, 6), hubMat, sgn * 0.76, 1.4, -0.91);
+  });
+  // وینچ و قلاب جلویی
+  part(rb(0.5, 0.16, 0.16, 0.04), darkMat, 0, 0.7, 2.02);
+  part(new THREE.TorusGeometry(0.075, 0.022, 8, 16), goldMat, 0, 0.66, 2.13, 0, 0, 0, rover, false);
+  // جعبهٔ باتری و کانکتورهای عقب
+  part(rb(0.86, 0.24, 0.26, 0.04), darkMat, 0, 0.98, -1.86);
+  part(new THREE.SphereGeometry(0.045, 8, 8), new THREE.MeshStandardMaterial({ color: 0x0a2a18, emissive: 0x4fe0a8, emissiveIntensity: 1.1 }), 0.3, 1.02, -1.96, 0, 0, 0, rover, false);
+
   // شعلهٔ بوست پشت ماه‌نورد
   const boostFlame = new THREE.Mesh(
     new THREE.ConeGeometry(0.36, 3.0, 16, 1, true),
@@ -835,6 +1070,9 @@ export function createRoverScene(container, callbacks = {}) {
   boostGlow.position.set(0, 0.8, -2.45);
   boostGlow.visible = false;
   rover.add(boostGlow);
+  const boostLight = new THREE.PointLight(0x6fd6ff, 0, 18, 1.6);
+  boostLight.position.set(0, 1.0, -3.0);
+  rover.add(boostLight);
 
   /* ---------- کریستال‌های یخی (استخر ثابت ۲۴تایی) ---------- */
   const crystalMat = new THREE.MeshStandardMaterial({
@@ -846,7 +1084,7 @@ export function createRoverScene(container, callbacks = {}) {
     transparent: true,
     opacity: 0.95,
     flatShading: true,
-    envMap: env,
+    envMap: envTex,
     envMapIntensity: 0.8,
   });
   const crystalShardMat = new THREE.MeshStandardMaterial({
@@ -944,8 +1182,8 @@ export function createRoverScene(container, callbacks = {}) {
   function makePod(index) {
     const group = new THREE.Group();
     group.visible = false;
-    const metal = new THREE.MeshStandardMaterial({ color: 0x2b3346, roughness: 0.4, metalness: 0.8, envMap: env, envMapIntensity: 0.8 });
-    const gold = new THREE.MeshStandardMaterial({ color: 0xe8b148, emissive: 0x9a5f0c, emissiveIntensity: 0.32, roughness: 0.28, metalness: 0.85, envMap: env, envMapIntensity: 1.2 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0x2b3346, roughness: 0.4, metalness: 0.8, envMap: envTex, envMapIntensity: 0.8 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe8b148, emissive: 0x9a5f0c, emissiveIntensity: 0.32, roughness: 0.28, metalness: 0.85, envMap: envTex, envMapIntensity: 1.2 });
     const coreMat = new THREE.MeshStandardMaterial({ color: 0xfff0c0, emissive: 0xffc14d, emissiveIntensity: 1.25, roughness: 0.2, metalness: 0.2 });
     const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const beamMat = new THREE.MeshBasicMaterial({ color: 0xffcf6a, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
@@ -1019,9 +1257,9 @@ export function createRoverScene(container, callbacks = {}) {
   const podByCraterId = {};
 
   /* ---------- ذرات ---------- */
-  const dust = makeParticleSystem(scene, { count: 160, color: 0x8b93a8, additive: false, alphaScale: 0.4, pointScale: 190 });
-  const sparks = makeParticleSystem(scene, { count: 150, color: 0x9fe8ff, additive: true, gravity: 3.2, pointScale: 150 });
-  const goldSparks = makeParticleSystem(scene, { count: 140, color: 0xffd166, additive: true, gravity: 2.6, pointScale: 150 });
+  const dust = makeParticleSystem(scene, { count: 190, color: 0x9a9da6, additive: false, alphaScale: 0.24, pointScale: 100 });
+  const sparks = makeParticleSystem(scene, { count: 150, color: 0x9fe8ff, additive: true, gravity: 3.2, pointScale: 140 });
+  const goldSparks = makeParticleSystem(scene, { count: 140, color: 0xffd166, additive: true, gravity: 2.6, pointScale: 140 });
 
   /* ---------- وضعیت ---------- */
   const state = {
@@ -1054,6 +1292,8 @@ export function createRoverScene(container, callbacks = {}) {
     missionIndex: 0,
   };
   const input = { throttle: 0, steer: 0, boost: false };
+  let sunVisNow = 0;
+  let boostVis = 0;
 
   // دوربین
   const cam = {
@@ -1277,6 +1517,7 @@ export function createRoverScene(container, callbacks = {}) {
     }
     if (wantBoost && !s.boosting) sounds.boost();
     s.boosting = wantBoost;
+    if (wantBoost && s.grounded) cam.shake = Math.max(cam.shake, 0.022);
 
     const MAX_F = 12.4;
     const MAX_BOOST = 18.2;
@@ -1374,8 +1615,8 @@ export function createRoverScene(container, callbacks = {}) {
         vy: 0.9 + Math.random() * 1.5,
         vz: -fz * s.speed * 0.16 + (Math.random() - 0.5) * 1.3,
         life: 0.5 + Math.random() * 0.45,
-        size: 0.85 + Math.random() * 0.7,
-        grow: 1.5,
+        size: 0.5 + Math.random() * 0.5,
+        grow: 1.7,
       });
     }
     if (s.boosting && s.grounded && Math.random() < 0.75) {
@@ -1478,34 +1719,36 @@ export function createRoverScene(container, callbacks = {}) {
     skyUniforms.uDayK.value = dayK;
     skyUniforms.uTwilight.value = twilight;
 
-    sunDisc.position.copy(sunDir).multiplyScalar(900);
+    sunDisc.position.copy(sunDir).multiplyScalar(920);
     sunCore.position.copy(sunDisc.position);
-    sunStreak.position.copy(sunDisc.position);
-    sunStreak.material.rotation = Math.atan2(sunDir.y, Math.hypot(sunDir.x, sunDir.z));
     const sunVis = smoothstep(-0.12, 0.04, elev);
-    sunDisc.material.opacity = sunVis * 0.9;
+    sunVisNow = sunVis;
+    sunDisc.material.opacity = sunVis * 0.92;
     sunCore.material.opacity = sunVis;
-    sunStreak.material.opacity = sunVis * 0.16;
     sunDisc.visible = sunVis > 0.01;
     sunCore.visible = sunVis > 0.01;
-    sunStreak.visible = sunVis > 0.01;
+    lensFlare.group.visible = sunVis > 0.01;
 
-    field.material.uniforms.uOpacity.value = 1 - dayK * 0.94;
-    milky.material.uniforms.uOpacity.value = 0.64 * (1 - dayK * 0.92);
-    field.points.visible = dayK < 0.99;
-    milky.group.visible = dayK < 0.99;
+    skyUniforms.uTime.value = s.time;
+    // آسمان ماه هوا ندارد؛ ستاره‌ها حتی در روز دیده می‌شوند
+    field.material.uniforms.uOpacity.value = 0.5 + 0.5 * (1 - dayK * 0.72);
+    milky.material.uniforms.uOpacity.value = 0.2 + 0.36 * (1 - dayK * 0.7);
+    for (let i = 0; i < skyNebulas.length; i++) {
+      skyNebulas[i].material.opacity = skyNebulas[i].userData.baseOpacity * (0.36 + 0.68 * (1 - dayK * 0.65));
+    }
 
     // نور خورشید همراه ماه‌نورد
     sunLight.position.set(s.px + sunDir.x * 95, s.py + sunDir.y * 95 + 10, s.pz + sunDir.z * 95);
     targetPos.set(s.px, s.py, s.pz);
     sunLight.target.position.copy(targetPos);
-    sunLight.intensity = 0.04 + 2.45 * dayK;
+    sunLight.intensity = 0.04 + 2.9 * dayK;
     const warmth = 1 - smoothstep(0.0, 0.42, elev);
     sunLight.color.copy(sunColNoon).lerp(sunColWarm, warmth * 0.85);
     sunLight.visible = dayK > 0.01;
 
-    nightFill.intensity = (1 - dayK) * 0.65;
-    hemi.intensity = 0.17 + 0.27 * dayK;
+    nightFill.intensity = (1 - dayK) * 0.95;
+    rimLight.intensity = 0.12 + dayK * 0.16;
+    hemi.intensity = 0.14 + 0.34 * dayK;
     hemi.color.copy(hemiSkyNight).lerp(hemiSkyDay, dayK);
     hemi.groundColor.copy(hemiGndNight).lerp(hemiGndDay, dayK);
 
@@ -1513,12 +1756,16 @@ export function createRoverScene(container, callbacks = {}) {
     if (scene.fog) scene.fog.color.copy(fogCol);
 
     earthMat.uniforms.uSunDir.value.copy(sunDir);
+    earthCloudMat.uniforms.uSunDir.value.copy(sunDir);
     earthAtmo.material.uniforms.uSunDir.value.copy(sunDir);
-    earthGlow.material.opacity = 0.22 + 0.18 * (1 - dayK);
+    earthSky.rotation.y += dt * 0.014;
+    earthClouds.rotation.y += dt * 0.019;
+    earthGlow.material.opacity = 0.2 + 0.18 * (1 - dayK);
+    dust.mat.uniforms.uColor.value.setRGB(0.5 + dayK * 0.17, 0.52 + dayK * 0.17, 0.58 + dayK * 0.18);
 
     const dark = 1 - dayK;
     headlights.forEach((l) => {
-      l.intensity = dark * 52;
+      l.intensity = dark * 58;
       l.visible = dark > 0.03;
     });
     headGlows.forEach((g) => {
@@ -1531,14 +1778,15 @@ export function createRoverScene(container, callbacks = {}) {
     beaconMat.emissiveIntensity = (1.2 + dark * 1.2) * (0.45 + 0.55 * Math.pow(Math.max(0, Math.sin(s.time * 4.2)), 6));
     boostFlame.visible = s.boosting;
     boostGlow.visible = s.boosting;
+    boostLight.intensity = s.boosting ? 13 + Math.random() * 7 : 0;
     if (s.boosting) {
       const k = 0.85 + Math.random() * 0.3;
       boostFlame.scale.set(k, 1 + Math.random() * 0.35, k);
       boostFlame.material.opacity = 0.8 + Math.random() * 0.2;
       boostGlow.scale.setScalar(2.4 + Math.random() * 0.8);
     }
-    bloom.strength = 0.34 + dark * 0.1;
-    renderer.toneMappingExposure = 1.0 + dark * 0.1;
+    bloom.strength = 0.36 + dark * 0.1;
+    renderer.toneMappingExposure = 0.98 + dark * 0.1;
 
     // کریستال‌ها
     const cBoost = 0.72 + dark * 0.6;
@@ -1615,6 +1863,11 @@ export function createRoverScene(container, callbacks = {}) {
     const targetFov = s.boosting ? 64 : 54;
     camera.fov = damp(camera.fov, targetFov, 5, dt);
     camera.updateProjectionMatrix();
+    boostVis = damp(boostVis, s.boosting ? 1 : 0, 5, dt);
+    if (fxPass) {
+      fxPass.uniforms.uChroma.value = 0.0009 + boostVis * 0.0024;
+      fxPass.uniforms.uVignette.value = 0.3 + boostVis * 0.09;
+    }
   }
 
   /* ---------- تعامل دوربین با ماوس/لمس ---------- */
@@ -1825,6 +2078,7 @@ export function createRoverScene(container, callbacks = {}) {
     sparks.update(dt);
     goldSparks.update(dt);
     updateCamera(dt);
+    if (sunVisNow > 0.01) lensFlare.update(camera, sunDisc.position, sunVisNow * 0.72);
     field.material.uniforms.uTime.value = state.time;
     milky.material.uniforms.uTime.value = state.time;
     if (fxPass) fxPass.uniforms.uTime.value = state.time;
@@ -1856,6 +2110,8 @@ export function createRoverScene(container, callbacks = {}) {
       if (!p.group.visible || p.sampled) continue;
       p.spin.rotation.y += dt * 0.6;
     }
+    earthSky.rotation.y += dt * 0.014;
+    earthClouds.rotation.y += dt * 0.019;
     field.material.uniforms.uTime.value = s.time;
     milky.material.uniforms.uTime.value = s.time;
   }
