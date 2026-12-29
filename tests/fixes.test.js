@@ -11,8 +11,8 @@ test('constellation game is renamed and its mobile completion panel keeps the fi
   const canvas = read('src/games/constellation/StarCanvas.js');
   const css = read('src/styles/constellation.css');
   for (const src of [app, landing, game]) {
-    assert.ok(src.includes('خط‌نگار صورفلکی آسمان'), 'new title present');
-    assert.ok(!src.includes('خط‌نگار آسمان'), 'old title removed');
+    assert.ok(src.includes('خط‌نگار آسمان'), 'new title present');
+    assert.ok(!src.includes('خط‌نگار صورفلکی آسمان'), 'old title removed');
   }
   // در موبایل، پایین بوم برای پنل کامل‌شدن رزرو می‌شود تا شکل نهایی بالای پنل بماند
   assert.ok(canvas.includes('Math.max(218, h * 0.52)'), 'mobile bottom padding reserved');
@@ -79,40 +79,63 @@ test('saturn landmark card is compact on mobile with expandable facts', () => {
   assert.ok(css.includes('top: 48px'));
 });
 
-test('landing lists the requested 12 games first, in order, one per row', () => {
+test('landing lists all 20 games in the exact requested order in one list, one per row', () => {
   const landing = read('src/landing/Landing.jsx');
   const css = read('src/styles/landing.css');
   const order = [
-    'کارگاه منظومه شمسی',
-    'چرخ آسمان',
+    'کارآگاه منظومه شمسی',
+    'انواع حرکت سیاره زمین در فضا',
+    'ساختار اجرام منظومه شمسی',
     'سایه‌های ماه و خورشید',
     'راز فازهای ماه',
+    'چرخ آسمان',
     'قطب‌نمای آسمان',
-    'مدل زمین مرکزی',
-    'دایرةالبروج و مدار زمین',
-    'خط‌نگار صورفلکی آسمان',
+    'خط‌نگار آسمان',
     'شکارچی کانون بارش‌ها',
     'ماه‌نورد',
+    'رصد هلال ماه نو',
+    'خورشید و شفق‌های قطبی',
+    'گذر عطارد و ناهید',
+    'مدل زمین‌مرکزی',
+    'دایرةالبروج و مدار زمین',
+    'زندگی ستاره‌ها',
     'بال‌های کیوان',
     'لبهٔ افق',
+    'نبرد بیگانگان',
+    'سپر زمین',
   ];
-  const primaryBlock = landing.slice(landing.indexOf('const primaryList = ['), landing.indexOf('const moreList = ['));
+  assert.equal(order.length, 20);
+  const listStart = landing.indexOf('const list = [');
+  assert.ok(listStart > 0, 'single games list');
+  const listBlock = landing.slice(listStart, landing.indexOf('return list.map'));
+  assert.ok(!landing.includes('primaryList'), 'old split list removed');
+  assert.ok(!landing.includes('moreList'), 'old more list removed');
   let pos = -1;
   for (const title of order) {
-    const idx = primaryBlock.indexOf(`title: '${title}'`);
+    const idx = listBlock.indexOf(`title: '${title}'`);
     assert.ok(idx > pos, `order of ${title}`);
     pos = idx;
   }
+  // همهٔ ۲۰ کارت در یک شبکه و بدون بخش دوم
+  assert.ok(landing.includes('filteredGames.map(renderCard)'));
+  assert.ok(!landing.includes('filteredPrimary') && !landing.includes('filteredMore'));
+  // بازی تازهٔ سپر زمین با برچسب «تازه» در انتهای فهرست است
+  const defenseBlock = listBlock.slice(listBlock.indexOf("id: 'defense'"));
+  assert.ok(defenseBlock.includes('isNew: true'), 'defense is tagged new');
   // یک بازی در هر سطر: شبکه عمودی و کارت دو ستونی (پیش‌نمایش + متن)
   assert.ok(/\.games-grid\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/s.test(css));
   assert.ok(/\.game-card\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(210px, 280px\) minmax\(0, 1fr\);/s.test(css));
+  // آمار صفحه به ۲۰ بازی و ۱۹ صحنهٔ سه‌بعدی به‌روز شده است
+  assert.ok(landing.includes('>۲۰<'));
+  assert.ok(landing.includes('بیست بازی تعاملی'));
+  assert.ok(landing.includes('>۱۹<'));
 });
 
-test('six new game routes are registered, lazy-loaded, styled, tested and stored', () => {
+test('seven lab game routes (six 3D labs + defense) are registered, lazy-loaded, styled, tested and stored', () => {
   const app = read('src/App.jsx');
   const main = read('src/main.jsx');
   const storage = read('src/utils/storage.js');
-  const routes = ['earthmotion', 'crescent', 'workshop', 'starlife', 'aurora', 'transit'];
+  const routes = ['earthmotion', 'crescent', 'workshop', 'starlife', 'aurora', 'transit', 'defense'];
   for (const r of routes) {
     assert.ok(app.includes(`${r}: {`), `route ${r}`);
     assert.ok(main.includes(`styles/${r}.css`), `css ${r}`);
@@ -131,14 +154,18 @@ test('six new game routes are registered, lazy-loaded, styled, tested and stored
   assert.ok(main.includes("import './styles/lab.css';"));
   // lab.css باید پس از CSS بازی‌های تازه بیاید تا قاعده‌های موبایل/افقی برنده شوند
   assert.ok(main.indexOf("styles/lab.css") > main.indexOf("styles/transit.css"));
+  assert.ok(main.indexOf("styles/lab.css") > main.indexOf("styles/defense.css"));
 });
 
-test('metadata and version reflect 19 games and version 2.8.0', () => {
+test('metadata and version reflect 20 games and version 2.9.0', () => {
   const html = read('index.html');
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '2.8.0');
-  assert.equal(read('docs/VERSION').trim(), '2.8.0');
-  assert.ok(html.includes('۱۹ بازی'));
+  assert.equal(pkg.version, '2.9.0');
+  assert.equal(read('docs/VERSION').trim(), '2.9.0');
+  assert.ok(html.includes('۲۰ بازی'));
+  assert.ok(!html.includes('۱۹ بازی'));
   assert.ok(!html.includes('۱۳ بازی'));
-  assert.ok(html.includes('خط‌نگار صورفلکی آسمان'));
+  assert.ok(html.includes('خط‌نگار آسمان'));
+  assert.ok(html.includes('ساختار اجرام منظومهٔ شمسی'));
+  assert.ok(html.includes('سپر زمین'));
 });

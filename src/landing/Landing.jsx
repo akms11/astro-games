@@ -7,6 +7,7 @@ import {
   BlackholePreview,
   BrandMark,
   CrescentPreview,
+  DefensePreview,
   EarthMotionPreview,
   ConstellationPreview,
   EclipsePreview,
@@ -47,223 +48,10 @@ export default function Landing() {
   const [filter, setFilter] = useState('all');
   const best = useMemo(() => getAllBest(), []);
 
-  const { primary, more } = useMemo(() => {
+  const games = useMemo(() => {
     const meteorBest = Math.max(best.meteor.easy, best.meteor.medium, best.meteor.hard);
-    const primaryList = [
+    const list = [
       {
-        no: '۰۱',
-        id: 'workshop',
-        href: '#/workshop',
-        title: 'کارگاه منظومه شمسی',
-        subtitle: 'ساختار و لایه‌های خورشید، ماه و سیارات را لایه‌به‌لایه کاوش کن',
-        preview: <WorkshopPreview />,
-        duration: '۸ تا ۱۲ دقیقه',
-        levels: '۱۰ جسم + ۴۲ لایه + چالش',
-        best: best.workshop,
-        cats: ['2d'],
-        isNew: true,
-      },
-      {
-        no: '۰۲',
-        id: 'skydome',
-        href: '#/skydome',
-        title: 'چرخ آسمان',
-        subtitle: 'گنبد زندهٔ آسمان با صورت‌های فصلی، ۱۲ صورت دایرةالبروج و مسیرها',
-        preview: <SkydomePreview />,
-        duration: '۶ تا ۱۰ دقیقه',
-        levels: '۴ فصل + مسیرها + صورت‌های دایرةالبروج',
-        best: best.skydome,
-        cats: ['3d'],
-      },
-      {
-        no: '۰۳',
-        id: 'eclipse',
-        href: '#/eclipse',
-        title: 'سایه‌های ماه و خورشید',
-        subtitle: 'آزمایشگاه سه‌بعدی خورشیدگرفتگی و ماه‌گرفتگی',
-        preview: <EclipsePreview />,
-        duration: '۶ تا ۱۰ دقیقه',
-        levels: '۲ حالت + ۷ پرسش',
-        best: best.eclipse,
-        cats: ['3d'],
-      },
-      {
-        no: '۰۴',
-        id: 'moon',
-        href: '#/moon',
-        title: 'راز فازهای ماه',
-        subtitle: 'آزمایشگاه تعاملی ماه، زمین و خورشید',
-        preview: <MoonPreview />,
-        duration: '۸ تا ۱۲ دقیقه',
-        levels: '۲ حالت',
-        best: best.moon,
-        cats: ['3d'],
-      },
-      {
-        no: '۰۵',
-        id: 'navigation',
-        href: '#/navigation',
-        title: 'قطب‌نمای آسمان',
-        subtitle: 'گنبد سه‌بعدی آسمان و ۱۶ پرسش جهت‌یابی',
-        preview: <NavigationPreview />,
-        duration: '۶ تا ۹ دقیقه',
-        levels: '۱۰ پرسش در هر دور',
-        best: best.navigation,
-        cats: ['3d'],
-      },
-      {
-        no: '۰۶',
-        id: 'geocentric',
-        href: '#/geocentric',
-        title: 'مدل زمین مرکزی',
-        subtitle: 'فلک‌های سه‌بعدی بطلمیوسی، مدار خورشید و مقایسهٔ چرخش محوری سیارات',
-        preview: <GeocentricPreview />,
-        duration: '۶ تا ۹ دقیقه',
-        levels: '۵ سیاره + خورشید + چرخش ۸ سیاره',
-        best: best.geocentric,
-        cats: ['3d'],
-      },
-      {
-        no: '۰۷',
-        id: 'zodiac',
-        href: '#/zodiac',
-        title: 'دایرةالبروج و مدار زمین',
-        subtitle: 'شبیه‌ساز تعاملی مدار زمین و دوازده برج فلکی',
-        preview: <ZodiacPreview />,
-        duration: '۱۰ تا ۱۵ دقیقه',
-        levels: '۶ مرحله',
-        best: best.zodiac,
-        cats: ['3d'],
-      },
-      {
-        no: '۰۸',
-        id: 'constellation',
-        href: '#/constellation',
-        title: 'خط‌نگار صورفلکی آسمان',
-        subtitle: 'صورت‌های فلکی را ستاره به ستاره رسم کن و هنر اسطوره‌ای‌شان را ببین',
-        preview: <ConstellationPreview />,
-        duration: '۶ تا ۱۰ دقیقه',
-        levels: '۸ یا ۱۳ صورت فلکی',
-        best: best.constellation,
-        cats: ['2d'],
-      },
-      {
-        no: '۰۹',
-        id: 'meteor',
-        href: '#/meteor',
-        title: 'شکارچی کانون بارش‌ها',
-        subtitle: 'ردیابی کانون بارش‌های شهابی در گنبد واقعی آسمان',
-        preview: <MeteorPreview />,
-        duration: '۸ تا ۱۲ دقیقه',
-        levels: '۳ سطح',
-        best: meteorBest,
-        cats: ['3d'],
-      },
-      {
-        no: '۱۰',
-        id: 'rover',
-        href: '#/rover',
-        title: 'ماه‌نورد',
-        subtitle: 'رانندگی سوم‌شخص در پهنهٔ ماه با ۴۱ دهانهٔ نام‌دار',
-        preview: <RoverPreview />,
-        duration: '۳ تا ۶ دقیقه',
-        levels: '۱۲ مأموریت',
-        best: best.rover,
-        cats: ['3d'],
-      },
-      {
-        no: '۱۱',
-        id: 'saturn',
-        href: '#/saturn',
-        title: 'بال‌های کیوان',
-        subtitle: 'پرواز آزاد و بی‌پایان در حلقه‌های کیوان',
-        preview: <SaturnPreview />,
-        duration: 'بی‌پایان',
-        levels: 'سفر آزاد',
-        best: best.saturn,
-        cats: ['3d'],
-      },
-      {
-        no: '۱۲',
-        id: 'blackhole',
-        href: '#/blackhole',
-        title: 'لبهٔ افق',
-        subtitle: 'شبیه‌سازی سیاه‌چاله و مأموریت کاوشگر مداری',
-        preview: <BlackholePreview />,
-        duration: '۳ تا ۶ دقیقه',
-        levels: '۱۶ بستهٔ داده',
-        best: best.blackhole,
-        cats: ['3d'],
-      },
-    ];
-    const moreList = [
-      {
-        no: '۱۳',
-        id: 'earthmotion',
-        href: '#/earthmotion',
-        title: 'چرخش و گردش زمین',
-        subtitle: 'حرکت وضعی و انتقالی؛ روز نجومی، سال، کجی محور و فصل‌ها',
-        preview: <EarthMotionPreview />,
-        duration: '۶ تا ۹ دقیقه',
-        levels: '۲ بخش + آزمون',
-        best: best.earthmotion,
-        cats: ['2d'],
-        isNew: true,
-      },
-      {
-        no: '۱۴',
-        id: 'crescent',
-        href: '#/crescent',
-        title: 'رصد هلال ماه نو',
-        subtitle: 'غروب خورشید و ماه، فرصت رصد و جدایی زاویه‌ای برای شهرهای ایران',
-        preview: <CrescentPreview />,
-        duration: '۸ تا ۱۲ دقیقه',
-        levels: '۱۲ ماه قمری + ۳۴ شهر + چالش',
-        best: best.crescent,
-        cats: ['2d'],
-        isNew: true,
-      },
-      {
-        no: '۱۵',
-        id: 'starlife',
-        href: '#/starlife',
-        title: 'زندگی ستاره‌ها',
-        subtitle: 'از تولد تا مرگ ستاره؛ سه سرنوشت بر پایهٔ جرم و جایگاه خورشید',
-        preview: <StarLifePreview />,
-        duration: '۶ تا ۱۰ دقیقه',
-        levels: '۳ شاخه + ۷ یا ۶ مرحله + آزمون',
-        best: best.starlife,
-        cats: ['2d'],
-        isNew: true,
-      },
-      {
-        no: '۱۶',
-        id: 'aurora',
-        href: '#/aurora',
-        title: 'خورشید و شفق‌های قطبی',
-        subtitle: 'از لکه‌های خورشیدی و باد خورشیدی تا مغناطیس زمین، وان‌آلن و شفق',
-        preview: <AuroraPreview />,
-        duration: '۷ تا ۱۲ دقیقه',
-        levels: '۶ مرحله + شبیه‌سازی زنده',
-        best: best.aurora,
-        cats: ['2d'],
-        isNew: true,
-      },
-      {
-        no: '۱۷',
-        id: 'transit',
-        href: '#/transit',
-        title: 'گذر عطارد و ناهید',
-        subtitle: 'گذر از مقابل خورشید؛ مدار مایل، گره‌ها و گذرهای واقعی',
-        preview: <TransitPreview />,
-        duration: '۶ تا ۹ دقیقه',
-        levels: '۲ سیاره + گذرهای واقعی + چالش',
-        best: best.transit,
-        cats: ['2d'],
-        isNew: true,
-      },
-      {
-        no: '۱۸',
         id: 'solar',
         href: '#/solar',
         title: 'کارآگاه منظومه شمسی',
@@ -275,7 +63,199 @@ export default function Landing() {
         cats: ['3d'],
       },
       {
-        no: '۱۹',
+        id: 'earthmotion',
+        href: '#/earthmotion',
+        title: 'انواع حرکت سیاره زمین در فضا',
+        subtitle: 'شش حرکت زمین در فضا؛ از چرخش روزانه و سال و فصل‌ها تا حرکت تقدیمی، رقص محوری و سفر در کهکشان و خوشهٔ کهکشانی',
+        preview: <EarthMotionPreview />,
+        duration: '۸ تا ۱۲ دقیقه',
+        levels: '۶ حرکت سه‌بعدی + آزمون',
+        best: best.earthmotion,
+        cats: ['3d'],
+        isNew: true,
+      },
+      {
+        id: 'workshop',
+        href: '#/workshop',
+        title: 'ساختار اجرام منظومه شمسی',
+        subtitle: 'خورشید، ماه و سیارات را در برش سه‌بعدی لایه‌به‌لایه کاوش کن',
+        preview: <WorkshopPreview />,
+        duration: '۸ تا ۱۲ دقیقه',
+        levels: '۱۰ جسم + ۴۲ لایه + چالش',
+        best: best.workshop,
+        cats: ['3d'],
+        isNew: true,
+      },
+      {
+        id: 'eclipse',
+        href: '#/eclipse',
+        title: 'سایه‌های ماه و خورشید',
+        subtitle: 'آزمایشگاه سه‌بعدی خورشیدگرفتگی و ماه‌گرفتگی',
+        preview: <EclipsePreview />,
+        duration: '۶ تا ۱۰ دقیقه',
+        levels: '۲ حالت + ۷ پرسش',
+        best: best.eclipse,
+        cats: ['3d'],
+      },
+      {
+        id: 'moon',
+        href: '#/moon',
+        title: 'راز فازهای ماه',
+        subtitle: 'آزمایشگاه تعاملی ماه، زمین و خورشید',
+        preview: <MoonPreview />,
+        duration: '۸ تا ۱۲ دقیقه',
+        levels: '۲ حالت',
+        best: best.moon,
+        cats: ['3d'],
+      },
+      {
+        id: 'skydome',
+        href: '#/skydome',
+        title: 'چرخ آسمان',
+        subtitle: 'گنبد زندهٔ آسمان با صورت‌های فصلی، ۱۲ صورت دایرةالبروج و مسیرها',
+        preview: <SkydomePreview />,
+        duration: '۶ تا ۱۰ دقیقه',
+        levels: '۴ فصل + مسیرها + صورت‌های دایرةالبروج',
+        best: best.skydome,
+        cats: ['3d'],
+      },
+      {
+        id: 'navigation',
+        href: '#/navigation',
+        title: 'قطب‌نمای آسمان',
+        subtitle: 'گنبد سه‌بعدی آسمان و ۱۶ پرسش جهت‌یابی',
+        preview: <NavigationPreview />,
+        duration: '۶ تا ۹ دقیقه',
+        levels: '۱۰ پرسش در هر دور',
+        best: best.navigation,
+        cats: ['3d'],
+      },
+      {
+        id: 'constellation',
+        href: '#/constellation',
+        title: 'خط‌نگار آسمان',
+        subtitle: 'صورت‌های فلکی را ستاره به ستاره رسم کن و هنر اسطوره‌ای‌شان را ببین',
+        preview: <ConstellationPreview />,
+        duration: '۶ تا ۱۰ دقیقه',
+        levels: '۸ یا ۱۳ صورت فلکی',
+        best: best.constellation,
+        cats: ['2d'],
+      },
+      {
+        id: 'meteor',
+        href: '#/meteor',
+        title: 'شکارچی کانون بارش‌ها',
+        subtitle: 'ردیابی کانون بارش‌های شهابی در گنبد واقعی آسمان',
+        preview: <MeteorPreview />,
+        duration: '۸ تا ۱۲ دقیقه',
+        levels: '۳ سطح',
+        best: meteorBest,
+        cats: ['3d'],
+      },
+      {
+        id: 'rover',
+        href: '#/rover',
+        title: 'ماه‌نورد',
+        subtitle: 'رانندگی سوم‌شخص در پهنهٔ ماه با ۴۱ دهانهٔ نام‌دار',
+        preview: <RoverPreview />,
+        duration: '۳ تا ۶ دقیقه',
+        levels: '۱۲ مأموریت',
+        best: best.rover,
+        cats: ['3d'],
+      },
+      {
+        id: 'crescent',
+        href: '#/crescent',
+        title: 'رصد هلال ماه نو',
+        subtitle: 'گنبد سه‌بعدی آسمان غرب و شرق؛ غروب خورشید و ماه، فرصت رصد و جدایی زاویه‌ای برای شهرهای ایران',
+        preview: <CrescentPreview />,
+        duration: '۸ تا ۱۲ دقیقه',
+        levels: '۱۲ ماه قمری + ۳۴ شهر + چالش',
+        best: best.crescent,
+        cats: ['3d'],
+        isNew: true,
+      },
+      {
+        id: 'aurora',
+        href: '#/aurora',
+        title: 'خورشید و شفق‌های قطبی',
+        subtitle: 'سفر سه‌بعدی از لکه‌های خورشیدی و باد خورشیدی تا مغناطیس زمین، کمربندهای وان‌آلن و شفق قطبی',
+        preview: <AuroraPreview />,
+        duration: '۷ تا ۱۲ دقیقه',
+        levels: '۶ مرحله + شبیه‌سازی زنده',
+        best: best.aurora,
+        cats: ['3d'],
+        isNew: true,
+      },
+      {
+        id: 'transit',
+        href: '#/transit',
+        title: 'گذر عطارد و ناهید',
+        subtitle: 'مدارهای مایل عطارد و ناهید و گذر از مقابل خورشید در نمای سه‌بعدی مداری و تلسکوپی',
+        preview: <TransitPreview />,
+        duration: '۶ تا ۹ دقیقه',
+        levels: '۲ سیاره + گذرهای واقعی + چالش',
+        best: best.transit,
+        cats: ['3d'],
+        isNew: true,
+      },
+      {
+        id: 'geocentric',
+        href: '#/geocentric',
+        title: 'مدل زمین‌مرکزی',
+        subtitle: 'فلک‌های سه‌بعدی بطلمیوسی، مدار خورشید و مدار سیارهٔ انتخاب‌شده',
+        preview: <GeocentricPreview />,
+        duration: '۶ تا ۹ دقیقه',
+        levels: '۵ سیاره + خورشید + چرخش ۸ سیاره',
+        best: best.geocentric,
+        cats: ['3d'],
+      },
+      {
+        id: 'zodiac',
+        href: '#/zodiac',
+        title: 'دایرةالبروج و مدار زمین',
+        subtitle: 'شبیه‌ساز تعاملی مدار زمین و دوازده برج فلکی',
+        preview: <ZodiacPreview />,
+        duration: '۱۰ تا ۱۵ دقیقه',
+        levels: '۶ مرحله',
+        best: best.zodiac,
+        cats: ['3d'],
+      },
+      {
+        id: 'starlife',
+        href: '#/starlife',
+        title: 'زندگی ستاره‌ها',
+        subtitle: 'از سحابی و پیش‌ستاره تا غول سرخ، سحابی سیاره‌ای، ابرنواختر و سیاه‌چاله در صحنه‌های سه‌بعدی',
+        preview: <StarLifePreview />,
+        duration: '۶ تا ۱۰ دقیقه',
+        levels: '۳ شاخه + ۷ یا ۶ مرحله + آزمون',
+        best: best.starlife,
+        cats: ['3d'],
+        isNew: true,
+      },
+      {
+        id: 'saturn',
+        href: '#/saturn',
+        title: 'بال‌های کیوان',
+        subtitle: 'پرواز آزاد و بی‌پایان در حلقه‌های کیوان',
+        preview: <SaturnPreview />,
+        duration: 'بی‌پایان',
+        levels: 'سفر آزاد',
+        best: best.saturn,
+        cats: ['3d'],
+      },
+      {
+        id: 'blackhole',
+        href: '#/blackhole',
+        title: 'لبهٔ افق',
+        subtitle: 'شبیه‌سازی سیاه‌چاله و مأموریت کاوشگر مداری',
+        preview: <BlackholePreview />,
+        duration: '۳ تا ۶ دقیقه',
+        levels: '۱۶ بستهٔ داده',
+        best: best.blackhole,
+        cats: ['3d'],
+      },
+      {
         id: 'aliens',
         href: '#/aliens',
         title: 'نبرد بیگانگان',
@@ -286,13 +266,24 @@ export default function Landing() {
         best: best.aliens,
         cats: ['3d'],
       },
+      {
+        id: 'defense',
+        href: '#/defense',
+        title: 'سپر زمین',
+        subtitle: 'نبرد دفاعی سه‌بعدی در مدار زمین: برج‌های لیزری، ریل جنبشی، موشک پلاسما و تلهٔ گرانشی در برابر ۱۲ موج سیارک و دنباله‌دار',
+        preview: <DefensePreview />,
+        duration: '۸ تا ۱۵ دقیقه',
+        levels: '۱۲ موج + ۴ برج + ارتقا',
+        best: best.defense,
+        cats: ['3d'],
+        isNew: true,
+      },
     ];
-    return { primary: primaryList, more: moreList };
+    return list.map((g, i) => ({ ...g, no: toFa(String(i + 1).padStart(2, '0')) }));
   }, [best]);
 
   const filterFn = (g) => filter === 'all' || g.cats.includes(filter);
-  const filteredPrimary = primary.filter(filterFn);
-  const filteredMore = more.filter(filterFn);
+  const filteredGames = games.filter(filterFn);
 
   const renderCard = (g) => (
     <a key={g.id} href={g.href} className="game-card" aria-label={`${g.title} — ${g.subtitle}`}>
@@ -356,7 +347,7 @@ export default function Landing() {
           >
             <GithubIcon size={16} />
           </a>
-          <a className="l-btn l-btn--primary l-btn--sm" href="#/workshop">
+          <a className="l-btn l-btn--primary l-btn--sm" href="#/solar">
             شروع کاوش
           </a>
         </div>
@@ -374,13 +365,14 @@ export default function Landing() {
             </h1>
             <div className="hero__lead">
               <p>
-                نوزده بازی تعاملی برای شناختن آسمان؛ از کارگاه منظومهٔ شمسی و گرفتگی‌های ماه و خورشید تا هلال ماه،
-                زندگی ستاره‌ها، شفق‌های قطبی، گذر سیارات و لبهٔ سیاه‌چاله.
+                بیست بازی تعاملی برای شناختن آسمان؛ از کارآگاه منظومه و ساختار اجرام منظومهٔ شمسی و انواع حرکت زمین
+                در فضا تا گرفتگی‌های ماه و خورشید، هلال ماه، زندگی ستاره‌ها، شفق‌های قطبی، گذر سیارات، سپر زمین و
+                لبهٔ سیاه‌چاله.
               </p>
               <p>صحنه را بچرخان، اهرم‌ها را جابه‌جا کن و بدون نصب و ثبت‌نام شروع کن.</p>
             </div>
             <div className="hero__cta">
-              <a className="l-btn l-btn--primary l-btn--lg" href="#/workshop">
+              <a className="l-btn l-btn--primary l-btn--lg" href="#/solar">
                 شروع کاوش
               </a>
               <a className="l-btn l-btn--quiet l-btn--lg" href="#games" onClick={scrollTo('games')}>
@@ -397,7 +389,7 @@ export default function Landing() {
         {/* ================= نوار آمار ================= */}
         <section className="stats-strip" aria-label="آمار رصدخانه">
           <div className="stat-item">
-            <span className="stat-item__num">۱۹</span>
+            <span className="stat-item__num">۲۰</span>
             <span className="stat-item__lbl">بازی تعاملی</span>
           </div>
           <div className="stat-item">
@@ -405,7 +397,7 @@ export default function Landing() {
             <span className="stat-item__lbl">موضوع نجومی</span>
           </div>
           <div className="stat-item">
-            <span className="stat-item__num">۱۲</span>
+            <span className="stat-item__num">۱۹</span>
             <span className="stat-item__lbl">صحنهٔ سه‌بعدی <bdi>WebGL</bdi></span>
           </div>
           <div className="stat-item">
@@ -440,25 +432,8 @@ export default function Landing() {
           </div>
 
           <div className="games-grid games-grid--rows">
-            {filteredPrimary.map(renderCard)}
+            {filteredGames.map(renderCard)}
           </div>
-
-          {filteredMore.length > 0 && (
-            <>
-              <div className="section-head games-more-head">
-                <div className="section-head__text">
-                  <span className="eyebrow">تازه‌ها و بازی‌های بیشتر</span>
-                  <h2 className="section-title section-title--sm">بازی‌های تازه و دیگر گوشه‌های آسمان</h2>
-                  <p className="section-lead">
-                    پنج بازی تازه برای شناخت زمین، هلال ماه، زندگی ستاره‌ها، شفق‌های قطبی و گذر سیارات؛ به‌همراه کارآگاه منظومه و نبرد بیگانگان.
-                  </p>
-                </div>
-              </div>
-              <div className="games-grid games-grid--rows">
-                {filteredMore.map(renderCard)}
-              </div>
-            </>
-          )}
         </section>
 
         {/* ================= چطور بازی کنیم ================= */}
@@ -474,8 +449,8 @@ export default function Landing() {
               <span className="how-card__num">۰۱</span>
               <h3>بازی‌ات را انتخاب کن</h3>
               <p>
-                از گرفتگی‌ها و صورت‌های فلکی تا منظومهٔ شمسی و سیاه‌چاله؛ هر بازی یک موضوع را با تصویر و تعامل نشان
-                می‌دهد.
+                از گرفتگی‌ها و صورت‌های فلکی تا منظومهٔ شمسی، حرکت زمین در فضا، سپر زمین و سیاه‌چاله؛ هر بازی یک موضوع
+                را با تصویر و تعامل نشان می‌دهد.
               </p>
             </article>
             <article className="how-card">
@@ -491,7 +466,7 @@ export default function Landing() {
           </div>
           <div className="learn-note">
             <p>
-              <strong>مناسب کلاس و خانه:</strong> هر نوزده بازی بدون نصب و بدون اینترنت اضافه اجرا می‌شوند، داده‌ای جمع
+              <strong>مناسب کلاس و خانه:</strong> هر بیست بازی بدون نصب و بدون اینترنت اضافه اجرا می‌شوند، داده‌ای جمع
               نمی‌کنند و رکوردها فقط روی همین دستگاه می‌مانند.
             </p>
           </div>

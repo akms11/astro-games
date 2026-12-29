@@ -263,7 +263,7 @@ export function MoonPreview() {
   );
 }
 
-/* ---------- پیش‌نمایش ۵: خط‌نگار صورفلکی آسمان ---------- */
+/* ---------- پیش‌نمایش ۵: خط‌نگار آسمان ---------- */
 
 export function ConstellationPreview() {
   const pts = [[70, 116], [96, 92], [128, 96], [150, 70], [182, 78], [196, 52], [232, 60], [254, 92], [284, 84]];
@@ -1021,7 +1021,7 @@ export function EclipsePreview() {
   );
 }
 
-/* ---------- پیش‌نمایش کارگاه منظومه شمسی ---------- */
+/* ---------- پیش‌نمایش ساختار اجرام منظومه شمسی ---------- */
 export function WorkshopPreview() {
   const layers = [
     { r: 50, c: '#ffd166' },
@@ -1082,51 +1082,74 @@ export function WorkshopPreview() {
   );
 }
 
-/* ---------- پیش‌نمایش چرخش و گردش زمین ---------- */
+/* ---------- پیش‌نمایش انواع حرکت سیاره زمین در فضا ---------- */
 export function EarthMotionPreview() {
   return (
     <svg className="pv-svg" viewBox="0 0 360 184" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
-        <linearGradient id="emp-bg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#050a22" />
-          <stop offset="60%" stopColor="#0c1c48" />
-          <stop offset="100%" stopColor="#17305f" />
-        </linearGradient>
+        <radialGradient id="emp-bg" cx="50%" cy="42%" r="82%">
+          <stop offset="0%" stopColor="#0f1e4c" />
+          <stop offset="62%" stopColor="#060b22" />
+          <stop offset="100%" stopColor="#03050e" />
+        </radialGradient>
+        <radialGradient id="emp-earth" cx="34%" cy="28%" r="80%">
+          <stop offset="0%" stopColor="#d6f0ff" />
+          <stop offset="32%" stopColor="#3d97e8" />
+          <stop offset="70%" stopColor="#14458e" />
+          <stop offset="100%" stopColor="#05142c" />
+        </radialGradient>
+        <radialGradient id="emp-sun" cx="38%" cy="34%" r="72%">
+          <stop offset="0%" stopColor="#fffbe6" />
+          <stop offset="52%" stopColor="#ffd166" />
+          <stop offset="100%" stopColor="#e07a22" />
+        </radialGradient>
         <radialGradient id="emp-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="rgba(255,236,170,.85)" />
-          <stop offset="55%" stopColor="rgba(255,200,110,.25)" />
-          <stop offset="100%" stopColor="rgba(255,200,110,0)" />
+          <stop offset="0%" stopColor="rgba(255,200,100,.6)" />
+          <stop offset="56%" stopColor="rgba(255,190,90,.2)" />
+          <stop offset="100%" stopColor="rgba(255,190,90,0)" />
+        </radialGradient>
+        <radialGradient id="emp-atmo" cx="50%" cy="50%" r="50%">
+          <stop offset="66%" stopColor="rgba(79,155,255,0)" />
+          <stop offset="82%" stopColor="rgba(79,155,255,.4)" />
+          <stop offset="100%" stopColor="rgba(79,155,255,0)" />
         </radialGradient>
       </defs>
       <rect width="360" height="184" fill="url(#emp-bg)" />
-      {[[24, 28, 1], [66, 18, 0.8], [124, 34, 0.9], [178, 22, 0.7], [242, 42, 0.9], [304, 26, 1], [336, 78, 0.8], [28, 86, 0.7], [300, 116, 0.8]].map(([x, y, r], i) => (
+      {[[24, 26, 1], [66, 142, 0.8], [112, 20, 0.8], [232, 24, 0.9], [318, 22, 1], [338, 112, 0.8], [28, 82, 0.7], [206, 154, 0.8]].map(([x, y, r], i) => (
         <circle key={i} cx={x} cy={y} r={r} fill="#dfe8ff" className="pv-tw" style={{ animationDelay: `${i * 0.3}s` }} />
       ))}
-      {/* خانه و دودکش */}
-      <g>
-        <path d="M112 172 Q 160 152 210 164 Q 262 174 312 158 L 360 166 L 360 184 L 0 184 L 0 168 Q 60 160 112 172 Z" fill="#040812" />
-        <rect x="86" y="104" width="88" height="60" fill="#111c3c" stroke="rgba(150,178,255,.35)" strokeWidth="1.2" />
-        <path d="M78 104 L 130 68 L 182 104 Z" fill="#0a1330" stroke="rgba(150,178,255,.35)" strokeWidth="1.2" />
-        <rect x="124" y="62" width="12" height="30" fill="#1a2850" stroke="rgba(150,178,255,.35)" strokeWidth="1" />
-        <rect x="100" y="120" width="20" height="22" fill="#ffd166" opacity="0.9" />
-        <rect x="140" y="120" width="20" height="22" fill="#ffb347" opacity="0.85" />
+      {/* مدار زمین دور خورشید */}
+      <ellipse cx="206" cy="116" rx="142" ry="48" fill="none" stroke="rgba(255,209,102,.3)" strokeWidth="1.1" strokeDasharray="5 7" transform="rotate(-7 206 116)" />
+      {/* خورشید */}
+      <circle cx="318" cy="140" r="46" fill="url(#emp-glow)" />
+      <circle cx="318" cy="140" r="14" fill="url(#emp-sun)" />
+      <circle cx="318" cy="140" r="14" fill="none" stroke="rgba(255,236,190,.55)" strokeWidth="1" />
+      {/* زمین واقع‌گرایانه با محور کج و حلقهٔ استوا */}
+      <g transform="rotate(-23.4 146 92)">
+        <line x1="146" y1="28" x2="146" y2="156" stroke="#ffd166" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="146" cy="28" r="3.4" fill="#ffd166" />
+        <circle cx="146" cy="156" r="3.4" fill="#ffd166" />
+        <ellipse cx="146" cy="92" rx="60" ry="17" fill="none" stroke="rgba(111,214,255,.55)" strokeWidth="1.5" strokeDasharray="6 5" className="pv-pulse-slow" />
       </g>
-      {/* ستاره بالای دودکش */}
-      <line x1="130" y1="62" x2="130" y2="24" stroke="rgba(255,209,102,.6)" strokeDasharray="3 4" strokeWidth="1.2" />
-      <circle cx="130" cy="26" r="28" fill="url(#emp-glow)" className="pv-pulse-slow" />
-      <circle cx="130" cy="26" r="4" fill="#fff8de" />
-      <path d="M118 26 H142 M130 14 V38" stroke="#fff0b8" strokeWidth="1.6" />
-      {/* مدار و خورشید کوچک در سمت راست */}
-      <g transform="translate(288 98)">
-        <ellipse rx="44" ry="22" fill="none" stroke="rgba(255,209,102,.35)" strokeWidth="1" strokeDasharray="4 5" />
-        <circle r="13" fill="rgba(255,190,90,.25)" className="pv-pulse" />
-        <circle r="9" fill="#ffd166" />
-        <circle cx="0" cy="-44" r="4.5" fill="#6fd6ff" />
-        <line x1="0" y1="44" x2="0" y2="-44" stroke="rgba(111,214,255,.25)" strokeWidth="1" />
+      <circle cx="146" cy="92" r="64" fill="url(#emp-atmo)" />
+      <circle cx="146" cy="92" r="45" fill="url(#emp-earth)" />
+      <path d="M118 82 Q 132 70 148 78 Q 158 86 150 96 Q 136 104 124 96 Q 114 88 118 82 Z" fill="rgba(95,210,150,.72)" />
+      <path d="M158 100 Q 170 96 176 106 Q 172 118 160 120 Q 150 110 158 100 Z" fill="rgba(95,210,150,.6)" />
+      <path d="M120 100 Q 142 110 164 96 Q 180 88 188 98" fill="none" stroke="rgba(240,250,255,.45)" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="146" cy="92" r="45" fill="none" stroke="rgba(191,233,255,.5)" strokeWidth="1.1" />
+      {/* کهکشان راه شیری برای حرکت کهکشانی */}
+      <g transform="translate(58 46)" opacity="0.9">
+        <ellipse rx="30" ry="11" fill="none" stroke="rgba(167,139,250,.5)" strokeWidth="1.2" transform="rotate(-20)" />
+        <ellipse rx="18" ry="6.5" fill="none" stroke="rgba(159,216,255,.55)" strokeWidth="1.1" transform="rotate(-20)" />
+        <circle r="5" fill="rgba(255,236,190,.9)" className="pv-pulse" />
+        <circle cx="20" cy="-7" r="2.6" fill="#9fe6ff" />
       </g>
+      {/* برچسب‌ها */}
       <g fontFamily="var(--font-body)" fontWeight="700">
-        <rect x="16" y="14" width="86" height="20" rx="10" fill="rgba(6,10,26,.72)" stroke="rgba(255,209,102,.4)" />
-        <text x="59" y="28" textAnchor="middle" fontSize="10" fill="#ffe2a0">۲۲:۰۸ ← ۲۲:۰۴</text>
+        <rect x="34" y="14" width="114" height="21" rx="10" fill="rgba(6,10,26,.74)" stroke="rgba(255,209,102,.45)" />
+        <text x="91" y="29" textAnchor="middle" fontSize="10" fill="#ffe2a0">شش حرکت در فضا</text>
+        <rect x="222" y="14" width="94" height="21" rx="10" fill="rgba(6,10,26,.74)" stroke="rgba(111,214,255,.4)" />
+        <text x="269" y="29" textAnchor="middle" fontSize="10" fill="#bfe9ff">محور ۲۳٫۴۴°</text>
       </g>
     </svg>
   );
@@ -1324,6 +1347,92 @@ export function TransitPreview() {
         <text x="69" y="29" textAnchor="middle" fontSize="10" fill="#ffe2a0">گذر از مقابل خورشید</text>
         <rect x="254" y="152" width="90" height="20" rx="10" fill="rgba(6,10,26,.72)" stroke="rgba(111,214,255,.4)" />
         <text x="299" y="166" textAnchor="middle" fontSize="9.5" fill="#bfe9ff">بعدی: ۱۴۱۱</text>
+      </g>
+    </svg>
+  );
+}
+
+/* ---------- پیش‌نمایش سپر زمین (بازی دفاعی مداری) ---------- */
+export function DefensePreview() {
+  return (
+    <svg className="pv-svg" viewBox="0 0 360 184" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="dfp-bg" cx="50%" cy="46%" r="78%">
+          <stop offset="0%" stopColor="#101c48" />
+          <stop offset="62%" stopColor="#060b20" />
+          <stop offset="100%" stopColor="#03050e" />
+        </radialGradient>
+        <radialGradient id="dfp-earth" cx="34%" cy="30%" r="78%">
+          <stop offset="0%" stopColor="#bfe9ff" />
+          <stop offset="34%" stopColor="#3d97e8" />
+          <stop offset="72%" stopColor="#164a96" />
+          <stop offset="100%" stopColor="#06152e" />
+        </radialGradient>
+        <radialGradient id="dfp-atmo" cx="50%" cy="50%" r="50%">
+          <stop offset="62%" stopColor="rgba(79,155,255,0)" />
+          <stop offset="80%" stopColor="rgba(79,155,255,.38)" />
+          <stop offset="100%" stopColor="rgba(79,155,255,0)" />
+        </radialGradient>
+        <radialGradient id="dfp-rock" cx="35%" cy="30%" r="75%">
+          <stop offset="0%" stopColor="#f4d9b4" />
+          <stop offset="55%" stopColor="#b08b62" />
+          <stop offset="100%" stopColor="#4c3520" />
+        </radialGradient>
+      </defs>
+      <rect width="360" height="184" fill="url(#dfp-bg)" />
+      {[[24, 26, 1], [62, 140, 0.8], [310, 22, 0.9], [334, 132, 0.9], [40, 82, 0.8], [322, 82, 0.7], [120, 20, 0.7], [252, 166, 0.8]].map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill="#e6eeff" className="pv-tw" style={{ animationDelay: `${i * 0.3}s` }} />
+      ))}
+      {/* مدار سکوها */}
+      <ellipse cx="180" cy="96" rx="118" ry="50" fill="none" stroke="rgba(111,214,255,.24)" strokeWidth="1.4" strokeDasharray="3 6" />
+      <ellipse cx="180" cy="96" rx="86" ry="36" fill="none" stroke="rgba(111,214,255,.18)" strokeWidth="1" />
+      {/* سپر انرژی */}
+      <circle cx="180" cy="96" r="54" fill="none" stroke="rgba(111,214,255,.32)" strokeWidth="1.4" strokeDasharray="7 5" className="pv-pulse-slow" />
+      {/* زمین */}
+      <circle cx="180" cy="96" r="65" fill="url(#dfp-atmo)" />
+      <circle cx="180" cy="96" r="34" fill="url(#dfp-earth)" />
+      <path d="M158 84 Q 170 74 184 82 Q 194 88 188 97 Q 176 104 164 98 Q 154 92 158 84 Z" fill="rgba(95,210,150,.72)" />
+      <path d="M194 102 Q 204 98 210 106 Q 208 118 196 120 Q 188 112 194 102 Z" fill="rgba(95,210,150,.6)" />
+      <path d="M160 100 Q 178 108 194 98 Q 206 92 212 100" fill="none" stroke="rgba(240,250,255,.42)" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="180" cy="96" r="34" fill="none" stroke="rgba(191,233,255,.5)" strokeWidth="1.1" />
+      {/* سکوها و برج‌ها */}
+      {[
+        [78, 76, '#6fd6ff'], [112, 132, '#ffd166'], [262, 64, '#a78bfa'], [286, 122, '#6fd6ff'], [190, 40, '#ff8a6b'],
+      ].map(([x, y, c], i) => (
+        <g key={i} transform={`translate(${x} ${y})`}>
+          <line x1="0" y1="0" x2={180 - x} y2={96 - y} stroke={c} strokeWidth="1.1" strokeDasharray="3 4" opacity="0.26" />
+          <circle r="7.5" fill="rgba(6,10,26,.78)" stroke={c} strokeWidth="1.3" />
+          <circle r="3.4" fill={c} className="pv-pulse" style={{ animationDelay: `${i * 0.4}s` }} />
+        </g>
+      ))}
+      {/* پرتو لیزر به سیارک */}
+      <line x1="78" y1="76" x2="128" y2="48" stroke="#6fd6ff" strokeWidth="2.2" strokeLinecap="round" opacity="0.85" />
+      <line x1="78" y1="76" x2="128" y2="48" stroke="#dff6ff" strokeWidth="0.9" strokeLinecap="round" />
+      <circle cx="128" cy="48" r="10" fill="rgba(111,214,255,.28)" className="pv-pulse" />
+      {/* سیارک‌ها و دنباله‌دار */}
+      <g>
+        <path d="M132 42 L 152 30 L 158 46 Z" fill="rgba(255,180,120,.22)" />
+        <circle cx="128" cy="48" r="10.5" fill="url(#dfp-rock)" stroke="rgba(255,220,180,.45)" strokeWidth="1" />
+        <circle cx="125" cy="45" r="2.2" fill="rgba(60,40,24,.6)" /><circle cx="132" cy="51" r="1.6" fill="rgba(60,40,24,.5)" />
+      </g>
+      <g>
+        <path d="M300 38 L 332 26 L 326 44 Z" fill="rgba(159,230,255,.3)" />
+        <circle cx="298" cy="40" r="6.5" fill="#9fe6ff" stroke="rgba(220,246,255,.7)" strokeWidth="1" />
+      </g>
+      <g>
+        <path d="M58 146 L 86 158 L 72 164 Z" fill="rgba(255,180,120,.2)" />
+        <circle cx="60" cy="146" r="7.5" fill="url(#dfp-rock)" stroke="rgba(255,220,180,.4)" strokeWidth="1" />
+      </g>
+      <circle cx="324" cy="150" r="10" fill="url(#dfp-rock)" stroke="rgba(255,220,180,.4)" strokeWidth="1" />
+      <circle cx="324" cy="150" r="17" fill="rgba(255,140,107,.22)" className="pv-pulse-slow" />
+      {/* برچسب‌ها */}
+      <g fontFamily="var(--font-body)" fontWeight="700">
+        <rect x="34" y="14" width="96" height="21" rx="10" fill="rgba(6,10,26,.74)" stroke="rgba(255,209,102,.45)" />
+        <text x="82" y="29" textAnchor="middle" fontSize="10" fill="#ffe2a0">موج ۴ از ۱۲</text>
+        <rect x="34" y="150" width="92" height="21" rx="10" fill="rgba(6,10,26,.74)" stroke="rgba(111,214,255,.4)" />
+        <text x="80" y="165" textAnchor="middle" fontSize="10" fill="#bfe9ff">اعتبار: ۳۲۰</text>
+        <rect x="222" y="14" width="96" height="21" rx="10" fill="rgba(6,10,26,.74)" stroke="rgba(95,227,168,.45)" />
+        <text x="270" y="29" textAnchor="middle" fontSize="10" fill="#9af0cf">جان زمین: ۱۴</text>
       </g>
     </svg>
   );

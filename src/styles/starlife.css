@@ -96,7 +96,7 @@
   direction: ltr;
 }
 
-.star-sun-badge {
+.lab-overlay-badge.star-sun-badge {
   top: auto;
   bottom: 10px;
   border-color: rgba(255, 209, 102, 0.55);
@@ -104,7 +104,7 @@
   color: #ffe2a0;
 }
 
-.star-play-badge {
+.lab-overlay-badge.star-play-badge {
   top: auto;
   bottom: 10px;
   inset-inline-start: auto;

@@ -51,9 +51,9 @@ const LENGTHS = [
 function ConstStartModal({ diff, setDiff, length, setLength, onStart, onExit }) {
   const best = getBest('constellation', `${diff}:${length}`);
   return (
-    <Modal label="شروع بازی خط‌نگار صورفلکی آسمان" hideClose wide>
+    <Modal label="شروع بازی خط‌نگار آسمان" hideClose wide>
       <div className="modal-icon"><PenLine size={24} /></div>
-      <h2 className="modal-title">خط‌نگار صورفلکی آسمان</h2>
+      <h2 className="modal-title">خط‌نگار آسمان</h2>
       <p className="modal-sub">
         هر صورت فلکی از ستاره‌هایی ساخته شده که با خط‌های خیالی به هم وصل می‌شوند. نام صورت فلکی و
         یک نشانه از آن را می‌بینیم؛ تو ستاره‌ها را مثل یک اخترشناس واقعی به هم وصل کن تا نقشش کامل شود.
@@ -139,7 +139,7 @@ function ConstHelpModal({ onClose }) {
   return (
     <Modal label="راهنمای بازی" onClose={onClose} wide>
       <div className="modal-icon"><BookOpen size={24} /></div>
-      <h2 className="modal-title">راهنمای خط‌نگار صورفلکی آسمان</h2>
+      <h2 className="modal-title">راهنمای خط‌نگار آسمان</h2>
       <p className="modal-sub">
         صورت‌های فلکی الگوهایی از ستاره‌ها هستند که انسان‌ها از هزاران سال پیش در آسمان به هم وصل کرده‌اند
         تا راهنمای مسیریابی و تقویم کشاورزی‌شان باشد. موقعیت ستاره‌ها در این بازی بر پایهٔ مختصات واقعی
@@ -520,7 +520,7 @@ export default function ConstellationGame({ onExit }) {
   return (
     <div className="app-root constellation-root">
       <TopBar
-        title="خط‌نگار صورفلکی آسمان"
+        title="خط‌نگار آسمان"
         icon={<Telescope size={20} />}
         onExit={onExit}
         actions={

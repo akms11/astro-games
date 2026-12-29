@@ -1,4 +1,6 @@
 // داده‌ها و محاسبات نجومی بازی «رصد هلال ماه نو»
+
+import { toFa } from '../../utils/format.js';
 // موقعیت خورشید و ماه با فرمول‌های استاندارد نجومی (مئوس/شلیتر) محاسبه می‌شود؛
 // زمان‌ها به وقت رسمی ایران (UTC+۳:۳۰) و برای عرض/طول جغرافیایی هر شهر است.
 // این داده‌ها برای آموزش و برآورد رصد هستند، نه فتوا یا اعلام رسمی آغاز ماه.
@@ -634,10 +636,10 @@ export function buildCrescentQuiz() {
     const d = res.data;
     return {
       id: `crescent-${idx + 1}`,
-      q: `در ${res.fa} ${s.hy} قمری، شامگاه ${res.evening.label} در ${res.city.fa}، هلال ماه نو چه وضعیتی دارد؟ (فرصت رصد ≈ ${Math.max(0, Math.round(d.lagMin ?? 0))} دقیقه، جدایی ≈ ${d.arclDeg.toFixed(1)}°)`,
+      q: `در ${res.fa} ${s.hy} قمری، شامگاه ${res.evening.label} در ${res.city.fa}، هلال ماه نو چه وضعیتی دارد؟ (فرصت رصد ≈ ${toFa(Math.max(0, Math.round(d.lagMin ?? 0)))} دقیقه، جدایی ≈ ${toFa(d.arclDeg.toFixed(1))}°)`,
       options: VISIBILITY_LEVELS.map((v) => v.fa),
       answer,
-      explain: `جدایی زاویه‌ای ${d.arclDeg.toFixed(1)}°، اختلاف ارتفاع ${d.arcvDeg.toFixed(1)}°، فرصت رصد ${d.lagMin != null ? Math.max(0, Math.round(d.lagMin)) : '—'} دقیقه و سن هلال ${Math.round(d.ageHours)} ساعت → برآورد: ${VISIBILITY_BY_ID[d.level].fa}. ${VISIBILITY_BY_ID[d.level].desc}`,
+      explain: `جدایی زاویه‌ای ${toFa(d.arclDeg.toFixed(1))}°، اختلاف ارتفاع ${toFa(d.arcvDeg.toFixed(1))}°، فرصت رصد ${d.lagMin != null ? toFa(Math.max(0, Math.round(d.lagMin))) : '—'} دقیقه و سن هلال ${toFa(Math.round(d.ageHours))} ساعت → برآورد: ${VISIBILITY_BY_ID[d.level].fa}. ${VISIBILITY_BY_ID[d.level].desc}`,
     };
   });
 }

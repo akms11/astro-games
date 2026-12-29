@@ -112,5 +112,6 @@ export function getAllBest() {
     starlife: getBest('starlife', 'default'),
     aurora: getBest('aurora', 'default'),
     transit: getBest('transit', 'default'),
+    defense: getBest('defense', 'default'),
   };
 }

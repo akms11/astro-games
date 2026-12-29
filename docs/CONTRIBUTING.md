@@ -16,12 +16,13 @@ npm test          # آزمون‌های واحد Node (tests/*.test.js)
 
 ## ساختار کد
 
-- `src/App.jsx` — مسیریابی هش نوزده بازی (`#/workshop`، `#/skydome`، `#/eclipse`، `#/moon`، `#/navigation`، `#/geocentric`، `#/zodiac`، `#/constellation`، `#/meteor`، `#/rover`، `#/saturn`، `#/blackhole`، `#/earthmotion`، `#/crescent`، `#/starlife`، `#/aurora`، `#/transit`، `#/solar`، `#/aliens`) و بارگذاری تنبل با `React.lazy`. عنوان صفحه با تغییر مسیر عوض می‌شود.
+- `src/App.jsx` — مسیریابی هش بیست بازی (`#/solar`، `#/earthmotion`، `#/workshop`، `#/eclipse`، `#/moon`، `#/skydome`، `#/navigation`، `#/constellation`، `#/meteor`، `#/rover`، `#/crescent`، `#/aurora`، `#/transit`، `#/geocentric`، `#/zodiac`، `#/starlife`، `#/saturn`، `#/blackhole`، `#/aliens`، `#/defense`) و بارگذاری تنبل با `React.lazy`. عنوان صفحه با تغییر مسیر عوض می‌شود.
 - `src/landing/` — صفحهٔ اصلی، آسمان پویا (`SkyBackdrop.jsx`) و پیش‌نمایش‌های SVG و اوریِری (`previews.jsx`).
 - `src/engine/` — زیرساخت مشترک بازی‌ها:
   - `three.js` — ساخت رندرر، کامپوزر بلوم (`EffectComposer` + `UnrealBloomPass` + `OutputPass`)، شیدرهای خورشید/زمین/ابر/جو، ستاره‌ها و کهکشان.
   - `textures.js` — تولید رویه‌ای بافت‌ها روی Canvas (زمین، ماه، سیارات، حلقه‌ها، درخشش‌ها).
   - `orbit.js` — کنترلر دوربین مداری با گردی نرم، اینرسی و زوم چرخ/دو انگشتی.
+  - `lab3d.js` — ابزار مشترک صحنه‌های سه‌بعدی آزمایشگاهی (برچسب Sprite، هاله، ستاره، کهکشان مارپیچی، آزادسازی زیردرخت).
   - `audio.js` — سنتز افکت‌های صوتی با Web Audio API.
 - `src/games/<game>/` — هر بازی: کامپوننت اصلی `*Game.jsx`، صحنه (`*Scene.js` یا `StarCanvas.js`) و دادهٔ همان بازی (`*Data.js`). صورت‌های فلکی با مختصات واقعی در `src/games/meteor/meteorData.js` نگهداری می‌شوند و بازی خط‌نگار از همان استفاده می‌کند.
 - `src/styles/` — `tokens.css` (متغیرهای طراحی)، `base.css`، `ui.css` و یک فایل برای هر بازی. همه در `src/main.jsx` وارد می‌شوند.

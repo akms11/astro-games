@@ -8,6 +8,7 @@ import {
   Magnet,
   Pause,
   Play,
+  RotateCcw,
   Shield,
   Sparkles,
   Star,
@@ -31,467 +32,9 @@ import {
 import { sounds, setMuted } from '../../engine/audio.js';
 import { getMutedPref, setMutedPref } from '../../utils/storage.js';
 import { toFa } from '../../utils/format.js';
-import { clamp } from '../../utils/math.js';
-import { mulberry32 } from '../../utils/noise.js';
 import { IconButton, Modal, StatChip, Toast, TopBar } from '../../components/ui.jsx';
 import MiniQuiz from '../../components/MiniQuiz.jsx';
-
-/* ============================================================
-   صحنهٔ سفر ذره: خورشید → باد خورشیدی → مگنتوسفر → وان‌آلن → شفق
-============================================================ */
-function AuroraCanvas({ stepId, activity, magOn, beltsOn, playing }) {
-  const canvasRef = useRef(null);
-  const wrapRef = useRef(null);
-  const stateRef = useRef({ stepId, activity, magOn, beltsOn, playing });
-  stateRef.current = { stepId, activity, magOn, beltsOn, playing };
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const wrap = wrapRef.current;
-    if (!canvas || !wrap) return undefined;
-    const ctx = canvas.getContext('2d');
-    let w = 0;
-    let h = 0;
-    let raf = 0;
-    let disposed = false;
-    let last = performance.now();
-    const rand = mulberry32(8080);
-    const stars = Array.from({ length: 110 }, () => ({
-      x: rand(),
-      y: rand(),
-      r: 0.5 + rand() * 1.3,
-      a: 0.25 + rand() * 0.5,
-      ph: rand() * 6.28,
-    }));
-    const particles = [];
-    let spawnAcc = 0;
-    let flareT = 0;
-    let cmePhase = 0;
-    let auroraEnergy = 0.25;
-    let simTime = 0;
-
-    const resize = () => {
-      const rect = wrap.getBoundingClientRect();
-      w = Math.max(1, Math.round(rect.width));
-      h = Math.max(1, Math.round(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    const drawPill = (text, x, y, color = '#cfe0ff', align = 'center') => {
-      ctx.font = '700 10.5px Vazirmatn, Tahoma, sans-serif';
-      ctx.direction = 'rtl';
-      ctx.textAlign = 'center';
-      const tw = ctx.measureText(text).width + 12;
-      const px = align === 'center' ? clamp(x - tw / 2, 4, w - tw - 4) : clamp(x, 4, w - tw - 4);
-      const py = clamp(y, 4, h - 20);
-      ctx.fillStyle = 'rgba(6,10,26,0.7)';
-      ctx.fillRect(px, py, tw, 17);
-      ctx.strokeStyle = 'rgba(150,178,255,0.18)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(px, py, tw, 17);
-      ctx.fillStyle = color;
-      ctx.fillText(text, px + tw / 2, py + 12.5);
-    };
-
-    const draw = (now) => {
-      if (disposed) return;
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      const st = stateRef.current;
-      const act = ACTIVITY_BY_ID[st.activity] || ACTIVITY_BY_ID.active;
-      if (st.playing) simTime += dt;
-      const t = simTime;
-
-      ctx.clearRect(0, 0, w, h);
-      const compact = w < 560;
-
-      // پس‌زمینه
-      const bg = ctx.createLinearGradient(0, 0, w, h);
-      bg.addColorStop(0, '#050817');
-      bg.addColorStop(0.5, '#070d24');
-      bg.addColorStop(1, '#03050e');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
-      for (const s of stars) {
-        const twk = 0.62 + 0.38 * Math.sin(t * 0.9 + s.ph);
-        ctx.fillStyle = `rgba(214,228,255,${s.a * twk})`;
-        ctx.beginPath();
-        ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      const cy = h * 0.52;
-      const sunX = w * (compact ? 0.14 : 0.13);
-      const earthX = w * (compact ? 0.78 : 0.76);
-      const sunR = clamp(Math.min(w, h) * 0.095, 24, 48);
-      const earthR = clamp(Math.min(w, h) * 0.066, 16, 32);
-      const shieldR = earthR * 4.3;
-      const poleN = { x: earthX, y: cy - earthR * 0.98 };
-      const poleS = { x: earthX, y: cy + earthR * 0.98 };
-
-      /* ---------- میدان مغناطیسی و مگنتوسفر ---------- */
-      if (st.magOn) {
-        // شوک کمانی و مغناطوپاز
-        ctx.save();
-        ctx.strokeStyle = 'rgba(111,214,255,0.34)';
-        ctx.lineWidth = 1.6;
-        ctx.setLineDash([5, 6]);
-        ctx.beginPath();
-        ctx.ellipse(earthX, cy, shieldR * 1.18, shieldR * 1.22, 0, Math.PI * 0.62, Math.PI * 1.38);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.strokeStyle = 'rgba(111,214,255,0.55)';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.ellipse(earthX, cy, shieldR, shieldR, 0, Math.PI * 0.6, Math.PI * 1.4);
-        ctx.stroke();
-        // خطوط میدان دوقطبی: سمت روز فشرده، سمت شب کشیده
-        for (let i = 1; i <= 4; i++) {
-          const k = i / 4;
-          const bulge = shieldR * (0.42 + k * 0.58);
-          const tail = shieldR * (0.9 + k * 1.5);
-          ctx.strokeStyle = `rgba(111,214,255,${0.34 - k * 0.04})`;
-          ctx.lineWidth = 1.2;
-          for (const sign of [-1, 1]) {
-            ctx.beginPath();
-            ctx.moveTo(earthX - earthR * 0.25, cy + sign * earthR * 0.82);
-            ctx.bezierCurveTo(
-              earthX - bulge * 1.55,
-              cy + sign * earthR * 0.9,
-              earthX - bulge * 1.55,
-              cy + sign * earthR * 2.2,
-              earthX - bulge * 0.25,
-              cy + sign * earthR * 1.05
-            );
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(earthX + earthR * 0.25, cy + sign * earthR * 0.82);
-            ctx.bezierCurveTo(
-              earthX + earthR * 0.9,
-              cy + sign * earthR * 1.3,
-              earthX + tail * 0.8,
-              cy + sign * earthR * (1.8 + k * 0.9),
-              Math.min(w + 20, earthX + tail * 1.2),
-              cy + sign * earthR * (1.5 + k * 1.1)
-            );
-            ctx.stroke();
-          }
-        }
-        // برچسب مگنتوسفر
-        if (!compact) drawPill('مغناطیس‌سپهر (مگنتوسفر)', earthX - shieldR * 0.9, cy - shieldR * 0.78, '#9fe0ff');
-        else drawPill('مغناطیس‌سپهر', earthX - shieldR * 0.5, cy - shieldR * 0.92, '#9fe0ff');
-        ctx.restore();
-      } else {
-        // میدان خاموش: هشدار
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255,107,122,0.5)';
-        ctx.setLineDash([4, 6]);
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.ellipse(earthX, cy, shieldR, shieldR, 0, Math.PI * 0.62, Math.PI * 1.38);
-        ctx.stroke();
-        ctx.restore();
-        drawPill('میدان مغناطیسی خاموش است!', earthX - shieldR * 0.85, cy - shieldR * 0.92, '#ffb0b9');
-      }
-
-      /* ---------- کمربندهای وان‌آلن ---------- */
-      if (st.magOn && st.beltsOn) {
-        const belts = [
-          { r: earthR * 1.75, col: 'rgba(255,179,71,0.65)', fill: 'rgba(255,179,71,0.1)', label: '' },
-          { r: earthR * 2.85, col: 'rgba(167,139,250,0.6)', fill: 'rgba(167,139,250,0.08)', label: '' },
-        ];
-        belts.forEach((b, bi) => {
-          ctx.save();
-          ctx.strokeStyle = b.col;
-          ctx.fillStyle = b.fill;
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.ellipse(earthX, cy, b.r * 1.35, b.r * 0.72, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          for (let i = 0; i < 10; i++) {
-            const a = t * (0.7 + bi * 0.25) + i * 0.63;
-            const px = earthX + Math.cos(a) * b.r * 1.35;
-            const py = cy + Math.sin(a) * b.r * 0.72;
-            ctx.fillStyle = bi === 0 ? '#ffd166' : '#c9b8ff';
-            ctx.beginPath();
-            ctx.arc(px, py, 1.8, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-        });
-        if (!compact) drawPill('کمربندهای وان‌آلن', earthX, cy + shieldR * 0.98, '#d3c5ff');
-      }
-
-      /* ---------- خورشید ---------- */
-      const sunHalo = ctx.createRadialGradient(sunX, cy, sunR * 0.5, sunX, cy, sunR * 3.2);
-      sunHalo.addColorStop(0, 'rgba(255,214,120,0.55)');
-      sunHalo.addColorStop(0.45, 'rgba(255,150,60,0.2)');
-      sunHalo.addColorStop(1, 'rgba(255,140,60,0)');
-      ctx.fillStyle = sunHalo;
-      ctx.beginPath();
-      ctx.arc(sunX, cy, sunR * 3.2, 0, Math.PI * 2);
-      ctx.fill();
-      const sunG = ctx.createRadialGradient(sunX - sunR * 0.3, cy - sunR * 0.3, 2, sunX, cy, sunR);
-      sunG.addColorStop(0, '#fffbe8');
-      sunG.addColorStop(0.5, '#ffd166');
-      sunG.addColorStop(1, '#ff8a36');
-      ctx.fillStyle = sunG;
-      ctx.beginPath();
-      ctx.arc(sunX, cy, sunR, 0, Math.PI * 2);
-      ctx.fill();
-      // لکه‌های خورشیدی
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(sunX, cy, sunR * 0.98, 0, Math.PI * 2);
-      ctx.clip();
-      const spotCount = st.activity === 'calm' ? 2 : st.activity === 'active' ? 4 : 6;
-      for (let i = 0; i < spotCount; i++) {
-        const a = i * 1.9 + t * 0.12;
-        const d = sunR * (0.2 + ((i * 0.37) % 0.6));
-        ctx.fillStyle = 'rgba(90,30,5,0.62)';
-        ctx.beginPath();
-        ctx.ellipse(sunX + Math.cos(a) * d, cy + Math.sin(a * 1.4) * d * 0.6, sunR * 0.13, sunR * 0.08, a, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(140,55,10,0.5)';
-        ctx.beginPath();
-        ctx.ellipse(sunX + Math.cos(a) * d, cy + Math.sin(a * 1.4) * d * 0.6, sunR * 0.2, sunR * 0.13, a, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-      // شراره
-      if (st.activity !== 'calm' && t > flareT) {
-        const fk = (t - flareT) / 0.9;
-        if (fk > 1) {
-          flareT = t + (st.activity === 'storm' ? 1.6 : 2.8);
-        } else {
-          ctx.save();
-          ctx.strokeStyle = `rgba(255,240,190,${(1 - fk) * 0.9})`;
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          ctx.arc(sunX, cy, sunR * (1.08 + fk * 0.55), -0.85, -0.2);
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-      drawPill('خورشید', sunX, cy + sunR + 12, '#ffe2a0');
-
-      /* ---------- فوران تاجی (CME) ---------- */
-      if (act.cme && st.playing) {
-        cmePhase = (cmePhase + dt * (st.activity === 'storm' ? 0.16 : 0.1)) % 1;
-        const cx2 = sunX + sunR + (earthX - shieldR * 1.05 - sunX - sunR) * cmePhase;
-        const rad = sunR * (0.6 + cmePhase * 0.9);
-        const cg = ctx.createRadialGradient(cx2, cy, rad * 0.2, cx2, cy, rad);
-        cg.addColorStop(0, 'rgba(255,210,140,0.42)');
-        cg.addColorStop(0.6, 'rgba(255,140,80,0.2)');
-        cg.addColorStop(1, 'rgba(255,140,80,0)');
-        ctx.fillStyle = cg;
-        ctx.beginPath();
-        ctx.arc(cx2, cy, rad, 0, Math.PI * 2);
-        ctx.fill();
-        if (!compact) drawPill('فوران تاجی (CME)', cx2, cy - rad - 12, '#ffbe9c');
-      }
-
-      /* ---------- شفق قطبی ---------- */
-      if (st.magOn) {
-        auroraEnergy += (act.auroraStrength - auroraEnergy) * Math.min(1, dt * 0.8);
-        const strength = clamp(auroraEnergy * (0.65 + 0.35 * Math.sin(t * 2.2)), 0, 1);
-        const drawAurora = (pole, dir) => {
-          // dir = -1 قطب شمال (بالا)، +1 قطب جنوب (پایین)
-          ctx.save();
-          const layers = [
-            { col: '95,227,168', h: earthR * (1.1 + strength * 0.8), off: 0 },
-            { col: '255,107,122', h: earthR * (0.7 + strength * 0.45), off: earthR * 0.35 },
-            { col: '143,180,255', h: earthR * (0.5 + strength * 0.3), off: earthR * 0.65 },
-          ];
-          layers.forEach((ly, li) => {
-            const g = ctx.createLinearGradient(0, pole.y, 0, pole.y + dir * (earthR + ly.h));
-            g.addColorStop(0, `rgba(${ly.col},${0.7 * strength * (1 - li * 0.15)})`);
-            g.addColorStop(1, `rgba(${ly.col},0)`);
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            const span = earthR * (1.5 + strength * 0.7 + li * 0.25);
-            for (let i = 0; i <= 10; i++) {
-              const k = i / 10;
-              const xx = pole.x - span + k * span * 2;
-              const wave = Math.sin(k * 12 + t * 2.5 + li) * earthR * 0.12;
-              const yy = pole.y + dir * (earthR * 0.15 + ly.off * 0.3 + wave);
-              if (i === 0) ctx.moveTo(xx, yy);
-              else ctx.lineTo(xx, yy);
-            }
-            ctx.lineTo(pole.x + span, pole.y + dir * (earthR + ly.h));
-            ctx.lineTo(pole.x - span, pole.y + dir * (earthR + ly.h));
-            ctx.closePath();
-            ctx.fill();
-          });
-          ctx.restore();
-        };
-        drawAurora(poleN, -1);
-        drawAurora(poleS, 1);
-        if (!compact) drawPill('شفق قطبی', earthX, cy - earthR - earthR * 2.3, '#8ff0c8');
-      }
-
-      /* ---------- زمین ---------- */
-      const eg = ctx.createRadialGradient(earthX - earthR * 0.35, cy - earthR * 0.35, 2, earthX, cy, earthR * 1.1);
-      eg.addColorStop(0, '#bfe9ff');
-      eg.addColorStop(0.45, '#3f9be2');
-      eg.addColorStop(1, '#0c2a54');
-      ctx.fillStyle = eg;
-      ctx.beginPath();
-      ctx.arc(earthX, cy, earthR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(92,196,140,0.75)';
-      ctx.beginPath();
-      ctx.ellipse(earthX - earthR * 0.2, cy - earthR * 0.15, earthR * 0.33, earthR * 0.22, 0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(earthX + earthR * 0.3, cy + earthR * 0.28, earthR * 0.26, earthR * 0.3, -0.4, 0, Math.PI * 2);
-      ctx.fill();
-      // سایهٔ شب (سمت راست)
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(earthX, cy, earthR, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.fillStyle = 'rgba(4,8,22,0.62)';
-      ctx.beginPath();
-      ctx.arc(earthX + earthR * 0.9, cy, earthR * 1.05, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      // جو
-      ctx.strokeStyle = 'rgba(140,210,255,0.55)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(earthX, cy, earthR + 2, 0, Math.PI * 2);
-      ctx.stroke();
-      drawPill('زمین', earthX, cy + earthR + 14, '#bfe9ff');
-
-      /* ---------- ذرات باد خورشیدی ---------- */
-      if (st.playing) {
-        const rate = st.activity === 'calm' ? 9 : st.activity === 'active' ? 17 : 26;
-        spawnAcc += dt * rate;
-        while (spawnAcc >= 1) {
-          spawnAcc -= 1;
-          const spread = (rand() - 0.5) * 2;
-          const toPole = rand() < (st.activity === 'storm' ? 0.55 : 0.42) ? (rand() > 0.5 ? 1 : -1) : 0;
-          const targetY = cy + (toPole ? toPole * (earthR * 1.4 + rand() * earthR * 1.9) : spread * earthR * 3.4);
-          const ang = Math.atan2(targetY - cy, earthX - sunX) + (rand() - 0.5) * 0.06;
-          const speed = 80 + rand() * 60;
-          particles.push({
-            x: sunX + Math.cos(ang) * (sunR + 4),
-            y: cy + Math.sin(ang) * (sunR + 4),
-            vx: Math.cos(ang) * speed,
-            vy: Math.sin(ang) * speed,
-            r: 1.8 + rand() * 1.4,
-            hue: rand() > 0.5 ? '#ffd166' : '#9fd8ff',
-            funnel: toPole,
-            life: 0,
-          });
-        }
-      }
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        const dx = p.x - earthX;
-        const dy = p.y - cy;
-        const dist = Math.hypot(dx, dy);
-        if (st.magOn) {
-          // ذراتی که در قیف قطبی‌اند به سمت قطب هدایت می‌شوند
-          if (p.funnel && dist < shieldR * 1.05) {
-            const pole = p.funnel < 0 ? poleN : poleS;
-            const pdx = pole.x - p.x;
-            const pdy = pole.y - p.y;
-            const pd = Math.hypot(pdx, pdy) || 1;
-            p.vx = (pdx / pd) * 110;
-            p.vy = (pdy / pd) * 110;
-            if (pd < 7) {
-              auroraEnergy = Math.min(1, auroraEnergy + 0.02);
-              particles.splice(i, 1);
-              continue;
-            }
-          } else if (dist < shieldR) {
-            // انحراف از روی مغناطوپاز: ذرات به سمت بالا/پایین سپر رانده می‌شوند
-            const sign = dy >= 0 ? 1 : -1;
-            const push = (1 - dist / shieldR) * 220 * dt;
-            p.vy += sign * push;
-            p.vx *= 1 - dt * 0.5;
-          }
-        }
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.life += dt;
-        // برخورد با زمین وقتی میدان خاموش است
-        if (dist < earthR) {
-          particles.splice(i, 1);
-          continue;
-        }
-        if (p.x > w + 20 || p.y < -20 || p.y > h + 20 || p.life > 9) {
-          particles.splice(i, 1);
-          continue;
-        }
-        ctx.fillStyle = p.hue;
-        ctx.globalAlpha = 0.85;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 0.25;
-        ctx.beginPath();
-        ctx.arc(p.x - p.vx * 0.025, p.y - p.vy * 0.025, p.r * 1.1, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-      if (!compact) drawPill('باد خورشیدی', (sunX + earthX) * 0.5, cy + shieldR * 0.75, '#ffd166');
-
-      /* ---------- نشانگر مرحلهٔ انتخاب‌شده ---------- */
-      const markerPos = {
-        sunspots: { x: sunX, y: cy, r: sunR * 1.35 },
-        flare: { x: sunX, y: cy, r: sunR * 1.7 },
-        solarwind: { x: (sunX + earthX) * 0.5, y: cy, r: Math.min(60, w * 0.09) },
-        magnetosphere: { x: earthX - shieldR * 0.55, y: cy, r: shieldR * 0.72 },
-        vanallen: { x: earthX, y: cy, r: earthR * 3.2 },
-        aurora: { x: earthX, y: cy - earthR * 1.4, r: earthR * 1.6 },
-      }[st.stepId];
-      if (markerPos) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255,209,102,0.65)';
-        ctx.lineWidth = 1.6;
-        ctx.setLineDash([4, 5]);
-        ctx.beginPath();
-        ctx.ellipse(markerPos.x, markerPos.y, markerPos.r * (1 + 0.03 * Math.sin(t * 4)), markerPos.r * 0.82, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // نوار وضعیت پایین
-      ctx.font = '600 10.5px Vazirmatn, Tahoma, sans-serif';
-      ctx.direction = 'rtl';
-      ctx.textAlign = 'right';
-      ctx.fillStyle = 'rgba(183,195,228,0.82)';
-      ctx.fillText(`فعالیت خورشید: ${act.fa} • باد خورشیدی ≈ ${toFa(act.windKmS)} کیلومتر بر ثانیه`, w - 12, h - 12);
-
-      raf = requestAnimationFrame(draw);
-    };
-
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(wrap);
-    raf = requestAnimationFrame(draw);
-    return () => {
-      disposed = true;
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-    };
-  }, []);
-
-  return (
-    <div ref={wrapRef} className="aurora-canvas-host">
-      <canvas ref={canvasRef} aria-label="شبیه‌سازی مسیر باد خورشیدی از خورشید تا مغناطیس‌سپهر زمین و شفق قطبی" />
-    </div>
-  );
-}
+import { createAuroraScene } from './auroraScene.js';
 
 /* ============================================================
    مودال‌ها
@@ -502,8 +45,9 @@ function AuroraStartModal({ onStart, onQuiz, onExit }) {
       <div className="modal-icon"><Sun size={24} /></div>
       <h2 className="modal-title">خورشید و شفق‌های قطبی</h2>
       <p className="modal-sub">
-        یک ذرهٔ باد خورشیدی را از سطح خورشید تا جو زمین همراهی کن: از لکه‌های خورشیدی و فوران‌های تاجی بگیر، از کنار
-        مغناطیس‌سپهر و کمربندهای وان‌آلن بگذر و ببین چطور شفق‌های قطبی سبز، سرخ و بنفش ساخته می‌شوند.
+        در یک صحنهٔ سه‌بعدی و واقع‌گرایانه، یک ذرهٔ باد خورشیدی را از سطح خورشید تا جو زمین همراهی کن: از لکه‌های
+        خورشیدی و فوران‌های تاجی بگیر، از کنار مغناطیس‌سپهر و کمربندهای وان‌آلن بگذر و ببین چطور شفق‌های قطبی سبز،
+        سرخ و بنفش ساخته می‌شوند. صحنه را بچرخان و از نمای کلی، زمین یا خورشید تماشا کن.
       </p>
       <div className="st-brief">
         <div className="rv-brief__item">
@@ -553,6 +97,7 @@ function AuroraHelpModal({ onClose }) {
             <li><span>در ستون کنار صحنه، شش مرحله را می‌بینی: لکه‌های خورشیدی، شراره و فوران تاجی، باد خورشیدی، سپر مغناطیسی زمین، کمربندهای وان‌آلن و شفق قطبی.</span></li>
             <li><span>روی هر مرحله بزن تا توضیح کامل، نکته‌های علمی و محل آن روی صحنه (با بیضی طلایی) را ببینی.</span></li>
             <li><span>سطح فعالیت خورشید را عوض کن: با «طوفان شدید» فوران‌ها بیشتر و شفق‌ها پررنگ‌تر می‌شوند.</span></li>
+            <li><span><strong>نمای سه‌بعدی:</strong> صحنه را با ماوس یا انگشت بچرخان و با چرخ ماوس زوم کن؛ با دکمه‌های «نمای کلی»، «زمین و شفق» و «خورشید» دوربین را جابه‌جا کن.</span></li>
           </ul>
         </div>
         <div>
@@ -584,6 +129,12 @@ const STEP_ICONS = {
 };
 
 export default function AuroraGame({ onExit }) {
+  const [host, setHost] = useState(null);
+  const apiRef = useRef(null);
+  const [sceneApi, setSceneApi] = useState(null);
+  const [sceneReady, setSceneReady] = useState(false);
+  const [webglError, setWebglError] = useState(false);
+  const [view, setView] = useState('overview');
   const [phase, setPhase] = useState('start');
   const [stepId, setStepId] = useState('sunspots');
   const [activity, setActivity] = useState('active');
@@ -617,11 +168,46 @@ export default function AuroraGame({ onExit }) {
   }, []);
   useEffect(() => () => clearTimeout(toastTimerRef.current), []);
 
+  /* ---------- ساخت صحنهٔ سه‌بعدی ---------- */
+  useEffect(() => {
+    if (!host) return undefined;
+    let api = null;
+    try {
+      api = createAuroraScene(host, {});
+    } catch (err) {
+      if (import.meta.env.DEV) console.error(err);
+      setWebglError(true);
+      return undefined;
+    }
+    apiRef.current = api;
+    if (import.meta.env.DEV) window.__auroraApi = api;
+    setSceneApi(api);
+    setSceneReady(true);
+    return () => {
+      apiRef.current = null;
+      if (import.meta.env.DEV) delete window.__auroraApi;
+      setSceneApi(null);
+      api.dispose();
+    };
+  }, [host]);
+
+  useEffect(() => { if (sceneApi) sceneApi.setStep(stepId); }, [sceneApi, stepId]);
+  useEffect(() => { if (sceneApi) sceneApi.setActivity(activity); }, [sceneApi, activity]);
+  useEffect(() => { if (sceneApi) sceneApi.setMagnet(magOn); }, [sceneApi, magOn]);
+  useEffect(() => { if (sceneApi) sceneApi.setBelts(beltsOn); }, [sceneApi, beltsOn]);
+  useEffect(() => { if (sceneApi) sceneApi.setPlaying(phase === 'playing' && playing); }, [sceneApi, phase, playing]);
+
+  const selectView = useCallback((name) => {
+    sounds.click();
+    setView(name);
+    apiRef.current?.setView(name);
+  }, []);
+
   const handleStart = useCallback(() => {
     sounds.unlock();
     setPhase('playing');
     setPlaying(true);
-    showToast('ذرهٔ خورشیدی راه افتاد — مراحل سفر را در ستون کنار صحنه دنبال کن', 'info', 2600);
+    showToast('سفر سه‌بعدی ذرهٔ خورشیدی آغاز شد — صحنه را بچرخان و مراحل را دنبال کن', 'info', 2600);
   }, [showToast]);
 
   const toggleMag = useCallback(() => {
@@ -660,6 +246,9 @@ export default function AuroraGame({ onExit }) {
         onExit={onExit}
         actions={
           <>
+            <IconButton label="بازنشانی نمای سه‌بعدی" onClick={() => { sounds.click(); apiRef.current?.resetView(); }} className="hide-xs">
+              <RotateCcw size={16} />
+            </IconButton>
             <IconButton label="چالش شفق قطبی" onClick={() => { sounds.click(); setQuizOpen(true); }}>
               <ListChecks size={17} />
             </IconButton>
@@ -705,7 +294,22 @@ export default function AuroraGame({ onExit }) {
             </div>
 
             <div className="lab-canvas-wrap aurora-stage">
-              <AuroraCanvas stepId={stepId} activity={activity} magOn={magOn} beltsOn={beltsOn} playing={phase === 'playing' && playing} />
+              <div className="aurora-canvas-host scene-container" ref={setHost}>
+                {webglError && (
+                  <div className="scene-fallback">
+                    <div>
+                      <h3 style={{ color: 'var(--ink)', marginBottom: 8 }}>مرورگر شما WebGL را اجرا نکرد</h3>
+                      <p>برای دیدن صحنهٔ سه‌بعدی خورشید و شفق، سخت‌افزار گرافیکی مرورگر را فعال کنید یا با مرورگر دیگری امتحان کنید.</p>
+                    </div>
+                  </div>
+                )}
+                {!sceneReady && !webglError && (
+                  <div className="z-scene-loading">
+                    <div className="orbit-loader" />
+                    <span>در حال برافراشتن سپر مغناطیسی زمین…</span>
+                  </div>
+                )}
+              </div>
               <div className="lab-overlay-badge aurora-stage-badge">
                 <span>مرحلهٔ {toFa(JOURNEY_STEPS.findIndex((s) => s.id === stepId) + 1)} از {toFa(JOURNEY_STEPS.length)}</span>
                 <b>{step.fa}</b>
@@ -735,6 +339,23 @@ export default function AuroraGame({ onExit }) {
                 {playing ? <Pause size={14} /> : <Play size={14} />}
                 {playing ? 'توقف باد خورشیدی' : 'پخش باد خورشیدی'}
               </button>
+              <div className="aurora-views" role="group" aria-label="نمای دوربین">
+                {[
+                  ['overview', 'نمای کلی'],
+                  ['earth', 'زمین و شفق'],
+                  ['sun', 'خورشید'],
+                ].map(([id, fa]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`lab-btn ${view === id ? 'lab-btn--gold' : ''}`}
+                    onClick={() => selectView(id)}
+                    aria-pressed={view === id}
+                  >
+                    {fa}
+                  </button>
+                ))}
+              </div>
               <span className="aurora-wind-note">
                 <Waves size={12} /> سرعت باد: ≈ {toFa(act.windKmS)} کیلومتر بر ثانیه
               </span>

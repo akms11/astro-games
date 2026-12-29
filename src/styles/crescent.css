@@ -9,6 +9,21 @@
 .crescent-canvas-host {
   position: absolute;
   inset: 0;
+  background: #02040c;
+}
+
+.crescent-view-badge {
+  top: 10px;
+  inset-inline-start: 12px;
+  gap: 5px;
+  background: rgba(6, 10, 26, 0.74);
+}
+
+.crescent-views {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
 }
 
 .crescent-verdict-tag {
@@ -39,7 +54,7 @@
   box-shadow: 0 0 10px currentColor;
 }
 
-.crescent-date-badge {
+.lab-overlay-badge.crescent-date-badge {
   top: auto;
   bottom: 10px;
   inset-inline-start: 12px;
