@@ -17,6 +17,7 @@ npm run check     # همان build (بررسی سریع سلامت)
 npm test          # آزمون‌های واحد Node برای داده‌ها، جلالی و منطق بازی‌ها (tests/*.test.js)
 npm run typecheck # بررسی نوع‌های TypeScript (tsc --noEmit) برای موتور Babylon و صحنهٔ کارگاه
 npm run assets    # بازتولید assets/env/astro_space_1k.hdr و assets/models/workshop_probe.glb
+npm run assets:solar # بازتولید بافت‌های WebP منظومهٔ شمسی در public/assets/solar (Solar System Scope، CC BY 4.0)
 ```
 
 ## نقشهٔ کد
@@ -27,6 +28,7 @@ npm run assets    # بازتولید assets/env/astro_space_1k.hdr و assets/mod
 - `src/engine/babylon/` — موتور تازهٔ TypeScript برای بازی‌های Babylon.js (پایلوت: `workshop`): `engine.ts` (اولویت WebGPU + بازگشت خودکار WebGL2؛ پارامتر `?renderer=webgl|webgpu`)، `quality.ts` (کیفیت تطبیقی و `?quality=low|mid|high`)، `textures.ts` (بافت‌های رویه‌ای بوم‌محور و `DynamicTexture`)، `materials.ts` (PBR/Unlit/افزودنی)، `fx.ts` (`DefaultRenderingPipeline`: Bloom، DOF، FXAA/MSAA، رنگ‌بندی KHR Neutral، وینیت، دانه، انحراف رنگی + `SSAO2RenderingPipeline`)، `orbitCamera.ts` (`ArcRotateCamera` با اینرسی و بازنشانی فنری)، `particles.ts`، `assets.ts` (بارگذار GLB)، `motion.ts` (فنر میراشده). صحنه‌های Babylon باید `.ts` باشند و با `npm run typecheck` بررسی شوند.
 - `src/games/<game>/` — هر بازی: کامپوننت اصلی، صحنه، داده و اجزای همان بازی (در `constellation/` پوشهٔ `art/` تصویرهای Free Art License و `constellationArtData.js` نگاشت آن‌هاست). `workshop/workshopBabylonScene.ts` صحنهٔ پایلوت Babylon.js است.
 - `scripts/build-babylon-assets.mjs` — سازندهٔ دارایی‌های رویه‌ای Babylon: محیط HDR فضایی (RGBE) و مدل GLB کاوشگر با انیمیشن؛ خروجی در `public/assets/`.
+- `scripts/build-solar-assets.mjs` — سازندهٔ بافت‌های WebP بازی «کارآگاه منظومهٔ شمسی» از Solar System Scope (CC BY 4.0) در دو کیفیت 2K/1K؛ خروجی در `public/assets/solar/` همراه `CREDITS.md`. هیچ دانلودی در زمان اجرا انجام نمی‌شود.
 - `public/assets/` — دارایی‌های همراه‌بسته‌شدهٔ Babylon (HDR و GLB)؛ هیچ دارایی از CDN بارگذاری نمی‌شود.
 - `src/components/ui.jsx` — اجزای مشترک (TopBar، IconButton، Modal، Toast، StarRating، ScoreRing، Confetti، GameLoader، ErrorBoundary)؛ `src/components/MiniQuiz.jsx` آزمون کوتاه مشترک بازی‌های تازه.
 - `src/styles/` — `tokens.css`، `base.css`، `ui.css`، `landing.css`، `lab.css` (استایل مشترک آزمایشگاه‌های تازه؛ در `main.jsx` باید پس از CSS بازی‌ها import شود) و یک فایل برای هر بازی.

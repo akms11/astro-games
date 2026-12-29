@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -88,7 +88,6 @@ test('photoreal 3D scenes use skybox, environment lighting and disposal', () => 
     'src/games/starlife/starLifeScene.js',
     'src/games/aurora/auroraScene.js',
     'src/games/transit/transitScene.js',
-    'src/games/solar/SolarScene.js',
     'src/games/eclipse/eclipseScene.js',
     'src/games/moon/MoonScene.js',
     'src/games/zodiac/ZodiacScene.js',
@@ -186,4 +185,67 @@ test('rover lunar scene: procedural regolith PBR, smooth textured boulders, deep
   assert.ok(scene.includes('boostLight') && scene.includes('uChroma.value'));
   assert.ok(!scene.includes('makeEnvironment'));
   assert.ok(game.includes('rv-speedo__dial') && game.includes('rv-objectives__bar'));
+});
+
+test('solar system game: real self-hosted textures, Earth shader stack, Saturn ring shadows, MSAA composer and quality tiers', () => {
+  const scene = read('src/games/solar/SolarScene.js');
+  const game = read('src/games/solar/SolarGame.jsx');
+  const css = read('src/styles/solar.css');
+  const three = read('src/engine/three.js');
+
+  // رندرر و کمپوزر: MSAA، نسبت پیکسل و کیفیت
+  assert.ok(three.includes('pixelRatioCap'));
+  assert.ok(three.includes('samples = 0') && three.includes('WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples })'));
+  assert.ok(scene.includes('samples: highQ ? 4'));
+  assert.ok(scene.includes('readQualityParam'));
+  assert.ok(scene.includes("sunLight.castShadow = !lowQ"));
+  assert.ok(scene.includes('renderer.shadowMap.enabled = true'));
+
+  // بافت‌های واقعی خودمیزبان + بارگذاری تنبل + نوار پیشرفت
+  assert.ok(scene.includes('assets/solar/'));
+  assert.ok(scene.includes('earth_day_1k.webp') && scene.includes('earth_night_1k.webp'));
+  assert.ok(scene.includes('earth_clouds_1k.webp') && scene.includes('earth_normal_1k.webp') && scene.includes('earth_spec_1k.webp'));
+  assert.ok(scene.includes('saturn_ring_2k.webp') && scene.includes('emissiveMap: saturnRingTex'));
+  assert.ok(scene.includes('upgradeBodyTexture'));
+  assert.ok(game.includes('onProgress') && game.includes('onReady'));
+  assert.ok(game.includes('s-loader__bar') && game.includes('loadProgress'));
+
+  // زمین: شیدر روز/شب، ابر جداگانه و جو؛ خورشید: نمای غنی‌تر؛ آسمان واحد بدون اسکای‌باکس بلوری
+  for (const token of ['createEarthMaterial', 'createCloudMaterial', 'createAtmosphereMaterial', 'rich: true', 'createLensFlare']) {
+    assert.ok(scene.includes(token), `SolarScene uses ${token}`);
+  }
+  assert.ok(!scene.includes('createSkybox') && !scene.includes('makeSkyboxTexture') && !scene.includes('createNebula'));
+  assert.ok(three.includes('rich = false') && three.includes('uRich'));
+
+  // توقف رندر در تب پنهان و احترام به کاهش حرکت
+  assert.ok(scene.includes("document.addEventListener('visibilitychange', onVisibility)"));
+  assert.ok(scene.includes('prefers-reduced-motion: reduce'));
+
+  // رابط: پالت تازه، مودال‌های هم‌رنگ، کارت جمع‌شونده و پنل کنترل‌های تعاملی
+  assert.ok(game.includes('className="solar-modal"') && game.includes('cardCollapsed') && game.includes('controlsOpen'));
+  assert.ok(css.includes('#05070f') && css.includes('#ffb454') && css.includes('.solar-modal') && css.includes('.solar-root .s-tools.is-open'));
+
+  // دارایی‌ها و اعتبارنامه
+  for (const f of [
+    'earth_day_2k.webp',
+    'earth_day_1k.webp',
+    'earth_night_2k.webp',
+    'earth_clouds_1k.webp',
+    'earth_normal_1k.webp',
+    'earth_spec_1k.webp',
+    'mercury_2k.webp',
+    'venus_2k.webp',
+    'mars_2k.webp',
+    'jupiter_2k.webp',
+    'saturn_2k.webp',
+    'saturn_ring_2k.webp',
+    'uranus_2k.webp',
+    'neptune_2k.webp',
+  ]) {
+    assert.ok(statSync(new URL(`../public/assets/solar/${f}`, import.meta.url)).size > 1500, `${f} exists`);
+  }
+  const credits = read('public/assets/solar/CREDITS.md');
+  assert.ok(credits.includes('Solar System Scope') && credits.includes('CC BY 4.0'));
+  const script = read('scripts/build-solar-assets.mjs');
+  assert.ok(script.includes('solarsystemscope.com/textures') && script.includes('earth_clouds_1k.webp'));
 });

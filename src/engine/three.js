@@ -139,7 +139,7 @@ function attachAdaptiveQuality(renderer, baseRatio) {
   renderer.userData.__qualityRaf = raf;
 }
 
-export function createRenderer(container, { alpha = true, preserveDrawingBuffer = false, adaptive = true } = {}) {
+export function createRenderer(container, { alpha = true, preserveDrawingBuffer = false, adaptive = true, pixelRatioCap = null } = {}) {
   const tier = getDeviceTier();
   const renderer = new THREE.WebGLRenderer({
     antialias: tier.tier !== 'low',
@@ -149,7 +149,7 @@ export function createRenderer(container, { alpha = true, preserveDrawingBuffer 
   });
   const w = Math.max(1, container.clientWidth);
   const h = Math.max(1, container.clientHeight);
-  const basePixelRatio = Math.min(window.devicePixelRatio || 1, tier.maxPixelRatio);
+  const basePixelRatio = Math.min(window.devicePixelRatio || 1, pixelRatioCap || tier.maxPixelRatio);
   renderer.setPixelRatio(basePixelRatio);
   renderer.setSize(w, h);
   renderer.setClearColor(0x000000, alpha ? 0 : 1);
@@ -237,10 +237,13 @@ export function createComposer(
   renderer,
   scene,
   camera,
-  { strength = 0.8, radius = 0.55, threshold = 0.55, vignette = 0, grain = 0, chroma = 0, contrast = 1.06, saturation = 1.1, sharpen = 0.32 } = {}
+  { strength = 0.8, radius = 0.55, threshold = 0.55, vignette = 0, grain = 0, chroma = 0, contrast = 1.06, saturation = 1.1, sharpen = 0.32, samples = 0 } = {}
 ) {
   const size = renderer.getSize(new THREE.Vector2());
-  const composer = new EffectComposer(renderer);
+  // samples > 0: هدف رندر چندنمونه‌ای (MSAA) برای لبه‌های تمیز در صحنه‌های دارای کمپوزر (WebGL2)
+  const composer = samples > 0
+    ? new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples }))
+    : new EffectComposer(renderer);
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(size.x, size.y);
   composer.addPass(new RenderPass(scene, camera));
@@ -316,12 +319,13 @@ export function disposeRenderer(renderer) {
    شیدرهای خورشید، زمین، ابر و جو
 ============================================================ */
 
-export function createSunMaterial({ intensity = 1.9, speed = 1 } = {}) {
+export function createSunMaterial({ intensity = 1.9, speed = 1, rich = false } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
       uIntensity: { value: intensity },
       uSpeed: { value: speed },
+      uRich: { value: rich ? 1 : 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vPos;
@@ -339,6 +343,7 @@ export function createSunMaterial({ intensity = 1.9, speed = 1 } = {}) {
       uniform float uTime;
       uniform float uIntensity;
       uniform float uSpeed;
+      uniform float uRich;
       varying vec3 vPos;
       varying vec3 vNormalV;
       varying vec3 vViewDir;
@@ -354,17 +359,17 @@ export function createSunMaterial({ intensity = 1.9, speed = 1 } = {}) {
         float g2 = vnoise(vPos * 86.0 - vec3(t * 4.6));
         float cells = smoothstep(0.38, 0.68, g1 * 0.6 + g2 * 0.4);
         float heat = clamp(n * 1.02 + cells * 0.34 + 0.06, 0.0, 1.0);
-        vec3 cool = vec3(0.95, 0.26, 0.02);
-        vec3 mid = vec3(1.0, 0.6, 0.11);
-        vec3 hot = vec3(1.0, 0.88, 0.58);
+        vec3 cool = mix(vec3(0.95, 0.26, 0.02), vec3(0.72, 0.1, 0.004), uRich);
+        vec3 mid = mix(vec3(1.0, 0.6, 0.11), vec3(1.0, 0.4, 0.045), uRich);
+        vec3 hot = mix(vec3(1.0, 0.88, 0.58), vec3(1.0, 0.72, 0.32), uRich);
         vec3 col = mix(cool, mid, smoothstep(0.14, 0.54, heat));
         col = mix(col, hot, smoothstep(0.5, 0.9, heat));
         // تیره‌شدن لبه (limb darkening) + روشنای شعله‌های لبه
         float mu = clamp(dot(normalize(vNormalV), normalize(vViewDir)), 0.0, 1.0);
-        float limb = 0.46 + 0.54 * pow(mu, 0.58);
+        float limb = mix(0.46 + 0.54 * pow(mu, 0.58), 0.3 + 0.7 * pow(mu, 0.62), uRich);
         col *= limb;
-        col += vec3(1.0, 0.46, 0.14) * pow(1.0 - mu, 2.6) * 0.45;
-        gl_FragColor = vec4(col * uIntensity * 1.12, 1.0);
+        col += vec3(1.0, 0.46, 0.14) * pow(1.0 - mu, 2.6) * mix(0.45, 0.62, uRich);
+        gl_FragColor = vec4(col * uIntensity * mix(1.12, 1.02, uRich), 1.0);
       }
     `,
   });
