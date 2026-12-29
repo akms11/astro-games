@@ -7,6 +7,7 @@ import {
   createComposer,
   createEarthMaterial,
   createAtmosphereMaterial,
+  createSunMaterial,
   createStarfield,
   disposeScene,
   disposeRenderer,
@@ -23,7 +24,8 @@ import { SmoothOrbit } from '../../engine/orbit.js';
 import { clamp, degToRad } from '../../utils/math.js';
 import {
   GEO_PLANETS,
-  GEO_PLANET_BY_ID,
+  GEO_BODIES,
+  GEO_BODY_BY_ID,
   AXIAL_ROTATIONS,
   epicyclePosition,
   epicycleState,
@@ -39,8 +41,9 @@ const TAU = Math.PI * 2;
 /* ---------- مقیاس‌های نمایشی مدل بطلمیوسی ---------- */
 const MODEL_SCALE = 2.05;
 const EARTH_R = 0.62;
-const PLANET_MODEL_R = { mercury: 0.15, venus: 0.22, mars: 0.18, jupiter: 0.36, saturn: 0.32 };
+const PLANET_MODEL_R = { sun: 0.42, mercury: 0.15, venus: 0.22, mars: 0.18, jupiter: 0.36, saturn: 0.32 };
 const SYSTEM_TILTS = {
+  sun: [0, 0],
   mercury: [0.11, 0.06],
   venus: [-0.08, 0.1],
   mars: [0.06, -0.08],
@@ -215,22 +218,8 @@ export function createGeocentricScene(container, callbacks = {}) {
   earthHalo.scale.setScalar(4.2);
   modelGroup.add(earthHalo);
 
-  // حلقه‌های فلکی (حس اسطرلاب/فلک)
+  // محور شمال–جنوب کرهٔ آسمان (دوایر تزئینی رنگی حذف شدند)
   {
-    const ringSpecs = [
-      { r: 7.55, rx: Math.PI / 2, rz: 0, color: 0xffd166, op: 0.2 },
-      { r: 7.75, rx: Math.PI / 2, rz: 0.42, color: 0xa78bfa, op: 0.16 },
-      { r: 7.95, rx: 0.35, rz: 0.5, color: 0x6fd6ff, op: 0.14 },
-    ];
-    ringSpecs.forEach((s) => {
-      const ring = new THREE.LineLoop(
-        new THREE.BufferGeometry().setFromPoints(circlePointsXZ(s.r, 0, 160)),
-        new THREE.LineBasicMaterial({ color: s.color, transparent: true, opacity: s.op, depthWrite: false })
-      );
-      ring.rotation.set(s.rx, 0, s.rz);
-      modelGroup.add(ring);
-    });
-    // محور شمال–جنوب کرهٔ آسمان
     const axisGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -8, 0), new THREE.Vector3(0, 8, 0)]);
     modelGroup.add(
       new THREE.Line(axisGeo, new THREE.LineBasicMaterial({ color: 0x9fb8ff, transparent: true, opacity: 0.14, depthWrite: false }))
@@ -238,7 +227,7 @@ export function createGeocentricScene(container, callbacks = {}) {
   }
 
   const systems = {};
-  GEO_PLANETS.forEach((p) => {
+  GEO_BODIES.forEach((p) => {
     const sys = new THREE.Group();
     const tilt = SYSTEM_TILTS[p.id] || [0.05, 0.05];
     sys.rotation.set(tilt[0], 0, tilt[1]);
@@ -259,18 +248,24 @@ export function createGeocentricScene(container, callbacks = {}) {
     );
     sys.add(deferentHalo);
 
+    const hasEpicycle = er > 0.001;
+
     // مرکز فلک تدویر
     const epiCenter = new THREE.Mesh(
       new THREE.SphereGeometry(0.075, 10, 8),
       new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.8 })
     );
+    epiCenter.visible = hasEpicycle;
     sys.add(epiCenter);
 
-    // فلک تدویر (دایرهٔ کوچک مایل)
+    // فلک تدویر (دایرهٔ کوچک مایل) — خورشید فلک تدویر ندارد
     const epiGroup = new THREE.Group();
     const epiMat = new THREE.LineBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.42, depthWrite: false });
-    epiGroup.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(circlePointsXZ(er, 0, 72)), epiMat));
-    epiGroup.rotation.x = 0.22;
+    if (hasEpicycle) {
+      epiGroup.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(circlePointsXZ(er, 0, 72)), epiMat));
+      epiGroup.rotation.x = 0.22;
+    }
+    epiGroup.visible = hasEpicycle;
     sys.add(epiGroup);
 
     // مسیر کامل (کم‌رنگ) و مسیر پیموده‌شده (درخشان برای سیارهٔ انتخاب‌شده)
@@ -285,10 +280,15 @@ export function createGeocentricScene(container, callbacks = {}) {
     brightLine.frustumCulled = false;
     sys.add(brightLine);
 
-    // سیاره
-    const tex = makePlanetTexture(p.id);
+    // سیاره (خورشید با شیدر درخشان خودش)
     const planetR = PLANET_MODEL_R[p.id] || 0.2;
-    const planetMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, metalness: 0.0 });
+    let planetMat;
+    if (p.isSun) {
+      planetMat = createSunMaterial({ intensity: 1.55, speed: 0.8 });
+    } else {
+      const tex = makePlanetTexture(p.id);
+      planetMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, metalness: 0.0 });
+    }
     const planetMesh = new THREE.Mesh(new THREE.SphereGeometry(planetR, 34, 24), planetMat);
     sys.add(planetMesh);
     const glowMat = new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(p.color), transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -343,6 +343,7 @@ export function createGeocentricScene(container, callbacks = {}) {
       planetMat,
       glowMat,
       glow,
+      isSun: !!p.isSun,
       sightGeo,
       sightMat,
       sightLine,
@@ -538,7 +539,7 @@ export function createGeocentricScene(container, callbacks = {}) {
   let disposed = false;
 
   function applyOrbitFocus() {
-    GEO_PLANETS.forEach((p) => {
+    GEO_BODIES.forEach((p) => {
       const s = systems[p.id];
       const vis = orbitVisible(state.orbitFocus, p.id);
       s.sys.visible = vis;
@@ -547,7 +548,7 @@ export function createGeocentricScene(container, callbacks = {}) {
   }
 
   function applySelection() {
-    GEO_PLANETS.forEach((p) => {
+    GEO_BODIES.forEach((p) => {
       const s = systems[p.id];
       const sel = p.id === state.selectedPlanet;
       s.deferentMat.opacity = sel ? 0.78 : 0.3;
@@ -555,7 +556,7 @@ export function createGeocentricScene(container, callbacks = {}) {
       s.epiMat.opacity = sel ? 0.85 : 0.34;
       s.fullMat.opacity = sel ? 0.36 : 0.13;
       s.glowMat.opacity = sel ? 0.7 : 0.3;
-      s.glow.scale.setScalar(s.planetR * (sel ? 10.5 : 6.5));
+      s.glow.scale.setScalar(s.planetR * (sel ? (s.isSun ? 13 : 10.5) : s.isSun ? 8.5 : 6.5));
       s.brightMat.opacity = sel ? 0.95 : 0.14;
       s.sightMat.opacity = sel ? 0.5 : 0.09;
       s.epiCenter.material.opacity = sel ? 0.95 : 0.44;
@@ -571,7 +572,7 @@ export function createGeocentricScene(container, callbacks = {}) {
   function updateModelPositions(motionT, traceT) {
     const frac = clamp(traceT / TAU, 0, 1);
     const count = Math.max(1, Math.round(frac * 360));
-    GEO_PLANETS.forEach((p) => {
+    GEO_BODIES.forEach((p) => {
       const s = systems[p.id];
       const pos = epicyclePosition(p, motionT);
       const cx = pos.cx * MODEL_SCALE;
@@ -581,7 +582,7 @@ export function createGeocentricScene(container, callbacks = {}) {
       s.epiCenter.position.set(cx, 0, cz);
       s.epiGroup.position.set(cx, 0, cz);
       s.planetMesh.position.set(px, 0, pz);
-      s.planetMesh.rotation.y = state.time * 0.15 + cx;
+      if (!s.isSun) s.planetMesh.rotation.y = state.time * 0.15 + cx;
 
       // مسیر پیموده‌شده تا لحظهٔ جاری
       s.brightGeo.setDrawRange(0, count + 1);
@@ -655,10 +656,11 @@ export function createGeocentricScene(container, callbacks = {}) {
       const traceT = Math.min(state.phaseT, TAU);
       updateModelPositions(motionT, traceT);
       earthMesh.rotation.y += dt * 0.12;
+      if (systems.sun && systems.sun.planetMat.uniforms) systems.sun.planetMat.uniforms.uTime.value = state.time;
       skyStars.material.uniforms.uTime.value = state.time;
       if (callbacks.onTick && now - lastTick > 110) {
         lastTick = now;
-        const p = GEO_PLANET_BY_ID[state.selectedPlanet];
+        const p = GEO_BODY_BY_ID[state.selectedPlanet];
         if (p) {
           const st = epicycleState(p, motionT);
           callbacks.onTick({ retrograde: st.retrograde, progress: clamp(traceT / TAU, 0, 1) });
@@ -738,7 +740,7 @@ export function createGeocentricScene(container, callbacks = {}) {
       if (callbacks.onViewChange) callbacks.onViewChange();
     },
     setPlanet(id) {
-      if (!GEO_PLANET_BY_ID[id]) return;
+      if (!GEO_BODY_BY_ID[id]) return;
       if (state.selectedPlanet === id) return;
       state.selectedPlanet = id;
       state.phaseT = 0;
@@ -746,7 +748,7 @@ export function createGeocentricScene(container, callbacks = {}) {
       if (callbacks.onViewChange) callbacks.onViewChange();
     },
     setOrbitFocus(id) {
-      const next = id === 'all' || GEO_PLANET_BY_ID[id] ? id : 'all';
+      const next = id === 'all' || GEO_BODY_BY_ID[id] ? id : 'all';
       if (state.orbitFocus === next) return;
       state.orbitFocus = next;
       applyOrbitFocus();
@@ -779,7 +781,7 @@ export function createGeocentricScene(container, callbacks = {}) {
         const labels = [];
         const e = project(tmpV.set(0, -EARTH_R - 0.35, 0));
         if (e.visible) labels.push({ id: 'earth', fa: 'زمین', x: e.x, y: e.y, visible: true });
-        GEO_PLANETS.forEach((p) => {
+        GEO_BODIES.forEach((p) => {
           const s = systems[p.id];
           if (!s.sys.visible) return;
           s.planetMesh.getWorldPosition(tmpV);
@@ -830,7 +832,7 @@ export function createGeocentricScene(container, callbacks = {}) {
         mode: state.mode,
         selectedPlanet: state.selectedPlanet,
         orbitFocus: state.orbitFocus,
-        visiblePlanets: GEO_PLANETS.filter((p) => systems[p.id].sys.visible).map((p) => p.id),
+        visiblePlanets: GEO_BODIES.filter((p) => systems[p.id].sys.visible).map((p) => p.id),
         selectedRotation: state.selectedRotation,
         phaseT: state.phaseT,
         running: state.running,

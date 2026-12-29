@@ -22,8 +22,9 @@ import {
 import { createGeocentricScene } from './geocentricScene.js';
 import {
   AXIAL_ROTATIONS,
+  GEO_BODIES,
+  GEO_BODY_BY_ID,
   GEO_PLANETS,
-  GEO_PLANET_BY_ID,
   GEO_SCIENTISTS,
   ROTATION_BY_ID,
   STANCE_STYLES,
@@ -124,7 +125,8 @@ function GeoHelpModal({ onClose }) {
             <li><span><strong>فلک حامل:</strong> دایرهٔ بزرگ دور زمین؛ مرکز فلک تدویر روی آن می‌چرخد (نقطهٔ طلایی).</span></li>
             <li><span><strong>فلک تدویر:</strong> دایرهٔ کوچک‌تر دور نقطهٔ طلایی که سیاره روی آن می‌چرخد.</span></li>
             <li><span><strong>مسیر درخشان:</strong> مسیری که سیارهٔ انتخاب‌شده در یک دور کامل می‌پیماید؛ خط کم‌رنگ کل مسیر و خط درخشان بخش پیموده‌شده است.</span></li>
-            <li><span><strong>نمایش مدارها:</strong> با چیپ «همهٔ مدارها» هر پنج سیارهٔ کلاسیک با فلک‌هایشان هم‌زمان دور زمین دیده می‌شوند؛ با انتخاب هر سیاره فقط مدار، فلک تدویر و مسیر همان سیاره نمایش داده می‌شود تا حلقه‌های رجعتش را راحت‌تر دنبال کنی.</span></li>
+            <li><span><strong>نمایش مدارها:</strong> با چیپ «همهٔ مدارها» پنج سیارهٔ کلاسیک و خورشید با فلک‌هایشان هم‌زمان دور زمین دیده می‌شوند؛ با انتخاب هر سیاره فقط مدار، فلک تدویر و مسیر همان سیاره نمایش داده می‌شود تا حلقه‌های رجعتش را راحت‌تر دنبال کنی.</span></li>
+            <li><span><strong>مدار خورشید:</strong> خورشید هم مثل بقیه در نوار بالا چیپ جدا دارد؛ با زدن آن فقط فلک حاملِ سادهٔ خورشید (بدون تدویر) نمایش داده می‌شود. خورشید در مدل زمین‌مرکزی فلک تدویر ندارد و روی دایره‌ای دور زمین می‌گردد.</span></li>
             <li><span><strong>انتخاب سیاره:</strong> سیارهٔ انتخاب‌شده پررنگ‌تر و با مسیر کامل دیده می‌شود؛ در حالت «همهٔ مدارها» می‌توانی با کلیک روی نام سیاره در صحنه، سیارهٔ فعال را عوض کنی. صحنه را بچرخان تا عمق لایه‌ها را ببینی.</span></li>
           </ul>
         </div>
@@ -247,7 +249,7 @@ export default function GeocentricGame({ onExit }) {
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
-  const planet = GEO_PLANET_BY_ID[planetId] || GEO_PLANETS[0];
+  const planet = GEO_BODY_BY_ID[planetId] || GEO_PLANETS[0];
   const rotationPlanet = ROTATION_BY_ID[rotationPlanetId] || AXIAL_ROTATIONS[0];
 
   useEffect(() => {
@@ -439,7 +441,7 @@ export default function GeocentricGame({ onExit }) {
             <span>مدل زمین‌مرکزی</span>
           </div>
         </div>
-        <span className="geo-badge">فلک حامل + تدویر</span>
+        <span className="geo-badge">{planet.isSun ? 'فلک حامل ساده' : 'فلک حامل + تدویر'}</span>
       </div>
       <p className="geo-info__summary">{planet.summary}</p>
 
@@ -449,7 +451,7 @@ export default function GeocentricGame({ onExit }) {
           <b>{planet.periodFa}</b>
         </div>
         <div className="geo-cell">
-          <span>دور واقعی به دور خورشید</span>
+          <span>{planet.isSun ? 'سال خورشیدی (دور واقعی زمین)' : 'دور واقعی به دور خورشید'}</span>
           <b>{planet.realPeriod}</b>
         </div>
         <div className="geo-cell">
@@ -458,15 +460,15 @@ export default function GeocentricGame({ onExit }) {
         </div>
         <div className="geo-cell">
           <span>نسبت شعاع تدویر به حامل</span>
-          <b>{toFa(ratioR)}</b>
+          <b>{planet.isSun ? 'ندارد (بدون تدویر)' : toFa(ratioR)}</b>
         </div>
         <div className="geo-cell">
           <span>حلقه‌های رجعت در یک دور</span>
-          <b>{toFa(planet.loops)} حلقه</b>
+          <b>{planet.isSun ? 'بدون رجعت' : `${toFa(planet.loops)} حلقه`}</b>
         </div>
         <div className="geo-cell">
           <span>مدل امروز</span>
-          <b>مدار بیضوی دور خورشید</b>
+          <b>{planet.isSun ? 'خورشید در مرکز منظومه' : 'مدار بیضوی دور خورشید'}</b>
         </div>
       </div>
 
@@ -483,8 +485,9 @@ export default function GeocentricGame({ onExit }) {
         <Info size={14} />
         <p>
           این صحنه نسخهٔ ساده‌شده و سه‌بعدی مدل بطلمیوسی است: فلک حامل و فلک تدویر با نسبت‌های نمایشی انتخاب شده‌اند تا شکل
-          حلقه‌های رجعت به‌روشنی دیده شود و همهٔ پنج سیاره هم‌زمان دور زمین دیده شوند. بطلمیوس در «المجسطی» برای تطبیق دقیق‌تر
-          با رصدها از فلک حامل خارج از مرکز و نقطهٔ معدل هم بهره می‌گرفت.
+          حلقه‌های رجعت به‌روشنی دیده شود و پنج سیارهٔ کلاسیک همراه خورشید هم‌زمان دور زمین دیده شوند. خورشید مانند مدل
+          بطلمیوسی فقط یک فلک حامل ساده دارد. بطلمیوس در «المجسطی» برای تطبیق دقیق‌تر با رصدها از فلک حامل خارج از مرکز و
+          نقطهٔ معدل هم بهره می‌گرفت.
         </p>
       </div>
       <button type="button" className="btn btn-ghost btn-sm geo-torot" onClick={() => handleMode('rotation')}>
@@ -677,13 +680,13 @@ export default function GeocentricGame({ onExit }) {
                     className={`geo-planet geo-planet--all ${orbitFocus === 'all' ? 'active' : ''}`}
                     aria-pressed={orbitFocus === 'all'}
                     onClick={handleOrbitAll}
-                    title="نمایش هم‌زمان مدار همهٔ سیارات"
+                    title="نمایش هم‌زمان مدار همهٔ سیارات و خورشید"
                   >
                     <Layers size={12} />
                     همهٔ مدارها
                   </button>
                   <span className="geo-planets__sep" aria-hidden="true" />
-                  {GEO_PLANETS.map((p) => (
+                  {GEO_BODIES.map((p) => (
                     <button
                       key={p.id}
                       type="button"
@@ -737,8 +740,8 @@ export default function GeocentricGame({ onExit }) {
                     <Orbit size={13} />
                     <span>
                       {orbitFocus === 'all'
-                        ? `${planet.fa} • ${toFa(planet.loops)} حلقه در یک دور`
-                        : `فقط مدار ${planet.fa} • ${toFa(planet.loops)} حلقه در یک دور`}
+                        ? `${planet.fa} • ${planet.isSun ? 'فلک ساده بدون رجعت' : `${toFa(planet.loops)} حلقه در یک دور`}`
+                        : `فقط مدار ${planet.fa} • ${planet.isSun ? 'فلک ساده بدون رجعت' : `${toFa(planet.loops)} حلقه در یک دور`}`}
                     </span>
                   </>
                 ) : (

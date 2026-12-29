@@ -378,6 +378,7 @@ export default function SaturnGame({ onExit }) {
   const [scorePopups, setScorePopups] = useState([]);
   const [elapsed, setElapsed] = useState(0);
   const [landmarkCard, setLandmarkCard] = useState(null);
+  const [lmExpanded, setLmExpanded] = useState(false);
   const [endStats, setEndStats] = useState(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [encyclopediaOpen, setEncyclopediaOpen] = useState(false);
@@ -487,6 +488,7 @@ export default function SaturnGame({ onExit }) {
       addPopup(`${near ? 'گذر نزدیک' : 'گذر'} +${toFa(bonus)}`, 'gold');
       sounds.starSparkle();
       setLandmarkCard({ name, sub, fact, facts: facts || [], bonus, near });
+      setLmExpanded(false);
       clearTimeout(lmTimerRef.current);
       lmTimerRef.current = setTimeout(() => setLandmarkCard(null), 10500);
     },
@@ -715,7 +717,7 @@ export default function SaturnGame({ onExit }) {
 
         {/* کارت جرم مهم در گذر */}
         {phase === 'playing' && landmarkCard && (
-          <div className="st-lm panel" role="status">
+          <div className={`st-lm panel ${lmExpanded ? 'is-expanded' : ''}`} role="status">
             <button
               type="button"
               className="st-lm__close"
@@ -735,11 +737,21 @@ export default function SaturnGame({ onExit }) {
             <div className="st-lm__sub">{landmarkCard.sub}</div>
             <p className="st-lm__fact">{landmarkCard.fact}</p>
             {landmarkCard.facts && landmarkCard.facts.length > 0 && (
-              <ul className="st-lm__facts">
-                {landmarkCard.facts.map((line) => (
-                  <li key={line}><Sparkles size={11} /> <span>{line}</span></li>
-                ))}
-              </ul>
+              <>
+                <button
+                  type="button"
+                  className="st-lm__morebtn"
+                  onClick={() => setLmExpanded((v) => !v)}
+                  aria-expanded={lmExpanded}
+                >
+                  {lmExpanded ? 'بستن نکته‌های بیشتر' : `نکته‌های بیشتر (${toFa(landmarkCard.facts.length)})`}
+                </button>
+                <ul className="st-lm__facts">
+                  {landmarkCard.facts.map((line) => (
+                    <li key={line}><Sparkles size={11} /> <span>{line}</span></li>
+                  ))}
+                </ul>
+              </>
             )}
           </div>
         )}

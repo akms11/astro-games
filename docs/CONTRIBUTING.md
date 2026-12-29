@@ -16,7 +16,7 @@ npm test          # آزمون‌های واحد Node (tests/*.test.js)
 
 ## ساختار کد
 
-- `src/App.jsx` — مسیریابی هش سیزده بازی (`#/zodiac`، `#/meteor`، `#/solar`، `#/moon`، `#/constellation`، `#/rover`، `#/saturn`، `#/aliens`، `#/blackhole`، `#/skydome`، `#/navigation`، `#/geocentric`، `#/eclipse`) و بارگذاری تنبل با `React.lazy`. عنوان صفحه با تغییر مسیر عوض می‌شود.
+- `src/App.jsx` — مسیریابی هش نوزده بازی (`#/workshop`، `#/skydome`، `#/eclipse`، `#/moon`، `#/navigation`، `#/geocentric`، `#/zodiac`، `#/constellation`، `#/meteor`، `#/rover`، `#/saturn`، `#/blackhole`، `#/earthmotion`، `#/crescent`، `#/starlife`، `#/aurora`، `#/transit`، `#/solar`، `#/aliens`) و بارگذاری تنبل با `React.lazy`. عنوان صفحه با تغییر مسیر عوض می‌شود.
 - `src/landing/` — صفحهٔ اصلی، آسمان پویا (`SkyBackdrop.jsx`) و پیش‌نمایش‌های SVG و اوریِری (`previews.jsx`).
 - `src/engine/` — زیرساخت مشترک بازی‌ها:
   - `three.js` — ساخت رندرر، کامپوزر بلوم (`EffectComposer` + `UnrealBloomPass` + `OutputPass`)، شیدرهای خورشید/زمین/ابر/جو، ستاره‌ها و کهکشان.

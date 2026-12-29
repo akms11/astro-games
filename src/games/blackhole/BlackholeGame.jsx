@@ -8,8 +8,12 @@ import {
   Crosshair,
   Flame,
   Info,
+  Maximize2,
+  Minimize2,
+  Minus,
   Navigation,
   Orbit,
+  Plus,
   RotateCcw,
   Rocket,
   Sparkles,
@@ -80,7 +84,7 @@ function BlackholeStartModal({ onStart, onExit }) {
         </li>
         <li>
           <Zap size={15} />
-          <span><strong>موبایل:</strong> اهرمک مجازی پایین-چپ برای رانش، دکمهٔ «پالس» پایین-راست و کشیدن انگشت روی صحنه برای چرخاندن دوربین.</span>
+          <span><strong>موبایل:</strong> اهرمک مجازی پایین-چپ برای رانش، دکمهٔ «پالس» پایین-راست و کشیدن انگشت روی صحنه برای چرخاندن دوربین. با دو انگشت (یا دکمه‌های + و −) صحنه را دور یا نزدیک کن و با دکمهٔ تمام‌صفحه، نمای بزرگ‌تری بگیر.</span>
         </li>
         <li>
           <Sparkles size={15} />
@@ -368,6 +372,8 @@ export default function BlackholeGame({ onExit }) {
   const [toast, setToast] = useState(null);
   const [touchUI, setTouchUI] = useState(false);
   const [banner, setBanner] = useState(null);
+  const [isFull, setIsFull] = useState(false);
+  const [canFullscreen, setCanFullscreen] = useState(false);
 
   const snapRef = useRef(snap);
   snapRef.current = snap;
@@ -408,6 +414,46 @@ export default function BlackholeGame({ onExit }) {
     check();
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
+  }, []);
+
+  useEffect(() => {
+    const doc = document.documentElement;
+    setCanFullscreen(!!(doc.requestFullscreen || doc.webkitRequestFullscreen));
+    const onChange = () => {
+      const fs = document.fullscreenElement || document.webkitFullscreenElement;
+      setIsFull(!!fs);
+      // پس از تغییر حالت تمام‌صفحه اندازهٔ صحنه دوباره محاسبه شود
+      window.dispatchEvent(new Event('resize'));
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    document.addEventListener('webkitfullscreenchange', onChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      document.removeEventListener('webkitfullscreenchange', onChange);
+    };
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    sounds.click();
+    try {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl) {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        return;
+      }
+      const el = document.documentElement;
+      if (el.requestFullscreen) await el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      else showToast('مرورگر تو حالت تمام‌صفحه را ندارد؛ با دکمه‌های + و − صحنه را کوچک‌تر کن', 'info', 2600);
+    } catch {
+      showToast('حالت تمام‌صفحه باز نشد؛ با دکمه‌های + و − صحنه را تنظیم کن', 'info', 2400);
+    }
+  }, [showToast]);
+
+  const zoomScene = useCallback((factor) => {
+    sounds.click();
+    apiRef.current?.zoomBy(factor);
   }, []);
 
   const addPopup = useCallback((text, tone = 'cyan') => {
@@ -629,6 +675,11 @@ export default function BlackholeGame({ onExit }) {
             <IconButton label={muted ? 'روشن‌کردن صدا' : 'قطع صدا'} onClick={toggleMute}>
               {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
             </IconButton>
+            {canFullscreen && (
+              <IconButton label={isFull ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه (بزرگ‌تر شدن صفحه)'} onClick={toggleFullscreen} active={isFull}>
+                {isFull ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+              </IconButton>
+            )}
             <IconButton label="دانشنامهٔ سیاه‌چاله" onClick={() => { sounds.click(); setEncyclopediaOpen(true); }}>
               <BookOpen size={17} />
             </IconButton>
@@ -785,6 +836,15 @@ export default function BlackholeGame({ onExit }) {
                 <span><kbd>چرخ ماوس</kbd> زوم</span>
               </div>
             )}
+
+            <div className="bh-zoom" role="group" aria-label="بزرگ‌نمایی صحنه">
+              <button type="button" className="bh-zoom__btn" onClick={() => zoomScene(1.18)} aria-label="کوچک‌تر کردن صحنه (دور شدن دوربین)" title="کوچک‌تر کردن صحنه">
+                <Minus size={16} />
+              </button>
+              <button type="button" className="bh-zoom__btn" onClick={() => zoomScene(0.84)} aria-label="بزرگ‌تر کردن صحنه (نزدیک شدن دوربین)" title="بزرگ‌تر کردن صحنه">
+                <Plus size={16} />
+              </button>
+            </div>
 
             {touchUI && (
               <>

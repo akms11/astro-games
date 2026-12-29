@@ -106,5 +106,11 @@ export function getAllBest() {
     navigation: getBest('navigation', 'default'),
     geocentric: getBest('geocentric', 'default'),
     eclipse: getBest('eclipse', 'quiz'),
+    earthmotion: getBest('earthmotion', 'default'),
+    crescent: getBest('crescent', 'quiz'),
+    workshop: getBest('workshop', 'default'),
+    starlife: getBest('starlife', 'default'),
+    aurora: getBest('aurora', 'default'),
+    transit: getBest('transit', 'default'),
   };
 }

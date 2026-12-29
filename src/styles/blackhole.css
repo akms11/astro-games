@@ -661,3 +661,44 @@
     font-size: 11.5px;
   }
 }
+
+
+/* ---------- بزرگ‌نمایی صحنه و تمام‌صفحه (موبایل) ---------- */
+.bh-zoom {
+  position: absolute;
+  z-index: 14;
+  top: 42%;
+  inset-inline-end: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bh-zoom__btn {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(8, 13, 32, 0.74);
+  border: 1px solid var(--line);
+  color: var(--ink-dim);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-1);
+  touch-action: manipulation;
+}
+.bh-zoom__btn:active {
+  transform: scale(0.94);
+  color: var(--gold);
+  border-color: rgba(255, 209, 102, 0.5);
+}
+@media (max-width: 860px) {
+  .bh-zoom {
+    top: 38%;
+    inset-inline-end: 8px;
+  }
+  .bh-zoom__btn {
+    width: 38px;
+    height: 38px;
+  }
+}
