@@ -10,7 +10,7 @@
 |---|---|---|
 | `<html lang="fa" dir="rtl">` و عنوان/توضیح فارسی | ✅ | `index.html` |
 | عنوان و توضیح یکتا برای هر مسیر | ✅ در سمت کلاینت با تغییر هش (`document.title`) | `src/App.jsx` |
-| توضیح متای به‌روز (۱۹ بازی شامل شش بازی تازه، خط‌نگار صورفلکی آسمان و موضوعات تازه) | ✅ | `index.html` |
+| توضیح متای به‌روز (۲۰ بازی شامل بازی تازهٔ سپر زمین، شش بازی سه‌بعدی‌شده، خط‌نگار آسمان و مدل زمین‌مرکزی) | ✅ | `index.html` |
 | canonical مطلق (`https://syfy.ir/`) | ✅ | `index.html` |
 | Open Graph (نوع، عنوان، توضیح، نشانی، تصویر ۱۲۰۰×۶۳۰، زبان) | ✅ | `index.html` + `public/og-image.png` |
 | Twitter Card (`summary_large_image` + تصویر) | ✅ | `index.html` |
@@ -22,7 +22,7 @@
 | فونت‌های محلی (`@fontsource`)، بافت‌های رویه‌ای و صداهای سنتزشده (بدون CDN) | ✅ | `src/main.jsx`, `src/engine/` |
 | `404.html` برای میزبانی GitHub Pages | ✅ | `public/404.html` |
 | به‌روزرسانی sitemap در تغییرات عمومی | ✅ در همین تغییر (`lastmod` ۲۰۲۶-۱۲-۲۹) | `public/sitemap.xml` |
-| توضیح متای صفحهٔ اصلی برای ۱۹ بازی و مسیرهای تازهٔ `#/workshop`، `#/earthmotion`، `#/crescent`، `#/starlife`، `#/aurora` و `#/transit` | ✅ | `index.html` + `src/landing/Landing.jsx` |
+| توضیح متای صفحهٔ اصلی برای ۲۰ بازی و مسیرهای `#/workshop`، `#/earthmotion`، `#/crescent`، `#/starlife`، `#/aurora`، `#/transit` و بازی تازهٔ `#/defense` | ✅ | `index.html` + `src/landing/Landing.jsx` |
 
 **دامنه و متغیر محیطی:** دامنه از فایل `CNAME` (syfy.ir) می‌آید و در متای مطلق `index.html` ثابت است؛ متغیر
 build-time جدا (`SITE_URL`/`APP_URL`) هنوز تعریف نشده. اگر دامنه عوض شود باید `CNAME` و نشانی‌های مطلق `index.html`،
@@ -44,7 +44,7 @@ build-time جدا (`SITE_URL`/`APP_URL`) هنوز تعریف نشده. اگر د
 ## ۳. چک‌لیست افزودن بازی یا مسیر عمومی تازه
 
 - [ ] مسیر در `src/App.jsx` با عنوان فارسی یکتا و در `document.title` ثبت شود.
-- [ ] کارت بازی در `src/landing/Landing.jsx` (آرایهٔ `primaryList` یا `moreList`) با عنوان/توضیح فارسی یکتا اضافه و آمار صفحهٔ اصلی (تعداد بازی‌ها، صحنه‌های سه‌بعدی، موضوع‌ها) به‌روز شود.
+- [ ] کارت بازی در `src/landing/Landing.jsx` (آرایهٔ `list`) با عنوان/توضیح فارسی یکتا و در جایگاه ترتیب خواسته‌شده اضافه و آمار صفحهٔ اصلی (تعداد بازی‌ها، صحنه‌های سه‌بعدی، موضوع‌ها) به‌روز شود.
 - [ ] متای `description`، OG/Twitter و JSON-LD در `index.html` (شمار بازی‌ها/توضیح) به‌روز شود.
 - [ ] `lastmod` در `public/sitemap.xml` به‌روز شود؛ اگر مسیر از حالت هش خارج شد، نشانی تازه به sitemap اضافه و `docs/SEO.md` به‌روز شود.
 - [ ] صفحه در موبایل بدون سرریز افقی و با `h1`/ساختار معنایی درست باشد و `prefers-reduced-motion` رعایت شود.
