@@ -19,6 +19,8 @@ import {
   SKY_PATH_LAYERS,
   SKY_MOTION_INFO,
   constellationsForSeason,
+  ZODIAC_CONSTELLATION_IDS,
+  zodiacConstellations,
 } from '../src/games/skydome/skyDomeData.js';
 
 test('diurnal motion: at equinox the Sun rises due east and sets due west in Tehran', () => {
@@ -129,4 +131,24 @@ test('seasonal constellations, Polaris and star positions are astronomically pla
   // Sun's declination at solstices (annual apparent motion on the ecliptic)
   assert.ok(Math.abs(eclipticToEquatorial(90, 0).decDeg - 23.44) < 0.05);
   assert.ok(Math.abs(eclipticToEquatorial(270, 0).decDeg + 23.44) < 0.05);
+});
+
+
+test('twelve zodiac constellations are available as a separate layer', () => {
+  assert.equal(ZODIAC_CONSTELLATION_IDS.length, 12);
+  assert.equal(new Set(ZODIAC_CONSTELLATION_IDS).size, 12);
+  const list = zodiacConstellations();
+  assert.equal(list.length, 12);
+  for (const c of list) {
+    assert.equal(c.zodiac, true, c.id);
+    assert.ok(SKY_CONSTELLATION_BY_ID[c.id] === c);
+    assert.ok(c.stars.length >= 3 && c.lines.length >= 2, c.id);
+    assert.ok(c.fa && c.en && c.labelAt, c.id);
+  }
+  for (const must of ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpius', 'sagittarius', 'capricornus', 'aquarius', 'pisces']) {
+    assert.ok(ZODIAC_CONSTELLATION_IDS.includes(must), must);
+  }
+  // صورت‌های فصلی همچنان فقط صورت‌های همان فصل + قطبی‌ها را برمی‌گردانند
+  assert.ok(constellationsForSeason('spring').includes('leo'));
+  assert.ok(!constellationsForSeason('spring').includes('aries'));
 });

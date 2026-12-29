@@ -1,4 +1,4 @@
-// موتور دوبعدی خط‌نگار آسمان: آسمان پرستاره، ستاره‌های درخشان، خط‌های نورانی و کشیدن خط بین ستاره‌ها
+// موتور دوبعدی خط‌نگار صورفلکی آسمان: آسمان پرستاره، ستاره‌های درخشان، خط‌های نورانی و کشیدن خط بین ستاره‌ها
 
 import { mulberry32 } from '../../utils/noise.js';
 import { drawMythFigure } from './mythFigures.js';
@@ -40,13 +40,15 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
   function computeLayout() {
     const shortLandscape = h <= 560 && w > h;
     const narrow = w < 700;
-    const padTop = shortLandscape ? 92 : narrow ? 224 : 198;
-    const padBottom = shortLandscape ? 42 : narrow ? 88 : 68;
-    const availH = Math.max(150, h - padTop - padBottom);
-    const availW = w * (shortLandscape ? 0.56 : narrow ? 0.84 : 0.54);
-    const S = Math.max(140, Math.min(availW, availH));
+    // در موبایل عمودی، پایین صحنه برای پنل کامل‌شدن (حداکثر ۴۴٪ ارتفاع) رزرو می‌شود
+    // تا شکل نهایی صورت فلکی هم‌زمان با متن پنل کامل دیده شود.
+    const padTop = shortLandscape ? 92 : narrow ? 140 : 198;
+    const padBottom = shortLandscape ? 42 : narrow ? Math.max(218, h * 0.52) : 68;
+    const availH = Math.max(120, h - padTop - padBottom);
+    const availW = w * (shortLandscape ? 0.52 : narrow ? 0.82 : 0.54);
+    const S = Math.max(120, Math.min(availW, availH));
     // در افقی گوشی پنل کامل‌شدن سمت چپ است؛ صورت فلکی کمی به راست می‌رود تا پشت پنل نماند
-    const cx = shortLandscape ? w * 0.62 : w / 2;
+    const cx = shortLandscape ? w * 0.66 : w / 2;
     layout = { cx, cy: padTop + availH / 2, S };
   }
 

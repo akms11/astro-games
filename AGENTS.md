@@ -4,7 +4,7 @@
 
 ## چیست؟
 
-سایت ایستای سیزده بازی تعاملی نجوم با React 19، Vite 8، Three.js r187 و Canvas 2D. خروجی در `dist/` ساخته و با GitHub Actions روی GitHub Pages منتشر می‌شود. همه‌چیز سمت مرورگر اجرا می‌شود؛ هیچ سرور، تحلیل‌گر یا درخواست شبکه‌ای در زمان اجرا وجود ندارد.
+سایت ایستای نوزده بازی تعاملی نجوم با React 19، Vite 8، Three.js r187 و Canvas 2D. خروجی در `dist/` ساخته و با GitHub Actions روی GitHub Pages منتشر می‌شود. همه‌چیز سمت مرورگر اجرا می‌شود؛ هیچ سرور، تحلیل‌گر یا درخواست شبکه‌ای در زمان اجرا وجود ندارد.
 
 ## دستورها
 
@@ -19,12 +19,12 @@ npm test          # آزمون‌های واحد Node برای داده‌ها،
 
 ## نقشهٔ کد
 
-- `src/App.jsx` — مسیرهای هش سیزده بازی (`#/zodiac`، `#/meteor`، `#/solar`، `#/moon`، `#/constellation`، `#/rover`، `#/saturn`، `#/aliens`، `#/blackhole`، `#/skydome`، `#/navigation`، `#/geocentric`، `#/eclipse`) با بارگذاری تنبل.
-- `src/landing/` — صفحهٔ اصلی، `SkyBackdrop.jsx` (آسمان پویا) و `previews.jsx` (پیش‌نمایش‌ها و اوریِری).
+- `src/App.jsx` — مسیرهای هش نوزده بازی (`#/workshop`، `#/skydome`، `#/eclipse`، `#/moon`، `#/navigation`، `#/geocentric`، `#/zodiac`، `#/constellation`، `#/meteor`، `#/rover`، `#/saturn`، `#/blackhole`، `#/earthmotion`، `#/crescent`، `#/starlife`، `#/aurora`، `#/transit`، `#/solar`، `#/aliens`) با بارگذاری تنبل.
+- `src/landing/` — صفحهٔ اصلی (دو فهرست `primaryList` با ۱۲ بازی به ترتیب خواسته‌شده و `moreList` با ۷ بازی تازه/بیشتر؛ هر کارت یک سطر)، `SkyBackdrop.jsx` (آسمان پویا) و `previews.jsx` (پیش‌نمایش‌ها و اوریِری).
 - `src/engine/` — `three.js` (رندرر با کیفیت تطبیقی و سقف نسبت پیکسل بر پایهٔ توان دستگاه، بلوم، پاس افکت پایانی وینیت/دانه/انحراف رنگی، شیدرها، ستاره‌ها)، `textures.js` (بافت‌های رویه‌ای)، `particles.js` (سیستم ذرات و محیط بازتابی)، `orbit.js` (دوربین مداری)، `audio.js` (سنتز صدا و موتور پیوسته).
 - `src/games/<game>/` — هر بازی: کامپوننت اصلی، صحنه، داده و اجزای همان بازی (در `constellation/` پوشهٔ `art/` تصویرهای Free Art License و `constellationArtData.js` نگاشت آن‌هاست).
-- `src/components/ui.jsx` — اجزای مشترک (TopBar، IconButton، Modal، Toast، StarRating، ScoreRing، Confetti، GameLoader، ErrorBoundary).
-- `src/styles/` — `tokens.css`، `base.css`، `ui.css` و یک فایل برای هر بازی.
+- `src/components/ui.jsx` — اجزای مشترک (TopBar، IconButton، Modal، Toast، StarRating، ScoreRing، Confetti، GameLoader، ErrorBoundary)؛ `src/components/MiniQuiz.jsx` آزمون کوتاه مشترک بازی‌های تازه.
+- `src/styles/` — `tokens.css`، `base.css`، `ui.css`، `landing.css`، `lab.css` (استایل مشترک آزمایشگاه‌های تازه؛ در `main.jsx` باید پس از CSS بازی‌ها import شود) و یک فایل برای هر بازی.
 - `src/utils/` — `format.js`، `math.js`، `storage.js`، `noise.js`، `jalali.js` (تبدیل و قالب‌بندی تاریخ هجری شمسی).
 - `tests/` — آزمون‌های واحد Node (`npm test`) برای داده‌ها و منطق بازی‌ها.
 - `public/` — `favicon.svg`، `404.html`، `og-image.png`، `robots.txt`، `sitemap.xml`.
@@ -37,7 +37,7 @@ npm test          # آزمون‌های واحد Node برای داده‌ها،
 3. **توکن‌های طراحی:** رنگ/فاصله/شعاع را از `src/styles/tokens.css` بردارید و از کلاس‌های مشترک `ui.css` استفاده کنید.
 4. **آزادسازی منابع:** هر صحنهٔ سه‌بعدی یا حلقهٔ انیمیشن باید در cleanup هوک کامل `dispose` شود (سازگاری با StrictMode). شنونده‌های `window` را هم بردارید.
 5. **کارت‌های وسط‌چین با انیمیشن:** اگر عنصری `transform: translateX(-50%)` دارد، نباید انیمیشن `popIn` بگیرد (ترنسفورم کیفریم جای آن را می‌گیرد)؛ از `popInCenter` یا `popInCenterBoth` استفاده کنید.
-6. **رکوردها:** با `submitBest(gameId, mode, score)`/`getBest` از `src/utils/storage.js` (پیشوند `astro-games:v1:`) و اتصال به `getAllBest`. ماه‌نورد برای هر مأموریت (`best:rover:m1..m12` و `roverProgress`)، بال‌های کیوان (`best:saturn:endless`)، نبرد بیگانگان (`best:aliens:default`)، لبهٔ افق (`best:blackhole:default`)، چرخ آسمان (`best:skydome:quiz`)، قطب‌نمای آسمان (`best:navigation:default`) و سایه‌های ماه و خورشید (`best:eclipse:quiz`) رکورد جدا دارند؛ مدل زمین مرکزی کاوش آزاد است.
+6. **رکوردها:** با `submitBest(gameId, mode, score)`/`getBest` از `src/utils/storage.js` (پیشوند `astro-games:v1:`) و اتصال به `getAllBest`. ماه‌نورد برای هر مأموریت (`best:rover:m1..m12` و `roverProgress`)، بال‌های کیوان (`best:saturn:endless`)، نبرد بیگانگان (`best:aliens:default`)، لبهٔ افق (`best:blackhole:default`)، چرخ آسمان (`best:skydome:quiz`)، قطب‌نمای آسمان (`best:navigation:default`)، سایه‌های ماه و خورشید (`best:eclipse:quiz`) و بازی‌های تازه (`best:earthmotion:default`، `best:crescent:quiz`، `best:workshop:default`، `best:starlife:default`، `best:aurora:default`، `best:transit:default`) رکورد جدا دارند؛ مدل زمین مرکزی کاوش آزاد است. کشف لایه‌های کارگاه در `found:workshop` ذخیره می‌شود.
 7. **حریم خصوصی:** هیچ اطلاعات شخصی، مسیر محلی، ایمیل یا داده‌ای از دستگاه کاربر در کد، مستندات یا کامیت‌ها قرار ندهید. کامیت‌ها با ایمیل noreply گیت‌هاب انجام شوند.
 8. **دسترس‌پذیری:** دکمه‌های آیکونی `aria-label` و `title` فارسی داشته باشند؛ `prefers-reduced-motion` رعایت شود.
 

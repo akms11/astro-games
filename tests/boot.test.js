@@ -50,7 +50,7 @@ test('build targets older browsers and game chunks have a timeout instead of an 
   assert.match(appSource, /function lazyGame\(/);
   assert.match(appSource, /game-chunk-timeout/);
   const lazyCalls = appSource.match(/component: lazyGame\(\(\) => import\(/g) ?? [];
-  assert.equal(lazyCalls.length, 13);
+  assert.equal(lazyCalls.length, 19);
 });
 
 test('built index.html keeps the boot guard before the module script when dist exists', (t) => {

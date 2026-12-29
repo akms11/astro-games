@@ -58,10 +58,11 @@ import {
 
 const QUIZ_LEN = 6;
 
-const DEFAULT_LAYERS = { constellations: true, sun: true, moon: true, planets: true, ecliptic: true };
+const DEFAULT_LAYERS = { constellations: true, zodiac: false, sun: true, moon: true, planets: true, ecliptic: true };
 
 const LAYER_BUTTONS = [
   { id: 'constellations', fa: 'صورت‌های فصلی' },
+  { id: 'zodiac', fa: '۱۲ صورت دایرةالبروج' },
   { id: 'sun', fa: 'مسیر خورشید' },
   { id: 'moon', fa: 'مسیر ماه' },
   { id: 'planets', fa: 'مسیر سیارات' },
@@ -241,6 +242,7 @@ function SkyStartModal({ startMode, setStartMode, onStart, onExit }) {
    ============================================================ */
 const LAYER_ICONS = {
   constellations: Sparkles,
+  zodiac: Star,
   sun: Sun,
   moon: Moon,
   planets: Orbit,
@@ -305,6 +307,13 @@ function SkyMotionModal({ seasonId, onClose }) {
       <p className="s-help-text">
         در هر فصل، صورت‌های فلکیِ نیمه‌شبِ همان فصل با خط و نام مشخص شده‌اند و دب اکبر، دب اصغر و ذات‌الکرسی در عرض ایران
         همیشه دور ستارهٔ قطبی می‌چرخند و غروب نمی‌کنند. ستارهٔ قطبی با حلقهٔ طلایی نشان داده شده است.
+      </p>
+      <h4 className="modal-section-title"><Layers size={14} /> دکمهٔ «۱۲ صورت دایرةالبروج»</h4>
+      <p className="s-help-text">
+        کنار لایه‌های دیگر یک دکمهٔ جدا برای دوازده صورت فلکی منطقةالبروج (حمل، ثور، جوزا، سرطان، اسد، سنبله، میزان، عقرب،
+        قوس، جدی، دلو و حوت) گذاشته شده است. با روشن‌کردن آن، این دوازده صورت فلکی با ستاره‌ها، خط‌ها و نامشان روی گنبد
+        نمایش داده می‌شوند؛ همان صورت‌هایی که خورشید در طول سال از میان آن‌ها می‌گذرد. با خاموش‌کردن آن دوباره فقط
+        صورت‌های فصلی دیده می‌شوند.
       </p>
       <div className="modal-actions modal-actions--center">
         <button type="button" className="btn btn-primary" onClick={onClose}>متوجه شدم</button>

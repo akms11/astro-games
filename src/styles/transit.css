@@ -1,0 +1,258 @@
+/* ============================================================
+   بازی تازه: گذر عطارد و ناهید از مقابل خورشید
+   ============================================================ */
+
+.transit-stage {
+  min-height: 310px;
+}
+
+.transit-canvas-host {
+  position: absolute;
+  inset: 0;
+}
+
+.transit-orbit-card {
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  inset-inline-start: 10px;
+  width: 196px;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.4));
+}
+
+.transit-orbit-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.transit-no-badge {
+  position: absolute;
+  z-index: 6;
+  bottom: 10px;
+  inset-inline-start: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--r-pill);
+  background: rgba(34, 8, 14, 0.82);
+  border: 1px solid rgba(255, 107, 122, 0.55);
+  color: #ffc4ca;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.7;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.transit-contact-badge {
+  position: absolute;
+  z-index: 6;
+  top: 10px;
+  inset-inline-end: 12px;
+  padding: 4px 11px;
+  border-radius: var(--r-pill);
+  background: rgba(6, 10, 26, 0.76);
+  border: 1px solid var(--line);
+  color: var(--ink-dim);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.7;
+  max-width: 55%;
+  text-align: center;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.transit-contact-badge.is-full {
+  border-color: rgba(79, 224, 168, 0.45);
+  color: #9af0cf;
+}
+
+.transit-contact-badge.is-partial {
+  border-color: rgba(255, 209, 102, 0.5);
+  color: #ffe2a0;
+}
+
+.transit-controls {
+  justify-content: flex-start;
+}
+
+.transit-node-field {
+  flex: 1 1 280px;
+}
+
+.transit-phase-field {
+  flex: 1 1 220px;
+}
+
+.transit-node-val {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.transit-quick,
+.transit-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.transit-verdict {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--vc) 45%, transparent);
+  background: color-mix(in srgb, var(--vc) 9%, rgba(6, 10, 26, 0.5));
+}
+
+.transit-verdict__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.transit-verdict__dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--vc);
+  box-shadow: 0 0 10px var(--vc);
+}
+
+.transit-verdict h3 {
+  font-size: 21px;
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+.transit-verdict p {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.9;
+  color: var(--ink-dim);
+}
+
+.transit-events {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+  max-height: 218px;
+  overflow-y: auto;
+  padding-inline-end: 2px;
+}
+
+.transit-event {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: rgba(6, 10, 26, 0.5);
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.transit-event:hover {
+  border-color: var(--line-strong);
+}
+
+.transit-event.is-active {
+  border-color: rgba(255, 209, 102, 0.55);
+  background: rgba(255, 209, 102, 0.08);
+}
+
+.transit-event__date {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.transit-event__date b {
+  font-size: 12.5px;
+  color: var(--gold);
+}
+
+.transit-event__date small {
+  font-size: 9.5px;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.transit-event__note {
+  font-size: 10.5px;
+  line-height: 1.75;
+  color: var(--ink-dim);
+}
+
+.transit-safety {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  background: rgba(255, 107, 122, 0.08);
+  border-color: rgba(255, 107, 122, 0.32);
+  color: #ffc4ca;
+}
+
+.transit-safety svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: #ffb0b9;
+}
+
+.transit-safety b {
+  color: #ffb0b9;
+}
+
+@media (max-width: 920px) {
+  .transit-stage {
+    min-height: 270px;
+  }
+  .transit-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .transit-quick,
+  .transit-play {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 720px) {
+  .transit-orbit-card {
+    display: none;
+  }
+  .transit-stage {
+    min-height: 235px;
+  }
+  .transit-contact-badge {
+    max-width: 68%;
+    font-size: 10px;
+    padding: 3px 8px;
+  }
+  .transit-no-badge {
+    font-size: 10px;
+    padding: 4px 9px;
+    max-width: calc(100% - 20px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .transit-stage {
+    min-height: 150px;
+  }
+  .transit-orbit-card {
+    width: 150px;
+  }
+}

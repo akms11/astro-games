@@ -1,0 +1,198 @@
+/* ============================================================
+   بازی تازه: خورشید و شفق‌های قطبی (از لکه‌های خورشیدی تا وان‌آلن و شفق)
+   ============================================================ */
+
+.aurora-stage {
+  min-height: 300px;
+}
+
+.aurora-canvas-host {
+  position: absolute;
+  inset: 0;
+}
+
+.aurora-stage-badge {
+  gap: 6px;
+}
+
+.aurora-stage-badge b {
+  color: var(--gold);
+  font-size: 11px;
+}
+
+.aurora-controls {
+  justify-content: flex-start;
+}
+
+.aurora-wind-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: auto;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.aurora-wind-note svg {
+  color: var(--cyan);
+}
+
+.aurora-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.aurora-step {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(6, 10, 26, 0.5);
+  color: var(--ink-dim);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.aurora-step:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.aurora-step__num {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(150, 178, 255, 0.12);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.aurora-step svg {
+  flex-shrink: 0;
+  color: var(--sc);
+}
+
+.aurora-step.is-active {
+  color: #fff;
+  border-color: color-mix(in srgb, var(--sc) 65%, transparent);
+  background: color-mix(in srgb, var(--sc) 15%, rgba(10, 16, 40, 0.7));
+}
+
+.aurora-step.is-active .aurora-step__num {
+  background: var(--sc);
+  color: #0b1024;
+}
+
+.aurora-step-card {
+  padding: 10px 11px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--sc) 35%, rgba(150, 178, 255, 0.14));
+  background: color-mix(in srgb, var(--sc) 7%, rgba(6, 10, 26, 0.55));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.aurora-step-card h3 {
+  font-size: 23px;
+}
+
+.aurora-step-card p {
+  font-size: 12px;
+  line-height: 1.95;
+  color: var(--ink-dim);
+}
+
+.aurora-warning {
+  background: rgba(255, 107, 122, 0.1);
+  border-color: rgba(255, 107, 122, 0.4);
+  color: #ffc4ca;
+}
+
+.aurora-warning b {
+  color: #ffb0b9;
+}
+
+.aurora-text {
+  margin-top: 5px;
+  font-size: 11.5px;
+  line-height: 1.95;
+  color: var(--ink-dim);
+}
+
+.aurora-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  margin-top: 8px;
+}
+
+.aurora-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: rgba(6, 10, 26, 0.5);
+  font-size: 10px;
+  line-height: 1.7;
+  color: var(--ink-dim);
+  cursor: help;
+}
+
+.aurora-color i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.aurora-stat {
+  grid-column: span 2;
+}
+
+.aurora-stat b {
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.aurora-side .lab-kicker {
+  margin-bottom: 2px;
+}
+
+@media (max-width: 920px) {
+  .aurora-stage {
+    min-height: 270px;
+  }
+}
+
+@media (max-width: 640px) {
+  .aurora-stage {
+    min-height: 230px;
+  }
+  .aurora-wind-note {
+    margin-inline-start: 0;
+    flex-basis: 100%;
+  }
+  .aurora-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .aurora-stage {
+    min-height: 150px;
+  }
+}

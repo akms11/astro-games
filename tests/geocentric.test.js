@@ -8,6 +8,9 @@ import {
   epicycleState,
   tracePoints,
   orbitVisible,
+  GEO_SUN,
+  GEO_BODIES,
+  GEO_BODY_BY_ID,
 } from '../src/games/geocentric/geocentricData.js';
 
 test('five classical planets have closed full-cycle loops and retrograde phases', () => {
@@ -71,4 +74,29 @@ test('orbit visibility supports all orbits together and a single planet orbit', 
   for (const id of ids) assert.equal(orbitVisible('all', id), true);
   assert.equal(orbitVisible('mars', 'mars'), true);
   for (const id of ids) if (id !== 'mars') assert.equal(orbitVisible('mars', id), false);
+});
+
+
+test('Sun has a simple orbit around Earth, toggleable like the planets, without epicycle', () => {
+  assert.equal(GEO_SUN.id, 'sun');
+  assert.equal(GEO_SUN.isSun, true);
+  assert.equal(GEO_SUN.epicycleR, 0);
+  assert.equal(GEO_SUN.k, 0);
+  assert.equal(GEO_SUN.loops, 0);
+  assert.ok(GEO_SUN.deferentR > 1.55 && GEO_SUN.deferentR < 1.9, 'between Venus and Mars');
+  assert.ok(GEO_SUN.facts.length >= 3 && GEO_SUN.summary.length > 30);
+  // مدار خورشید یک دایرهٔ بستهٔ ساده است و هیچ رجعتی ندارد
+  const a = epicyclePosition(GEO_SUN, 0);
+  const b = epicyclePosition(GEO_SUN, Math.PI * 2);
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 1e-9);
+  for (let i = 0; i < 72; i++) {
+    assert.equal(epicycleState(GEO_SUN, (i / 72) * Math.PI * 2).retrograde, false);
+  }
+  // شش جسم در نمای زمین‌مرکزی: پنج سیاره + خورشید
+  assert.deepEqual(GEO_BODIES.map((p) => p.id), ['mercury', 'venus', 'sun', 'mars', 'jupiter', 'saturn']);
+  assert.equal(GEO_BODY_BY_ID.sun, GEO_SUN);
+  assert.equal(orbitVisible('all', 'sun'), true);
+  assert.equal(orbitVisible('sun', 'sun'), true);
+  assert.equal(orbitVisible('sun', 'mars'), false);
+  assert.equal(orbitVisible('mars', 'sun'), false);
 });

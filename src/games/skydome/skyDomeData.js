@@ -336,6 +336,7 @@ export const SKY_CONSTELLATIONS = [
   },
   {
     id: 'leo',
+    zodiac: true,
     fa: 'شیر',
     en: 'Leo',
     color: '#8fd0ff',
@@ -355,6 +356,7 @@ export const SKY_CONSTELLATIONS = [
   },
   {
     id: 'virgo',
+    zodiac: true,
     fa: 'سنبله',
     en: 'Virgo',
     color: '#8fd0ff',
@@ -436,6 +438,7 @@ export const SKY_CONSTELLATIONS = [
   },
   {
     id: 'scorpius',
+    zodiac: true,
     fa: 'کژدم',
     en: 'Scorpius',
     color: '#8fd0ff',
@@ -529,6 +532,7 @@ export const SKY_CONSTELLATIONS = [
   },
   {
     id: 'gemini',
+    zodiac: true,
     fa: 'دوپیکر',
     en: 'Gemini',
     color: '#8fd0ff',
@@ -549,6 +553,7 @@ export const SKY_CONSTELLATIONS = [
   },
   {
     id: 'taurus',
+    zodiac: true,
     fa: 'ثور (گاو)',
     en: 'Taurus',
     color: '#8fd0ff',
@@ -582,11 +587,154 @@ export const SKY_CONSTELLATIONS = [
     lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [0, 5], [5, 6]],
     labelAt: [5.6, 50.6],
   },
+  {
+    id: 'aries',
+    zodiac: true,
+    fa: 'حمل',
+    en: 'Aries',
+    color: '#ffd27a',
+    stars: [
+      [2.119, 23.46], // همال
+      [1.911, 20.81], // شرطان
+      [1.884, 19.29], // بطین
+      [2.833, 27.26], // ۴۱ حمل
+      [2.656, 21.34], // δ حمل
+    ],
+    lines: [[0, 1], [1, 2], [1, 3], [0, 4]],
+    labelAt: [2.2, 27.0],
+  },
+  {
+    id: 'cancer',
+    zodiac: true,
+    fa: 'خرچنگ',
+    en: 'Cancer',
+    color: '#ffd27a',
+    stars: [
+      [8.275, 9.19], // طارف
+      [8.975, 11.86], // اکیوبنس
+      [8.745, 18.15], // اسلوس
+      [8.722, 21.47], // تگمن
+      [8.778, 28.76], // یوتا
+      [8.205, 17.65],
+    ],
+    lines: [[0, 2], [1, 2], [2, 3], [3, 4], [2, 5]],
+    labelAt: [8.6, 14.0],
+  },
+  {
+    id: 'libra',
+    zodiac: true,
+    fa: 'میزان',
+    en: 'Libra',
+    color: '#ffd27a',
+    stars: [
+      [14.848, -16.04], // زوبن‌الج너بی
+      [15.283, -9.38], // زوبن‌الشمالی
+      [15.592, -14.79],
+      [15.068, -25.28],
+      [15.615, -28.13],
+    ],
+    lines: [[0, 1], [1, 2], [2, 3], [3, 0], [2, 4]],
+    labelAt: [15.1, -8.0],
+  },
+  {
+    id: 'sagittarius',
+    zodiac: true,
+    fa: 'قوس',
+    en: 'Sagittarius',
+    color: '#ffd27a',
+    stars: [
+      [18.403, -34.38], // قوس جنوبی
+      [18.921, -26.30], // نونکی
+      [19.044, -29.88], // عسله
+      [18.350, -29.83], // قوس میانی
+      [18.466, -25.42], // قوس شمالی
+      [18.097, -30.42], // النصل
+      [18.762, -26.99],
+    ],
+    lines: [[0, 3], [3, 5], [3, 4], [4, 1], [0, 2], [2, 1], [1, 6], [6, 4]],
+    labelAt: [18.6, -21.0],
+  },
+  {
+    id: 'capricornus',
+    zodiac: true,
+    fa: 'جدی',
+    en: 'Capricornus',
+    color: '#ffd27a',
+    stars: [
+      [20.305, -12.51], // الجدی
+      [20.350, -14.78], // دابیح
+      [21.784, -16.13], // ذنب الجدی
+      [21.668, -16.66], // ناشرا
+      [21.444, -22.41],
+      [21.099, -17.23],
+      [20.085, -26.92],
+    ],
+    lines: [[0, 1], [1, 5], [5, 2], [2, 3], [3, 4], [4, 5]],
+    labelAt: [20.9, -9.5],
+  },
+  {
+    id: 'aquarius',
+    zodiac: true,
+    fa: 'دلو',
+    en: 'Aquarius',
+    color: '#ffd27a',
+    stars: [
+      [22.096, -0.32], // سعدالملک
+      [21.526, -5.57], // سعدالسعود
+      [22.361, -1.39], // سعدالاخبیه
+      [22.911, -15.82], // سعدالذابح
+      [22.490, -0.02],
+      [22.107, -7.78],
+      [22.589, -0.12],
+      [22.281, -7.78],
+    ],
+    lines: [[0, 1], [1, 5], [5, 2], [2, 0], [5, 7], [7, 3], [1, 4]],
+    labelAt: [22.0, 4.0],
+  },
+  {
+    id: 'pisces',
+    zodiac: true,
+    fa: 'حوت',
+    en: 'Pisces',
+    color: '#ffd27a',
+    stars: [
+      [1.524, 15.35],
+      [23.286, 3.28],
+      [2.034, 2.76], // الرشا
+      [23.996, 6.86],
+      [23.665, 5.63],
+      [23.464, 6.38],
+      [1.686, 5.49],
+      [1.061, 7.89],
+    ],
+    lines: [[7, 0], [7, 6], [6, 2], [2, 4], [4, 5], [5, 3], [3, 1], [4, 1]],
+    labelAt: [23.9, 15.5],
+  },
 ];
 
 export const SKY_CONSTELLATION_BY_ID = Object.fromEntries(SKY_CONSTELLATIONS.map((c) => [c.id, c]));
 
 export const ALWAYS_CONSTELLATIONS = ['ursa-major', 'ursa-minor', 'cassiopeia'];
+
+/** دوازده صورت فلکی منطقه‌البروج (دایرةالبروج) */
+export const ZODIAC_CONSTELLATION_IDS = [
+  'aries',
+  'taurus',
+  'gemini',
+  'cancer',
+  'leo',
+  'virgo',
+  'libra',
+  'scorpius',
+  'sagittarius',
+  'capricornus',
+  'aquarius',
+  'pisces',
+];
+
+export function zodiacConstellations() {
+  return ZODIAC_CONSTELLATION_IDS.map((id) => SKY_CONSTELLATION_BY_ID[id]).filter(Boolean);
+}
 
 export const SEASON_CONSTELLATIONS = {
   spring: ['leo', 'virgo', 'bootes'],
