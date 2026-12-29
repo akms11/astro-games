@@ -14,7 +14,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { WORKSHOP_BODIES, WORKSHOP_BY_ID, WORKSHOP_QUIZ } from './workshopData.js';
-import { createWorkshopScene } from './workshopScene.js';
+import { createWorkshopScene } from './workshopBabylonScene.ts';
 import { sounds, setMuted } from '../../engine/audio.js';
 import { addDiscovered, getDiscovered, getMutedPref, setMutedPref } from '../../utils/storage.js';
 import { toFa } from '../../utils/format.js';
@@ -142,10 +142,19 @@ export default function WorkshopGame({ onExit }) {
   useEffect(() => {
     if (!host) return undefined;
     let api = null;
+    let cancelled = false;
+    setSceneReady(false);
+    setWebglError(false);
     try {
       api = createWorkshopScene(host, {
         onPickLayer: (id) => cbRef.current.onPickLayer && cbRef.current.onPickLayer(id),
         getSelectedLayer: () => cbRef.current._selectedId,
+        onReady: () => {
+          if (!cancelled) setSceneReady(true);
+        },
+        onError: () => {
+          if (!cancelled) setWebglError(true);
+        },
       });
     } catch (err) {
       if (import.meta.env.DEV) console.error(err);
@@ -155,8 +164,8 @@ export default function WorkshopGame({ onExit }) {
     apiRef.current = api;
     if (import.meta.env.DEV) window.__workshopApi = api;
     setSceneApi(api);
-    setSceneReady(true);
     return () => {
+      cancelled = true;
       apiRef.current = null;
       if (import.meta.env.DEV) delete window.__workshopApi;
       setSceneApi(null);
@@ -316,7 +325,7 @@ export default function WorkshopGame({ onExit }) {
                 {!sceneReady && !webglError && (
                   <div className="z-scene-loading">
                     <div className="orbit-loader" />
-                    <span>در حال آماده‌سازی برش سه‌بعدی…</span>
+                    <span>در حال آماده‌سازی کارگاه سه‌بعدی…</span>
                   </div>
                 )}
               </div>
