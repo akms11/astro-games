@@ -84,7 +84,6 @@ test('audio engine has reverb bus, richer SFX suite and ambience presets', () =>
 test('photoreal 3D scenes use skybox, environment lighting and disposal', () => {
   for (const p of [
     'src/games/defense/defenseScene.js',
-    'src/games/workshop/workshopScene.js',
     'src/games/earthmotion/earthMotionScene.js',
     'src/games/starlife/starLifeScene.js',
     'src/games/aurora/auroraScene.js',

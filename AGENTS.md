@@ -4,7 +4,7 @@
 
 ## چیست؟
 
-سایت ایستای بیست بازی تعاملی نجوم با React 19، Vite 8، Three.js r187 و Canvas 2D. خروجی در `dist/` ساخته و با GitHub Actions روی GitHub Pages منتشر می‌شود. همه‌چیز سمت مرورگر اجرا می‌شود؛ هیچ سرور، تحلیل‌گر یا درخواست شبکه‌ای در زمان اجرا وجود ندارد.
+سایت ایستای بیست بازی تعاملی نجوم با React 19، Vite 8، Three.js r187، Babylon.js 9 (TypeScript، بازی پایلوت کارگاه) و Canvas 2D. خروجی در `dist/` ساخته و با GitHub Actions روی GitHub Pages منتشر می‌شود. همه‌چیز سمت مرورگر اجرا می‌شود؛ هیچ سرور، تحلیل‌گر یا درخواست شبکه‌ای در زمان اجرا وجود ندارد.
 
 ## دستورها
 
@@ -15,6 +15,8 @@ npm run build     # ساخت خروجی تولید در dist/
 npm run preview   # نمایش خروجی تولید روی پورت 4173
 npm run check     # همان build (بررسی سریع سلامت)
 npm test          # آزمون‌های واحد Node برای داده‌ها، جلالی و منطق بازی‌ها (tests/*.test.js)
+npm run typecheck # بررسی نوع‌های TypeScript (tsc --noEmit) برای موتور Babylon و صحنهٔ کارگاه
+npm run assets    # بازتولید assets/env/astro_space_1k.hdr و assets/models/workshop_probe.glb
 ```
 
 ## نقشهٔ کد
@@ -22,12 +24,15 @@ npm test          # آزمون‌های واحد Node برای داده‌ها،
 - `src/App.jsx` — مسیرهای هش بیست بازی (`#/solar`، `#/earthmotion`، `#/workshop`، `#/eclipse`، `#/moon`، `#/skydome`، `#/navigation`، `#/constellation`، `#/meteor`، `#/rover`، `#/crescent`، `#/aurora`، `#/transit`، `#/geocentric`، `#/zodiac`، `#/starlife`، `#/saturn`، `#/blackhole`، `#/aliens`، `#/defense`) با بارگذاری تنبل.
 - `src/landing/` — صفحهٔ اصلی (یک فهرست واحد `games` با ۲۰ بازی به ترتیب خواسته‌شده؛ هر کارت یک سطر)، `SkyBackdrop.jsx` (آسمان پویا) و `previews.jsx` (پیش‌نمایش‌ها و اوریِری).
 - `src/engine/` — `three.js` (رندرر با کیفیت تطبیقی و سقف نسبت پیکسل بر پایهٔ توان دستگاه، بلوم، پاس افکت پایانی تیزکردن/کنتراست/وینیت/دانه/انحراف رنگی، شیدرهای واقع‌گرایانهٔ خورشید/زمین/ابر/جو، `createSkybox` و `createSpaceEnvironment`، ستاره‌ها)، `textures.js` (بافت‌های رویه‌ای: نقشه‌های روز/شب/ابر/برجستگی زمین و ماه، سیارات، کهکشان، سحابی، صخره و آسمان یکسره)، `lensflare.js` (جلوهٔ عدسی خورشید)، `particles.js` (سیستم ذرات و محیط بازتابی)، `orbit.js` (دوربین مداری)، `lab3d.js` (ابزار مشترک صحنه‌های آزمایشگاهی: برچسب Sprite، هاله، ستاره، کهکشان مارپیچی و آزادسازی زیردرخت)، `audio.js` (سنتز صدا، ریورب، افکت‌های غنی و موتور موسیقی محیطی با `startAmbience`/`stopAmbience`).
-- `src/games/<game>/` — هر بازی: کامپوننت اصلی، صحنه، داده و اجزای همان بازی (در `constellation/` پوشهٔ `art/` تصویرهای Free Art License و `constellationArtData.js` نگاشت آن‌هاست).
+- `src/engine/babylon/` — موتور تازهٔ TypeScript برای بازی‌های Babylon.js (پایلوت: `workshop`): `engine.ts` (اولویت WebGPU + بازگشت خودکار WebGL2؛ پارامتر `?renderer=webgl|webgpu`)، `quality.ts` (کیفیت تطبیقی و `?quality=low|mid|high`)، `textures.ts` (بافت‌های رویه‌ای بوم‌محور و `DynamicTexture`)، `materials.ts` (PBR/Unlit/افزودنی)، `fx.ts` (`DefaultRenderingPipeline`: Bloom، DOF، FXAA/MSAA، رنگ‌بندی KHR Neutral، وینیت، دانه، انحراف رنگی + `SSAO2RenderingPipeline`)، `orbitCamera.ts` (`ArcRotateCamera` با اینرسی و بازنشانی فنری)، `particles.ts`، `assets.ts` (بارگذار GLB)، `motion.ts` (فنر میراشده). صحنه‌های Babylon باید `.ts` باشند و با `npm run typecheck` بررسی شوند.
+- `src/games/<game>/` — هر بازی: کامپوننت اصلی، صحنه، داده و اجزای همان بازی (در `constellation/` پوشهٔ `art/` تصویرهای Free Art License و `constellationArtData.js` نگاشت آن‌هاست). `workshop/workshopBabylonScene.ts` صحنهٔ پایلوت Babylon.js است.
+- `scripts/build-babylon-assets.mjs` — سازندهٔ دارایی‌های رویه‌ای Babylon: محیط HDR فضایی (RGBE) و مدل GLB کاوشگر با انیمیشن؛ خروجی در `public/assets/`.
+- `public/assets/` — دارایی‌های همراه‌بسته‌شدهٔ Babylon (HDR و GLB)؛ هیچ دارایی از CDN بارگذاری نمی‌شود.
 - `src/components/ui.jsx` — اجزای مشترک (TopBar، IconButton، Modal، Toast، StarRating، ScoreRing، Confetti، GameLoader، ErrorBoundary)؛ `src/components/MiniQuiz.jsx` آزمون کوتاه مشترک بازی‌های تازه.
 - `src/styles/` — `tokens.css`، `base.css`، `ui.css`، `landing.css`، `lab.css` (استایل مشترک آزمایشگاه‌های تازه؛ در `main.jsx` باید پس از CSS بازی‌ها import شود) و یک فایل برای هر بازی.
 - `src/utils/` — `format.js`، `math.js`، `storage.js`، `noise.js`، `jalali.js` (تبدیل و قالب‌بندی تاریخ هجری شمسی).
 - `tests/` — آزمون‌های واحد Node (`npm test`) برای داده‌ها و منطق بازی‌ها.
-- `public/` — `favicon.svg`، `404.html`، `og-image.png`، `robots.txt`، `sitemap.xml`.
+- `public/` — `favicon.svg`، `404.html`، `og-image.png`، `robots.txt`، `sitemap.xml` و `assets/` (HDR و GLB تولیدشده توسط اسکریپت).
 - `docs/` — `VERSION`، `CHANGELOG.md`، `DESIGN.md`، `CONTRIBUTING.md`، `TESTING.md`، `SEO.md`، `deployment.md`، `operations.md`، `agent-memory/`.
 
 ## قواعد کلیدی

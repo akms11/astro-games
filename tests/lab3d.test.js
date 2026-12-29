@@ -11,7 +11,6 @@ test('shared lab3d helpers exist and are used by the new 3D scenes', () => {
     assert.ok(helper.includes(`export function ${name}`), name);
   }
   for (const p of [
-    'src/games/workshop/workshopScene.js',
     'src/games/earthmotion/earthMotionScene.js',
     'src/games/crescent/crescentScene.js',
     'src/games/starlife/starLifeScene.js',
@@ -26,18 +25,19 @@ test('shared lab3d helpers exist and are used by the new 3D scenes', () => {
   }
 });
 
-test('workshop 3D cutaway: game hosts a WebGL scene with a partial-sphere cutaway and two cut faces', () => {
+test('workshop cutaway pilot: Babylon.js scene with a partial-sphere cutaway, cut faces and 3D picking', () => {
   const game = read('src/games/workshop/WorkshopGame.jsx');
-  const scene = read('src/games/workshop/workshopScene.js');
-  assert.ok(game.includes("from './workshopScene.js'"));
+  const scene = read('src/games/workshop/workshopBabylonScene.ts');
+  assert.ok(game.includes("from './workshopBabylonScene.ts'"));
   assert.ok(game.includes('createWorkshopScene'));
   assert.ok(game.includes('workshop-canvas-host scene-container'));
   assert.ok(!game.includes('<canvas'));
   assert.ok(scene.includes('PHI_LEN'));
-  assert.ok(scene.includes('SphereGeometry(rOut, 96, 64, PHI_START, PHI_LEN)'));
-  assert.ok(scene.includes('createSunMaterial'));
-  assert.ok(scene.includes('SmoothOrbit'));
-  assert.ok(scene.includes('raycast') || scene.includes('Raycaster'));
+  assert.ok(scene.includes('function buildSphereShell'));
+  assert.ok(scene.includes('function buildCutSector'));
+  assert.ok(scene.includes('PBRMaterial'));
+  assert.ok(scene.includes('createOrbitCamera'));
+  assert.ok(scene.includes('scene.pick('));
 });
 
 test('crescent 3D sky dome supports west and east horizon views and free 360° look-around', () => {
