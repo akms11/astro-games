@@ -291,6 +291,7 @@ export default function ConstellationGame({ onExit }) {
   const elapsedRef = useRef(0);
   elapsedRef.current = elapsed;
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
 
   const total = queue.length;
   const level = queue.length ? LEVEL_BY_ID[queue[idx]] : null;
@@ -422,6 +423,7 @@ export default function ConstellationGame({ onExit }) {
   const startGame = useCallback(
     (diffId, len) => {
       sounds.unlock();
+      sounds.startAmbience('temple', { volume: 0.85 });
       const ids = shuffle(LEVELS.map((l) => l.id)).slice(0, len);
       setDifficulty(diffId);
       setLength(len);

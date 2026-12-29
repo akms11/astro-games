@@ -10,6 +10,8 @@ import {
   createStarfield,
   createMilkyWay,
   createNebula,
+  createSkybox,
+  createSpaceEnvironment,
   disposeScene,
   disposeRenderer,
   projectToScreen,
@@ -17,12 +19,15 @@ import {
 } from '../../engine/three.js';
 import {
   makePlanetTexture,
+  makePlanetBump,
   makeEarthTextures,
   makeRingTexture,
   makeHaloTexture,
   makeGlowTexture,
   makeDotTexture,
+  makeSkyboxTexture,
 } from '../../engine/textures.js';
+import { createLensFlare } from '../../engine/lensflare.js';
 import { SmoothOrbit } from '../../engine/orbit.js';
 import {
   BODIES,
@@ -38,6 +43,7 @@ import { clamp, shortestAngleDelta } from '../../utils/math.js';
 import { gaussian, mulberry32 } from '../../utils/noise.js';
 
 const TAU = Math.PI * 2;
+const _sunOrigin = new THREE.Vector3(0, 0, 0);
 const OORT_INNER = 46;
 const OORT_OUTER = 72;
 
@@ -108,6 +114,8 @@ export function createSolarScene(container, callbacks = {}) {
     radius: 0.48,
     threshold: 0.8,
   });
+  const env = createSpaceEnvironment(renderer);
+  scene.environment = env.texture;
 
   function fitRadius(aspect) {
     const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
@@ -142,6 +150,10 @@ export function createSolarScene(container, callbacks = {}) {
   const earthTex = makeEarthTextures();
   const ringTex = makeRingTexture();
 
+  const skybox = createSkybox(makeSkyboxTexture(), 430);
+  scene.add(skybox);
+  const lensFlare = createLensFlare({ color: 0xffe2b4, intensity: 1, size: 0.88, ghosts: 4 });
+  scene.add(lensFlare.group);
   const skyGroup = new THREE.Group();
   scene.add(skyGroup);
   const field = createStarfield({ count: Math.round(1700 * starFactor), rMin: 170, rMax: 320, size: 2.1, opacity: 0.9, seed: 31 });
@@ -198,8 +210,11 @@ export function createSolarScene(container, callbacks = {}) {
       if (b.id === 'haumea') mesh.scale.set(1.45, 0.82, 0.95);
     } else {
       const map = b.texture === 'earth' ? earthTex.dayMap : makePlanetTexture(b.texture);
+      const rocky = ['mercury', 'mars', 'pluto', 'moon'].includes(b.texture);
       const mat = new THREE.MeshStandardMaterial({
         map,
+        bumpMap: rocky ? makePlanetBump(b.texture === 'pluto' ? 'mercury' : b.texture) : null,
+        bumpScale: rocky ? 0.22 : 0,
         roughness: 0.94,
         metalness: 0.0,
       });
@@ -818,7 +833,9 @@ export function createSolarScene(container, callbacks = {}) {
     gl[1].material.opacity = 0.22 + Math.sin(t * 1.1 + 0.7) * 0.04;
     gl[2].material.opacity = 0.08 + Math.sin(t * 0.8 + 1.3) * 0.02;
 
+    skybox.rotation.y += dt * 0.0012;
     orbit.update(dt);
+    lensFlare.update(camera, _sunOrigin, 0.52);
     composer.render();
     raf = requestAnimationFrame(animate);
   }
@@ -922,6 +939,7 @@ export function createSolarScene(container, callbacks = {}) {
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerleave', onPointerLeave);
       orbit.dispose();
+      env.dispose();
       disposeScene(scene);
       disposeRenderer(renderer);
     },

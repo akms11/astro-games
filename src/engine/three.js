@@ -169,6 +169,10 @@ const FINISH_SHADER = {
     uVignette: { value: 0.32 },
     uGrain: { value: 0.028 },
     uChroma: { value: 0.0011 },
+    uContrast: { value: 1.06 },
+    uSaturation: { value: 1.1 },
+    uSharpen: { value: 0.32 },
+    uTexel: { value: new THREE.Vector2(1 / 1440, 1 / 900) },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -183,6 +187,10 @@ const FINISH_SHADER = {
     uniform float uVignette;
     uniform float uGrain;
     uniform float uChroma;
+    uniform float uContrast;
+    uniform float uSaturation;
+    uniform float uSharpen;
+    uniform vec2 uTexel;
     varying vec2 vUv;
     float hash(vec2 p) {
       return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -196,8 +204,26 @@ const FINISH_SHADER = {
       col.r = texture2D(tDiffuse, vUv + off).r;
       col.g = texture2D(tDiffuse, vUv).g;
       col.b = texture2D(tDiffuse, vUv - off).b;
+      // جزئیات را با یک فیلتر شارپ ملایم تیزتر می‌کنیم (حس دوربین سینمایی)
+      vec3 nb = (
+        texture2D(tDiffuse, vUv + vec2(uTexel.x * 1.4, 0.0)).rgb +
+        texture2D(tDiffuse, vUv - vec2(uTexel.x * 1.4, 0.0)).rgb +
+        texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y * 1.4)).rgb +
+        texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y * 1.4)).rgb
+      ) * 0.25;
+      col += (col - nb) * uSharpen;
+      // کنتراست فیلمی (منحنی ملایم S)
+      vec3 c2 = clamp(col, 0.0, 1.0);
+      c2 = c2 * c2 * (3.0 - 2.0 * c2);
+      col = mix(col, c2, clamp((uContrast - 1.0) * 3.2, 0.0, 1.0));
+      // اشباع رنگ
+      float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(l), col, uSaturation);
+      // رنگ‌بندی ظریف: سایه‌های سرد، هایلایت‌های گرم
+      col += vec3(-0.010, 0.0, 0.020) * (1.0 - smoothstep(0.0, 0.45, l));
+      col += vec3(0.018, 0.006, -0.012) * smoothstep(0.5, 1.0, l);
       // وینیت سینمایی
-      float vig = smoothstep(0.86, 0.16, r2);
+      float vig = smoothstep(0.9, 0.18, r2);
       col *= mix(1.0, vig, uVignette);
       // دانهٔ فیلم ظریف
       float g = (hash(gl_FragCoord.xy + fract(uTime) * 173.0) - 0.5) * uGrain;
@@ -211,7 +237,7 @@ export function createComposer(
   renderer,
   scene,
   camera,
-  { strength = 0.8, radius = 0.55, threshold = 0.55, vignette = 0, grain = 0, chroma = 0 } = {}
+  { strength = 0.8, radius = 0.55, threshold = 0.55, vignette = 0, grain = 0, chroma = 0, contrast = 1.06, saturation = 1.1, sharpen = 0.32 } = {}
 ) {
   const size = renderer.getSize(new THREE.Vector2());
   const composer = new EffectComposer(renderer);
@@ -227,6 +253,10 @@ export function createComposer(
     fxPass.uniforms.uVignette.value = vignette;
     fxPass.uniforms.uGrain.value = grain;
     fxPass.uniforms.uChroma.value = chroma;
+    fxPass.uniforms.uContrast.value = contrast;
+    fxPass.uniforms.uSaturation.value = saturation;
+    fxPass.uniforms.uSharpen.value = sharpen;
+    fxPass.uniforms.uTexel.value.set(1 / Math.max(1, size.x), 1 / Math.max(1, size.y));
     composer.addPass(fxPass);
   }
   // هم‌گام‌کردن اندازهٔ کمپوزر با فرمان‌گر کیفیت تطبیقی رندرر
@@ -237,6 +267,12 @@ export function createComposer(
     const w = (el && el.clientWidth) || size.x;
     const h = (el && el.clientHeight) || size.y;
     if (w > 0 && h > 0) composer.setSize(w, h);
+    if (fxPass) fxPass.uniforms.uTexel.value.set(1 / Math.max(1, w), 1 / Math.max(1, h));
+  };
+  const origSetSize = composer.setSize.bind(composer);
+  composer.setSize = (w, h) => {
+    origSetSize(w, h);
+    if (fxPass) fxPass.uniforms.uTexel.value.set(1 / Math.max(1, w), 1 / Math.max(1, h));
   };
   return { composer, bloom, fxPass };
 }
@@ -308,42 +344,74 @@ export function createSunMaterial({ intensity = 1.9, speed = 1 } = {}) {
       varying vec3 vViewDir;
       ${GLSL_NOISE}
       void main() {
-        vec3 p = vPos * 3.1;
-        float t = uTime * 0.055 * uSpeed;
-        float warp = fbm3(p * 1.35 + vec3(0.0, t, 0.0));
-        float n = fbm3(p + vec3(warp * 1.7, t * 1.5, warp));
-        float gran = vnoise(vPos * 21.0 + vec3(t * 3.2));
-        float heat = clamp(n * 1.28 + gran * 0.17, 0.0, 1.0);
-        vec3 cool = vec3(1.0, 0.36, 0.05);
-        vec3 mid = vec3(1.0, 0.7, 0.2);
-        vec3 hot = vec3(1.0, 0.94, 0.72);
-        vec3 col = mix(cool, mid, smoothstep(0.16, 0.6, heat));
-        col = mix(col, hot, smoothstep(0.55, 0.92, heat));
-        float rim = pow(1.0 - max(dot(normalize(vNormalV), normalize(vViewDir)), 0.0), 2.4);
-        col += vec3(1.0, 0.46, 0.12) * rim * 1.05;
-        gl_FragColor = vec4(col * uIntensity, 1.0);
+        vec3 p = vPos * 4.4;
+        float t = uTime * 0.06 * uSpeed;
+        float warp = fbm3(p * 1.25 + vec3(0.0, t, 0.0));
+        float warp2 = fbm3(p * 2.2 - vec3(t * 0.6, 0.0, warp));
+        float n = fbm3(p * 1.7 + vec3(warp * 2.1, t * 1.4, warp2));
+        // دانه‌های ریز سطح (گرانول‌ها) در دو مقیاس
+        float g1 = vnoise(vPos * 42.0 + vec3(t * 3.4));
+        float g2 = vnoise(vPos * 86.0 - vec3(t * 4.6));
+        float cells = smoothstep(0.38, 0.68, g1 * 0.6 + g2 * 0.4);
+        float heat = clamp(n * 1.02 + cells * 0.34 + 0.06, 0.0, 1.0);
+        vec3 cool = vec3(0.95, 0.26, 0.02);
+        vec3 mid = vec3(1.0, 0.6, 0.11);
+        vec3 hot = vec3(1.0, 0.88, 0.58);
+        vec3 col = mix(cool, mid, smoothstep(0.14, 0.54, heat));
+        col = mix(col, hot, smoothstep(0.5, 0.9, heat));
+        // تیره‌شدن لبه (limb darkening) + روشنای شعله‌های لبه
+        float mu = clamp(dot(normalize(vNormalV), normalize(vViewDir)), 0.0, 1.0);
+        float limb = 0.46 + 0.54 * pow(mu, 0.58);
+        col *= limb;
+        col += vec3(1.0, 0.46, 0.14) * pow(1.0 - mu, 2.6) * 0.45;
+        gl_FragColor = vec4(col * uIntensity * 1.12, 1.0);
       }
     `,
   });
 }
 
-export function createEarthMaterial({ dayMap, nightMap, specMap, sunDirection = [1, 0, 0], nightBoost = 1.4 }) {
+let _neutralNormal = null;
+function neutralNormalTexture() {
+  if (_neutralNormal) return _neutralNormal;
+  const data = new Uint8Array([128, 128, 255, 255]);
+  _neutralNormal = new THREE.DataTexture(data, 1, 1, THREE.RGBAFormat);
+  _neutralNormal.needsUpdate = true;
+  return _neutralNormal;
+}
+
+export function createEarthMaterial({
+  dayMap,
+  nightMap,
+  specMap,
+  normalMap = null,
+  sunDirection = [1, 0, 0],
+  nightBoost = 1.4,
+  normalScale = 0.9,
+}) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uDay: { value: dayMap },
       uNight: { value: nightMap },
       uSpec: { value: specMap },
+      uNormal: { value: normalMap || neutralNormalTexture() },
+      uNormalScale: { value: normalMap ? normalScale : 0.0 },
       uSunDir: { value: new THREE.Vector3(...sunDirection).normalize() },
       uNightBoost: { value: nightBoost },
-      uAmbient: { value: 0.1 },
+      uAmbient: { value: 0.09 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       varying vec3 vNormalW;
+      varying vec3 vTangentW;
       varying vec3 vPosW;
       void main() {
         vUv = uv;
-        vNormalW = normalize(mat3(modelMatrix) * normal);
+        vec3 n = normalize(mat3(modelMatrix) * normal);
+        vNormalW = n;
+        vec3 up = vec3(0.0, 1.0, 0.0);
+        vec3 t = cross(up, n);
+        float tl = length(t);
+        vTangentW = tl > 0.0001 ? t / tl : vec3(1.0, 0.0, 0.0);
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vPosW = wp.xyz;
         gl_Position = projectionMatrix * viewMatrix * wp;
@@ -353,28 +421,56 @@ export function createEarthMaterial({ dayMap, nightMap, specMap, sunDirection = 
       uniform sampler2D uDay;
       uniform sampler2D uNight;
       uniform sampler2D uSpec;
+      uniform sampler2D uNormal;
+      uniform float uNormalScale;
       uniform vec3 uSunDir;
       uniform float uNightBoost;
       uniform float uAmbient;
       varying vec2 vUv;
       varying vec3 vNormalW;
+      varying vec3 vTangentW;
       varying vec3 vPosW;
       void main() {
-        vec3 N = normalize(vNormalW);
+        vec3 Ng = normalize(vNormalW);
+        vec3 T = normalize(vTangentW - Ng * dot(Ng, vTangentW));
+        vec3 B = normalize(cross(Ng, T));
+        vec3 nm = texture2D(uNormal, vUv).xyz * 2.0 - 1.0;
+        vec3 N = normalize(Ng + (T * nm.x + B * nm.y) * uNormalScale);
         vec3 L = normalize(uSunDir);
         vec3 V = normalize(cameraPosition - vPosW);
         float ndl = dot(N, L);
-        float day = smoothstep(-0.12, 0.26, ndl);
+        float ndlGeo = dot(Ng, L);
+        float day = smoothstep(-0.14, 0.22, ndlGeo);
         vec3 dayCol = texture2D(uDay, vUv).rgb;
         vec3 nightCol = texture2D(uNight, vUv).rgb;
         float specMask = texture2D(uSpec, vUv).r;
+        // نور خورشید: آفتاب گرم در مرز شب و روز
+        vec3 sunTint = mix(vec3(1.0, 0.5, 0.26), vec3(1.0, 0.985, 0.95), smoothstep(0.0, 0.38, ndlGeo));
+        float diff = max(ndl, 0.0);
+        vec3 col = dayCol * (uAmbient + day * (0.14 + 1.06 * diff)) * sunTint;
+        // هالهٔ گرگ‌ومیش در نوار پایانی
+        float twilight = smoothstep(-0.24, 0.0, ndlGeo) * (1.0 - smoothstep(0.0, 0.3, ndlGeo));
+        col += dayCol * vec3(0.55, 0.24, 0.08) * twilight * 0.5;
+        // بازتاب براق اقیانوس
         vec3 H = normalize(L + V);
-        float spec = pow(max(dot(N, H), 0.0), 46.0) * specMask * day * 0.9;
-        vec3 col = dayCol * (uAmbient + day * (0.28 + 0.92 * max(ndl, 0.0)));
-        col += nightCol * (1.0 - day) * uNightBoost * (0.4 + nightCol * 2.0);
-        col += vec3(0.72, 0.88, 1.0) * spec;
-        float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-        col += vec3(0.22, 0.52, 1.0) * rim * (0.22 + day * 0.78) * 0.95;
+        float spec = pow(max(dot(Ng, H), 0.0), 110.0) * specMask * day;
+        float fres = pow(1.0 - max(dot(Ng, V), 0.0), 4.0);
+        col += vec3(1.0, 0.93, 0.82) * spec * (1.1 + fres * 1.7);
+        col += vec3(0.32, 0.52, 0.86) * specMask * fres * day * 0.28;
+        // شب: چراغ شهرها با هالهٔ نرم
+        float nightMask = 1.0 - smoothstep(-0.2, 0.06, ndlGeo);
+        vec3 glow = texture2D(uNight, vUv + vec2(0.0018, 0.0)).rgb
+          + texture2D(uNight, vUv - vec2(0.0018, 0.0)).rgb
+          + texture2D(uNight, vUv + vec2(0.0, 0.002)).rgb
+          + texture2D(uNight, vUv - vec2(0.0, 0.002)).rgb;
+        float peak = max(max(nightCol.r, nightCol.g), nightCol.b);
+        vec3 lights = (nightCol * 0.95 + glow * 0.16) * uNightBoost * nightMask;
+        col += lights * (0.35 + 1.15 * peak);
+        // پراکندگی جو در لبه
+        float rim = pow(1.0 - max(dot(Ng, V), 0.0), 3.2);
+        float lit = smoothstep(-0.4, 0.5, ndlGeo);
+        vec3 atmoCol = mix(vec3(0.3, 0.56, 1.0), vec3(1.0, 0.52, 0.3), twilight * 1.2);
+        col += atmoCol * rim * (0.16 + lit * 1.02);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -407,9 +503,21 @@ export function createCloudMaterial(cloudMap, sunDirection = [1, 0, 0], opacity 
       varying vec3 vNormalW;
       void main() {
         vec4 c = texture2D(uMap, vUv);
-        float ndl = dot(normalize(vNormalW), normalize(uSunDir));
-        float lit = smoothstep(-0.18, 0.42, ndl);
-        vec3 col = vec3(1.0, 0.98, 0.95) * (0.05 + lit * 1.05);
+        if (c.a < 0.012) discard;
+        // برجستگی ابر از گرادیان چگالی (حس حجمی)
+        float ax = texture2D(uMap, vUv + vec2(0.0022, 0.0)).a - texture2D(uMap, vUv - vec2(0.0022, 0.0)).a;
+        float ay = texture2D(uMap, vUv + vec2(0.0, 0.0024)).a - texture2D(uMap, vUv - vec2(0.0, 0.0024)).a;
+        vec3 Ng = normalize(vNormalW);
+        vec3 N = normalize(Ng + vec3(ax, ay, 0.0) * 2.4);
+        vec3 L = normalize(uSunDir);
+        float ndl = dot(N, L);
+        float ndlGeo = dot(Ng, L);
+        float day = smoothstep(-0.2, 0.26, ndlGeo);
+        float lit = smoothstep(-0.34, 0.48, ndl);
+        vec3 dayCol = vec3(1.0, 0.985, 0.96) * (0.04 + lit * 0.88);
+        vec3 duskCol = vec3(1.0, 0.6, 0.34) * (0.14 + lit * 0.62);
+        vec3 col = mix(duskCol, dayCol, smoothstep(-0.08, 0.32, ndlGeo));
+        col += vec3(0.04, 0.07, 0.14) * (1.0 - day) * (0.3 + c.a * 0.7);
         gl_FragColor = vec4(col, c.a * uOpacity);
       }
     `,
@@ -447,13 +555,75 @@ export function createAtmosphereMaterial(color = 0x3f8cff, power = 3.0, intensit
       varying vec3 vPosW;
       void main() {
         vec3 V = normalize(cameraPosition - vPosW);
-        float rim = pow(clamp(1.0 - abs(dot(normalize(vNormalW), V)), 0.0, 1.0), uPower);
-        float sun = smoothstep(-0.55, 0.6, dot(normalize(vNormalW), normalize(uSunDir)));
-        float a = rim * uIntensity * (0.22 + sun * 0.9);
-        gl_FragColor = vec4(uColor * a, a);
+        vec3 N = normalize(vNormalW);
+        vec3 L = normalize(uSunDir);
+        float rim = pow(clamp(1.0 - abs(dot(N, V)), 0.0, 1.0), uPower);
+        float sunSide = smoothstep(-0.5, 0.55, dot(N, L));
+        float term = smoothstep(-0.35, 0.04, dot(N, L)) * (1.0 - smoothstep(0.04, 0.42, dot(N, L)));
+        vec3 col = mix(uColor, vec3(0.62, 0.84, 1.0), smoothstep(0.08, 0.72, sunSide));
+        col = mix(col, vec3(1.0, 0.5, 0.26), term * 0.6);
+        float a = rim * uIntensity * (0.14 + sunSide * 1.05);
+        gl_FragColor = vec4(col * a, a);
       }
     `,
   });
+}
+
+/* ============================================================
+   محیط بازتابی کیهانی (برای متریال‌های PBR)
+============================================================ */
+
+export function createSpaceEnvironment(renderer) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext('2d');
+  const base = g.createLinearGradient(0, 0, 0, 256);
+  base.addColorStop(0, '#05070f');
+  base.addColorStop(0.45, '#0a1124');
+  base.addColorStop(0.55, '#090d1c');
+  base.addColorStop(1, '#03050b');
+  g.fillStyle = base;
+  g.fillRect(0, 0, 512, 256);
+  // هاله‌های سحابی برای بازتاب‌های رنگی روی فلزها
+  const blobs = [
+    [0.18, 0.42, 110, 'rgba(70, 90, 220, 0.35)'],
+    [0.62, 0.6, 130, 'rgba(150, 80, 210, 0.22)'],
+    [0.85, 0.35, 100, 'rgba(255, 150, 80, 0.16)'],
+    [0.36, 0.72, 90, 'rgba(60, 160, 220, 0.18)'],
+  ];
+  blobs.forEach(([x, y, r, col]) => {
+    const gr = g.createRadialGradient(x * 512, y * 256, 0, x * 512, y * 256, r);
+    gr.addColorStop(0, col);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 512, 256);
+  });
+  // خورشید درخشان
+  const sx = 380;
+  const sy = 92;
+  const sg = g.createRadialGradient(sx, sy, 0, sx, sy, 90);
+  sg.addColorStop(0, 'rgba(255, 250, 235, 1)');
+  sg.addColorStop(0.08, 'rgba(255, 236, 190, 0.95)');
+  sg.addColorStop(0.28, 'rgba(255, 190, 100, 0.4)');
+  sg.addColorStop(1, 'rgba(255, 160, 70, 0)');
+  g.fillStyle = sg;
+  g.fillRect(0, 0, 512, 256);
+  // ستارگان ریز
+  const rnd = mulberry32(4711);
+  for (let i = 0; i < 240; i++) {
+    g.fillStyle = `rgba(220,230,255,${0.25 + rnd() * 0.5})`;
+    g.fillRect(rnd() * 512, rnd() * 256, 1, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const rt = pmrem.fromEquirectangular(tex);
+  pmrem.dispose();
+  tex.dispose();
+  return { texture: rt.texture, dispose: () => rt.dispose() };
 }
 
 /* ============================================================
@@ -716,4 +886,24 @@ export function projectToScreen(vec, camera, width, height) {
     visible: _projV.z > -1 && _projV.z < 1,
     z: _projV.z,
   };
+}
+
+
+/* ============================================================
+   اسکای‌باکس کیهانی (پس‌زمینهٔ واقع‌گرایانه برای صحنه‌های فضایی)
+============================================================ */
+
+export function createSkybox(tex, radius = 340) {
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    side: THREE.BackSide,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false,
+  });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 64, 40), mat);
+  mesh.renderOrder = -100;
+  mesh.frustumCulled = false;
+  mesh.rotation.y = 0.8;
+  return mesh;
 }

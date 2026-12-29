@@ -12,11 +12,14 @@ import {
   createAtmosphereMaterial,
   createStarfield,
   createMilkyWay,
+  createSkybox,
+  createSpaceEnvironment,
   disposeScene,
   disposeRenderer,
   getDeviceTier,
 } from '../../engine/three.js';
-import { makeEarthTextures, makePlanetTexture, makeHaloTexture, makeGlowTexture } from '../../engine/textures.js';
+import { makeEarthTextures, makePlanetTexture, makePlanetBump, makeHaloTexture, makeGlowTexture, makeSkyboxTexture, makeNebulaTexture } from '../../engine/textures.js';
+import { createLensFlare } from '../../engine/lensflare.js';
 import { SmoothOrbit } from '../../engine/orbit.js';
 import { clamp, degToRad } from '../../utils/math.js';
 import { makeLabelSprite, makeGlowSprite } from '../../engine/lab3d.js';
@@ -35,14 +38,20 @@ export function createTransitScene(container, callbacks = {}) {
   scene.background = new THREE.Color(0x02040c);
   const camera = new THREE.PerspectiveCamera(44, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 700);
   const renderer = createRenderer(container);
-  const { composer, fxPass } = createComposer(renderer, scene, camera, {
-    strength: 0.45,
+  const { composer, fxPass, bloom } = createComposer(renderer, scene, camera, {
+    strength: 0.46,
     radius: 0.5,
-    threshold: 0.84,
-    vignette: 0.26,
+    threshold: 0.88,
+    vignette: 0.32,
     grain: 0.02,
-    chroma: 0.0008,
+    chroma: 0.0009,
+    contrast: 1.07,
+    saturation: 1.13,
+    sharpen: 0.34,
   });
+  const env = createSpaceEnvironment(renderer);
+  scene.environment = env.texture;
+  const localTextures = [];
 
   const aspectOf = () => Math.max(0.42, container.clientWidth / Math.max(1, container.clientHeight));
   function narrowP() {
@@ -71,41 +80,65 @@ export function createTransitScene(container, callbacks = {}) {
   const glowTex = makeGlowTexture(128);
   const haloTex = makeHaloTexture(256);
   const earthTex = makeEarthTextures();
+  Object.values(earthTex).forEach((t) => localTextures.push(t));
+  const skybox = createSkybox(makeSkyboxTexture(), 360);
+  scene.add(skybox);
 
   /* ---------- پس‌زمینه ---------- */
-  scene.add(new THREE.AmbientLight(0x7f93cc, 0.55));
+  scene.add(new THREE.AmbientLight(0x5f73a8, 0.55));
   const sunLight = new THREE.PointLight(0xfff1d8, 90, 300, 1.3);
   sunLight.position.copy(SUN_POS);
   scene.add(sunLight);
+  const fillLight = new THREE.DirectionalLight(0x9fc4ff, 0.45);
+  fillLight.position.set(60, 50, 80);
+  scene.add(fillLight);
   const sky = new THREE.Group();
   scene.add(sky);
   const field = createStarfield({
-    count: Math.round(1900 * Math.max(0.5, tier.stars)),
+    count: Math.round(900 * Math.max(0.5, tier.stars)),
     rMin: 140,
     rMax: 280,
     size: 1.95,
-    opacity: 0.9,
+    opacity: 0.85,
     seed: 131,
   });
   sky.add(field.points);
   const milky = createMilkyWay({
-    count: Math.round(1300 * Math.max(0.5, tier.stars)),
+    count: Math.round(650 * Math.max(0.5, tier.stars)),
     rMin: 160,
     rMax: 290,
     size: 1.55,
-    opacity: 0.38,
+    opacity: 0.28,
     seed: 133,
     tilt: [0.95, 0.4, 0.55],
   });
   sky.add(milky.group);
+  const lensFlare = createLensFlare({ color: 0xffd8a8, intensity: 0.9, size: 0.9, ghosts: 4 });
+  scene.add(lensFlare.group);
+
+  /* ---------- ستارگان کم‌نور نمای تلسکوپی (میدان دید باریک) ---------- */
+  const teleStars = createStarfield({ count: 340, rMin: 72, rMax: 110, size: 0.42, opacity: 0.8, twinkle: 0.5, seed: 137 });
+  teleStars.points.visible = false;
+  scene.add(teleStars.points);
 
   /* ---------- خورشید ---------- */
-  const sunMat = createSunMaterial({ intensity: 0.92, speed: 0.85 });
-  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(SUN_R, 64, 44), sunMat);
+  const sunMat = createSunMaterial({ intensity: 0.9, speed: 0.85 });
+  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(SUN_R, 128, 96), sunMat);
   scene.add(sunMesh);
-  const sunGlow = createSunGlow({ halo: haloTex, opacity: 0.64 });
+  const sunGlow = createSunGlow({ halo: haloTex, opacity: 0.34 });
   sunGlow.scale.setScalar(SUN_R * 0.34);
   scene.add(sunGlow);
+  // زبانه‌ها و هالهٔ تاج خورشیدی برای نمای تلسکوپی
+  const coronaSprites = [];
+  const coronaTex = makeNebulaTexture({ size: 192, seed: 13, palette: ['#ffd27a', '#ff9a4a', '#ffe8b8'], density: 0.52 });
+  localTextures.push(coronaTex);
+  [[0, 1.35, 0.28], [Math.PI / 2, 1.35, 0.26], [Math.PI, 1.35, 0.28], [-Math.PI / 2, 1.35, 0.26]].forEach(([rot, sc, op]) => {
+    const mat = new THREE.SpriteMaterial({ map: coronaTex, color: 0xffffff, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, rotation: rot });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(SUN_R * sc * 2.4, SUN_R * sc * 1.4, 1);
+    scene.add(sp);
+    coronaSprites.push(sp);
+  });
   const sunLabel = makeLabelSprite('خورشید', { color: '#ffe2a0', border: 'rgba(255,209,102,0.5)', worldHeight: 2.6 });
   sunLabel.position.set(0, SUN_R + 3.2, 0);
   scene.add(sunLabel);
@@ -119,14 +152,16 @@ export function createTransitScene(container, callbacks = {}) {
     dayMap: earthTex.dayMap,
     nightMap: earthTex.nightMap,
     specMap: earthTex.specMap,
+    normalMap: earthTex.normalMap,
+    normalScale: 0.8,
     sunDirection: [-1, 0, 0],
-    nightBoost: 1.4,
+    nightBoost: 1.45,
   });
   const EARTH_R = 1.8;
-  const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, 48, 36), earthMat);
+  const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, 96, 64), earthMat);
   earthGroup.add(earthMesh);
   const cloudMat = createCloudMaterial(earthTex.cloudMap, [-1, 0, 0], 0.86);
-  const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R * 1.012, 40, 28), cloudMat);
+  const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R * 1.012, 80, 52), cloudMat);
   cloudMesh.material.depthWrite = false;
   earthGroup.add(cloudMesh);
   const atmoMat = createAtmosphereMaterial(0x4b9bff, 3.0, 1.7);
@@ -144,7 +179,7 @@ export function createTransitScene(container, callbacks = {}) {
     }
     return new THREE.LineLoop(
       new THREE.BufferGeometry().setFromPoints(pts),
-      new THREE.LineBasicMaterial({ color: 0x6f9cff, transparent: true, opacity: 0.22, depthWrite: false })
+      new THREE.LineBasicMaterial({ color: 0x6f9cff, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending })
     );
   })();
   scene.add(earthOrbit);
@@ -170,7 +205,7 @@ export function createTransitScene(container, callbacks = {}) {
     }
     const orbitLine = new THREE.LineLoop(
       new THREE.BufferGeometry().setFromPoints(pts),
-      new THREE.LineBasicMaterial({ color: planColors[id], transparent: true, opacity: id === 'mercury' ? 0.5 : 0.45, depthWrite: false, toneMapped: false })
+      new THREE.LineBasicMaterial({ color: planColors[id], transparent: true, opacity: id === 'mercury' ? 0.62 : 0.56, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
     );
     orbitRoot.add(orbitLine);
     // گره‌های مداری
@@ -180,15 +215,25 @@ export function createTransitScene(container, callbacks = {}) {
     const n2 = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), nodeMat);
     n2.position.set(-r, 0, 0);
     orbitRoot.add(n1, n2);
-    // سیاره
+    // سیاره (بافت واقع‌گرایانه + برجستگی؛ ناهید با پوشش جو)
     const map = makePlanetTexture(id);
+    localTextures.push(map);
     const pr = id === 'mercury' ? 0.55 : 0.95;
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(pr, 36, 26),
-      new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0.0, emissive: 0x0a1024, emissiveIntensity: 0.25 })
-    );
+    const pMat =
+      id === 'mercury'
+        ? new THREE.MeshStandardMaterial({ map, bumpMap: makePlanetBump('mercury'), bumpScale: 0.18, roughness: 0.92, metalness: 0.02, envMapIntensity: 0.5, emissive: 0x0a1024, emissiveIntensity: 0.22 })
+        : new THREE.MeshStandardMaterial({ map, roughness: 0.58, metalness: 0.0, envMapIntensity: 0.6, emissive: 0x6a4f22, emissiveIntensity: 0.22 });
+    if (id === 'mercury') localTextures.push(pMat.bumpMap);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(pr, 64, 44), pMat);
+    if (id === 'venus') {
+      const vAtmo = new THREE.Mesh(
+        new THREE.SphereGeometry(pr * 1.07, 48, 32),
+        new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide, toneMapped: false })
+      );
+      mesh.add(vAtmo);
+    }
     orbitRoot.add(mesh);
-    const glow = makeGlowSprite(glowTex, planColors[id], pr * 5.5, 0.35);
+    const glow = makeGlowSprite(glowTex, planColors[id], pr * (id === 'venus' ? 4.2 : 3.2), id === 'venus' ? 0.32 : 0.16);
     mesh.add(glow);
     const label = makeLabelSprite(p.fa, { color: id === 'mercury' ? '#e8e0d2' : '#ffe2a0', border: `${'#' + planColors[id].toString(16).padStart(6, '0')}88`, worldHeight: 2.0 });
     label.position.set(0, pr + 2.2, 0);
@@ -206,7 +251,7 @@ export function createTransitScene(container, callbacks = {}) {
   ['mercury', 'venus'].forEach((id) => {
     const p = TRANSIT_PLANETS[id];
     const visR = id === 'mercury' ? 0.3 : 0.62; // بزرگ‌نمایی‌شده برای دیده‌شدن
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(visR, 24, 18), new THREE.MeshBasicMaterial({ color: 0x03040a }));
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(visR, 40, 28), new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false }));
     teleGroup.add(mesh);
     telePlanets[id] = { mesh, visR };
   });
@@ -255,6 +300,13 @@ export function createTransitScene(container, callbacks = {}) {
     Object.entries(telePlanets).forEach(([id, o]) => {
       o.mesh.visible = tele && id === state.planetId;
     });
+    lensFlare.group.visible = !tele;
+    skybox.visible = !tele;
+    sky.visible = !tele;
+    teleStars.points.visible = tele;
+    sunMat.uniforms.uIntensity.value = tele ? 0.74 : 0.9;
+    bloom.strength = tele ? 0.34 : 0.46;
+    bloom.threshold = tele ? 0.92 : 0.88;
     if (callbacks.onViewChange) callbacks.onViewChange();
   }
 
@@ -322,9 +374,16 @@ export function createTransitScene(container, callbacks = {}) {
     cloudMesh.rotation.y += dt * 0.014;
     field.material.uniforms.uTime.value = tAcc;
     milky.material.uniforms.uTime.value = tAcc;
+    teleStars.material.uniforms.uTime.value = tAcc;
     if (fxPass) fxPass.uniforms.uTime.value = tAcc;
+    coronaSprites.forEach((sp, i) => {
+      sp.material.opacity = (0.2 + 0.1 * Math.sin(tAcc * 0.9 + i * 1.4)) * (state.view === 'telescope' ? 1 : 0.55);
+      sp.material.rotation = i * 0.8 + Math.sin(tAcc * 0.12 + i) * 0.15;
+    });
     if (state.view === 'orbit') updatePositions();
+    skybox.rotation.y += dt * 0.002;
     orbit.update(dt);
+    if (state.view === 'orbit') lensFlare.update(camera, SUN_POS, 0.66 + Math.sin(tAcc * 1.1) * 0.04);
     composer.render();
     raf = requestAnimationFrame(animate);
   }
@@ -382,7 +441,9 @@ export function createTransitScene(container, callbacks = {}) {
       ro.disconnect();
       window.removeEventListener('resize', onResize);
       orbit.dispose();
+      localTextures.forEach((t) => t && t.dispose && t.dispose());
       disposeScene(scene);
+      env.dispose();
       disposeRenderer(renderer);
     },
   };

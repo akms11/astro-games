@@ -175,7 +175,7 @@ canvas {
   border: 0;
 }
 
-/* لودر مسیرها */
+/* لودر مسیرها — صفحهٔ بارگذاری سینمایی */
 .route-loader {
   position: fixed;
   inset: 0;
@@ -183,20 +183,103 @@ canvas {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 18px;
-  background: var(--bg-1);
+  gap: 22px;
+  background:
+    radial-gradient(900px 620px at 50% 38%, rgba(28, 46, 118, 0.55), transparent 66%),
+    radial-gradient(700px 480px at 82% 100%, rgba(16, 74, 110, 0.36), transparent 62%),
+    linear-gradient(180deg, #060a1c 0%, #02040c 100%);
   color: var(--ink-dim);
   z-index: 50;
+  overflow: hidden;
 }
-
-.route-loader .orbit-loader {
-  width: 62px;
-  height: 62px;
+.route-loader::before {
+  content: '';
+  position: absolute;
+  width: min(64vw, 420px);
+  aspect-ratio: 1;
   border-radius: 50%;
-  border: 2px solid rgba(255, 209, 102, 0.18);
+  background: radial-gradient(circle, rgba(111, 214, 255, 0.16) 0%, rgba(167, 139, 250, 0.08) 38%, transparent 64%);
+  filter: blur(4px);
+  animation: loaderPulse 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+.route-loader::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, rgba(255, 255, 255, 0.7), transparent 100%),
+    radial-gradient(1px 1px at 78% 24%, rgba(255, 255, 255, 0.55), transparent 100%),
+    radial-gradient(1.4px 1.4px at 34% 72%, rgba(200, 225, 255, 0.6), transparent 100%),
+    radial-gradient(1px 1px at 88% 66%, rgba(255, 255, 255, 0.5), transparent 100%),
+    radial-gradient(1.2px 1.2px at 58% 12%, rgba(255, 236, 200, 0.6), transparent 100%),
+    radial-gradient(1px 1px at 22% 46%, rgba(255, 255, 255, 0.45), transparent 100%),
+    radial-gradient(1.3px 1.3px at 66% 84%, rgba(190, 220, 255, 0.55), transparent 100%),
+    radial-gradient(1px 1px at 46% 34%, rgba(255, 255, 255, 0.4), transparent 100%);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.route-loader > * {
+  position: relative;
+  z-index: 1;
+}
+.route-loader > span {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-dim);
+  animation: loaderFade 2.2s ease-in-out infinite;
+}
+.route-loader .orbit-loader {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 1px solid rgba(150, 178, 255, 0.24);
+  background: radial-gradient(circle at 50% 40%, rgba(255, 209, 102, 0.16), rgba(8, 13, 34, 0.9) 64%);
+  box-shadow: 0 0 52px rgba(111, 214, 255, 0.28), inset 0 0 26px rgba(111, 214, 255, 0.16);
+  animation: none;
+}
+.route-loader .orbit-loader::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
   border-top-color: var(--gold);
-  border-right-color: var(--cyan);
-  animation: spin 0.9s linear infinite;
+  border-right-color: rgba(111, 214, 255, 0.85);
+  border-left-color: rgba(167, 139, 250, 0.5);
+  animation: spin 1.15s linear infinite;
+  filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.5));
+}
+.route-loader .orbit-loader::after {
+  content: '';
+  position: absolute;
+  inset: 25px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 36%, #fff7de, var(--gold) 44%, #ff9a3d 78%, #7a2c05);
+  box-shadow: 0 0 24px rgba(255, 190, 90, 0.8);
+  animation: loaderPulse 2.4s ease-in-out infinite;
+}
+@keyframes loaderPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+@keyframes loaderFade {
+  0%,
+  100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 @keyframes spin {

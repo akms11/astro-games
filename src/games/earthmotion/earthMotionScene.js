@@ -12,17 +12,22 @@ import {
   createAtmosphereMaterial,
   createStarfield,
   createMilkyWay,
+  createSkybox,
+  createSpaceEnvironment,
   disposeScene,
   disposeRenderer,
   getDeviceTier,
 } from '../../engine/three.js';
 import {
   makeEarthTextures,
-  makeMoonTexture,
-  makeRingTexture,
+  makeMoonMaps,
+  makeGalaxyTexture,
   makeGlowTexture,
   makeHaloTexture,
+  makeSkyboxTexture,
 } from '../../engine/textures.js';
+import { createLensFlare } from '../../engine/lensflare.js';
+import { sounds } from '../../engine/audio.js';
 import { SmoothOrbit } from '../../engine/orbit.js';
 import { clamp, degToRad } from '../../utils/math.js';
 import { makeLabelSprite, makeGlowSprite, makeSpiralGalaxy, makeStarsPoints } from '../../engine/lab3d.js';
@@ -39,13 +44,19 @@ export function createEarthMotionScene(container, callbacks = {}) {
   const camera = new THREE.PerspectiveCamera(container.clientWidth / Math.max(1, container.clientHeight) < 0.92 ? 64 : 42, container.clientWidth / Math.max(1, container.clientHeight), 0.05, 700);
   const renderer = createRenderer(container);
   const { composer, fxPass } = createComposer(renderer, scene, camera, {
-    strength: 0.42,
+    strength: 0.52,
     radius: 0.5,
-    threshold: 0.86,
-    vignette: 0.26,
+    threshold: 0.84,
+    vignette: 0.32,
     grain: 0.02,
-    chroma: 0.0008,
+    chroma: 0.0009,
+    contrast: 1.07,
+    saturation: 1.14,
+    sharpen: 0.34,
   });
+  const env = createSpaceEnvironment(renderer);
+  scene.environment = env.texture;
+  const localTextures = [];
 
   const orbit = new SmoothOrbit(camera, renderer.domElement, {
     theta: 0.55,
@@ -64,35 +75,45 @@ export function createEarthMotionScene(container, callbacks = {}) {
   const glowTex = makeGlowTexture(128);
   const haloTex = makeHaloTexture(256);
   const earthTex = makeEarthTextures();
-  const moonTex = makeMoonTexture();
+  const moonMaps = makeMoonMaps();
+  Object.values(earthTex).forEach((t) => localTextures.push(t));
+  Object.values(moonMaps).forEach((t) => localTextures.push(t));
+  const moonTex = moonMaps.map;
 
-  /* ---------- پس‌زمینهٔ ستاره‌ای ---------- */
-  scene.add(new THREE.AmbientLight(0x8fa4d8, 0.62));
+  /* ---------- پس‌زمینهٔ کیهانی ---------- */
+  scene.add(new THREE.AmbientLight(0x5f73a8, 0.55));
+  const skybox = createSkybox(makeSkyboxTexture(), 330);
+  scene.add(skybox);
   const skyGroup = new THREE.Group();
   scene.add(skyGroup);
   const field = createStarfield({
-    count: Math.round(2000 * Math.max(0.5, tier.stars)),
+    count: Math.round(1000 * Math.max(0.5, tier.stars)),
     rMin: 130,
     rMax: 260,
     size: 1.9,
-    opacity: 0.9,
+    opacity: 0.85,
     seed: 27,
   });
   skyGroup.add(field.points);
   const milky = createMilkyWay({
-    count: Math.round(1600 * Math.max(0.5, tier.stars)),
+    count: Math.round(800 * Math.max(0.5, tier.stars)),
     rMin: 150,
     rMax: 270,
-    size: 1.6,
-    opacity: 0.45,
+    size: 1.55,
+    opacity: 0.32,
     seed: 29,
     tilt: [0.9, 0.45, 0.4],
   });
   skyGroup.add(milky.group);
-  scene.add(new THREE.DirectionalLight(0xfff3e0, 1.35));
-  const rimFill = new THREE.DirectionalLight(0x4f7dff, 0.6);
+  const keyLight = new THREE.DirectionalLight(0xfff3e0, 2.0);
+  keyLight.position.set(9, 6, 8);
+  scene.add(keyLight);
+  const rimFill = new THREE.DirectionalLight(0x4f7dff, 0.85);
   rimFill.position.set(-5, -3, -6);
   scene.add(rimFill);
+  const lensFlare = createLensFlare({ color: 0xffd8a8, intensity: 0.85, size: 1.0, ghosts: 4 });
+  scene.add(lensFlare.group);
+  const SUN_ROT_POS = new THREE.Vector3(-6.8, 1.5, 2.8);
 
   /* ---------- سازندهٔ زمین واقع‌گرایانه ---------- */
   function buildEarth(radius) {
@@ -104,13 +125,15 @@ export function createEarthMotionScene(container, callbacks = {}) {
       dayMap: earthTex.dayMap,
       nightMap: earthTex.nightMap,
       specMap: earthTex.specMap,
+      normalMap: earthTex.normalMap,
+      normalScale: 0.8,
       sunDirection: [sunDir.x, sunDir.y, sunDir.z],
-      nightBoost: 1.35,
+      nightBoost: 1.4,
     });
-    const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 64, 48), earthMat);
+    const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 96, 64), earthMat);
     spin.add(earthMesh);
     const cloudMat = createCloudMaterial(earthTex.cloudMap, [sunDir.x, sunDir.y, sunDir.z], 0.86);
-    const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.012, 56, 40), cloudMat);
+    const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.012, 80, 52), cloudMat);
     cloudMesh.material.depthWrite = false;
     spin.add(cloudMesh);
     const atmoMat = createAtmosphereMaterial(0x4b9bff, 3.0, 1.55);
@@ -142,8 +165,9 @@ export function createEarthMotionScene(container, callbacks = {}) {
     return { group: g, mat, glow, mesh, radius };
   }
 
+  const _esd = new THREE.Vector3();
   function updateEarthSunDir(e, sunPos, earthPos) {
-    const dir = sunPos.clone().sub(earthPos).normalize();
+    const dir = _esd.copy(sunPos).sub(earthPos).normalize();
     e.earthMat.uniforms.uSunDir.value.copy(dir);
     e.cloudMat.uniforms.uSunDir.value.copy(dir);
     e.atmoMat.uniforms.uSunDir.value.copy(dir);
@@ -180,12 +204,13 @@ export function createEarthMotionScene(container, callbacks = {}) {
     marker.position.set(0, 1.3, 1.55);
     earth.spin.add(marker);
     rotationGroup.userData = { tilt, earth, arc };
-    const sun = buildSun(1.05, 1.15);
-    sun.group.position.set(-7.6, 1.15, -1.4);
+    const sun = buildSun(1.05, 1.0);
+    sun.group.position.copy(SUN_ROT_POS);
     rotationGroup.add(sun.group);
     const sunLabel = makeLabelSprite('خورشید', { color: '#ffe2a0', worldHeight: 0.56 });
-    sunLabel.position.set(-7.6, 2.75, -1.4);
+    sunLabel.position.set(SUN_ROT_POS.x, SUN_ROT_POS.y + 1.65, SUN_ROT_POS.z);
     rotationGroup.add(sunLabel);
+    rotationGroup.userData.sun = sun;
     const axisLabel = makeLabelSprite('محور چرخش', { color: '#ffe2a0', worldHeight: 0.56 });
     axisLabel.position.set(0, 3.15, 0);
     rotationGroup.add(axisLabel);
@@ -206,7 +231,7 @@ export function createEarthMotionScene(container, callbacks = {}) {
   scene.add(revolutionGroup);
   const rev = {};
   {
-    rev.sun = buildSun(2.5, 1.25);
+    rev.sun = buildSun(2.5, 1.05);
     revolutionGroup.add(rev.sun.group);
     const sunLabel = makeLabelSprite('خورشید', { color: '#ffe2a0', worldHeight: 0.9 });
     sunLabel.position.set(0, 3.8, 0);
@@ -447,8 +472,8 @@ export function createEarthMotionScene(container, callbacks = {}) {
     moonOrbit.rotation.x = degToRad(5.14);
     precGroup.add(moonOrbit);
     const moon = new THREE.Mesh(
-      new THREE.SphereGeometry(0.26, 24, 18),
-      new THREE.MeshStandardMaterial({ map: moonTex, roughness: 0.95, emissive: 0x1a2038, emissiveIntensity: 0.4 })
+      new THREE.SphereGeometry(0.26, 36, 26),
+      new THREE.MeshStandardMaterial({ map: moonTex, bumpMap: moonMaps.bumpMap, bumpScale: 0.25, roughness: 0.95, emissive: 0x1a2038, emissiveIntensity: 0.35 })
     );
     moon.position.set(3.7, 0, 0);
     moonOrbit.add(moon);
@@ -494,8 +519,21 @@ export function createEarthMotionScene(container, callbacks = {}) {
       seed: 33,
       coreSize: 1.9,
     });
+    galaxy.points.material.opacity = 0.55;
+    galaxy.core.material.opacity = 0.35;
     galaxyGroup.add(galaxy.group);
-    const coreGlow = makeGlowSprite(haloTex, 0xffe2b0, 13, 0.5);
+    // صفحهٔ بافت‌دار کهکشان (بازوهای مارپیچی، رگه‌های غبار و مناطق HII)
+    const galTex = makeGalaxyTexture({ size: 768, seed: 33, arms: 4, spin: 2.45, coreColor: '#ffe8c2', armColor: '#8fb8ff', accentColor: '#ff9ad0', tilt: 0.92 });
+    localTextures.push(galTex);
+    const galPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(78, 78),
+      new THREE.MeshBasicMaterial({ map: galTex, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+    );
+    galPlane.rotation.x = -Math.PI / 2;
+    galPlane.position.y = 0.05;
+    galaxyGroup.add(galPlane);
+    gal.plane = galPlane;
+    const coreGlow = makeGlowSprite(haloTex, 0xffe2b0, 11, 0.38);
     galaxyGroup.add(coreGlow);
     const coreLabel = makeLabelSprite('مرکز کهکشان', { color: '#ffe2a0', worldHeight: 2.1 });
     coreLabel.position.set(0, 3.1, 0);
@@ -553,32 +591,40 @@ export function createEarthMotionScene(container, callbacks = {}) {
   {
     const local = new THREE.Group();
     clusterGroup.add(local);
-    const mw = makeSpiralGalaxy({ count: Math.round(4200 * Math.max(0.45, tier.stars)), radius: 7.2, arms: 4, spin: 2.3, thickness: 0.07, seed: 3, coreSize: 0.55 });
-    mw.points.material.opacity = 0.62;
-    mw.core.material.opacity = 0.55;
-    mw.core.scale.setScalar(0.8);
+    function galaxySprite(tex, size, seedRot = 0.4) {
+      const grp = new THREE.Group();
+      const mat = new THREE.SpriteMaterial({ map: tex, color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, rotation: seedRot });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(size * 2.1, size * 2.1, 1);
+      grp.add(sp);
+      return { group: grp, sprite: sp };
+    }
+    const mwTex = makeGalaxyTexture({ size: 512, seed: 3, arms: 4, spin: 2.4, coreColor: '#ffe8c2', armColor: '#9fc0ff', accentColor: '#ff9ad0', tilt: 0.55 });
+    const andTex = makeGalaxyTexture({ size: 512, seed: 11, arms: 2, spin: 3.0, coreColor: '#ffe4c4', armColor: '#ffd0a8', accentColor: '#ff9ad0', tilt: 0.5 });
+    const triTex = makeGalaxyTexture({ size: 384, seed: 7, arms: 2, spin: 2.7, coreColor: '#fff0d0', armColor: '#9fd8ff', accentColor: '#c9b8ff', tilt: 0.62 });
+    const dwarfTexA = makeGalaxyTexture({ size: 256, seed: 21, arms: 2, spin: 2.2, coreColor: '#fff0d8', armColor: '#c9b8ff', accentColor: '#8fd0ff', tilt: 0.7 });
+    const dwarfTexB = makeGalaxyTexture({ size: 256, seed: 27, arms: 3, spin: 2.0, coreColor: '#ffecd0', armColor: '#9fd8ff', accentColor: '#ffb0d0', tilt: 0.7 });
+    const virgoTex = makeGalaxyTexture({ size: 256, seed: 41, arms: 3, spin: 2.2, coreColor: '#fff0d0', armColor: '#c8d6ff', accentColor: '#ffc0a0', tilt: 0.8 });
+    [mwTex, andTex, triTex, dwarfTexA, dwarfTexB, virgoTex].forEach((t) => localTextures.push(t));
+
+    const mw = galaxySprite(mwTex, 9.5, 0.3);
     mw.group.position.set(-6.8, 0, 2.2);
-    mw.group.rotation.x = 0.28;
-    mw.group.rotation.z = 0.18;
+    mw.group.rotation.x = 0.32;
+    mw.group.rotation.z = 0.14;
     local.add(mw.group);
     const mwLabel = makeLabelSprite('کهکشان راه شیری', { color: '#bfd4ff', worldHeight: 2.3 });
     mwLabel.position.set(-6.8, 9.2, 2.2);
     local.add(mwLabel);
 
-    const andromeda = makeSpiralGalaxy({ count: Math.round(4600 * Math.max(0.45, tier.stars)), radius: 8.2, arms: 2, spin: 3.1, thickness: 0.07, seed: 11, coreSize: 0.6, armColor: '#ffd0a8', accentColor: '#ff9ad0' });
-    andromeda.points.material.opacity = 0.62;
-    andromeda.core.material.opacity = 0.55;
-    andromeda.core.scale.setScalar(0.8);
+    const andromeda = galaxySprite(andTex, 11.0, 1.1);
     andromeda.group.position.set(8.0, 0.5, -3.4);
-    andromeda.group.rotation.set(0.95, 0.3, 0.35);
+    andromeda.group.rotation.set(0.9, 0.3, 0.35);
     local.add(andromeda.group);
     const andLabel = makeLabelSprite('کهکشان آندرومدا (M31)', { color: '#ffd9c4', worldHeight: 2.3 });
     andLabel.position.set(8.8, 9.6, -3.4);
     local.add(andLabel);
 
-    const tri = makeSpiralGalaxy({ count: Math.round(1400 * Math.max(0.45, tier.stars)), radius: 3.0, arms: 2, spin: 2.7, thickness: 0.08, seed: 7, coreSize: 0.32, armColor: '#9fd8ff', accentColor: '#c9b8ff' });
-    tri.points.material.opacity = 0.65;
-    tri.core.material.opacity = 0.55;
+    const tri = galaxySprite(triTex, 4.4, 0.7);
     tri.group.position.set(1.4, 2.6, -9.5);
     tri.group.rotation.x = 0.7;
     local.add(tri.group);
@@ -588,13 +634,11 @@ export function createEarthMotionScene(container, callbacks = {}) {
 
     // کهکشان‌های کوتولهٔ گروه محلی
     const dwarfSeeds = [
-      [-12, -1.5, 8, 1.5], [10, -2, 9, 1.4], [-2, 1.5, 11, 1.2], [13, 2.4, 4, 1.1],
-      [-14, 2.2, -4, 1.3], [4, -1.4, 9.5, 1.2], [-9, -2.6, -6, 1.3], [12, -1.2, -9, 1.4],
+      [-12, -1.5, 8, 2.0], [10, -2, 9, 1.9], [-2, 1.5, 11, 1.7], [13, 2.4, 4, 1.6],
+      [-14, 2.2, -4, 1.9], [4, -1.4, 9.5, 1.8], [-9, -2.6, -6, 1.9], [12, -1.2, -9, 2.0],
     ];
     dwarfSeeds.forEach(([x, y, z, s], i) => {
-      const d = makeSpiralGalaxy({ count: 240, radius: s, arms: 2, spin: 2.2, thickness: 0.12, seed: 100 + i * 7, coreSize: 0.2, armColor: i % 2 ? '#c9b8ff' : '#9fd8ff', coreColor: '#fff0d0' });
-      d.points.material.opacity = 0.55;
-      d.core.material.opacity = 0.45;
+      const d = galaxySprite(i % 2 ? dwarfTexA : dwarfTexB, s, i * 0.6);
       d.group.position.set(x, y, z);
       d.group.rotation.x = 0.5 + i * 0.2;
       local.add(d.group);
@@ -608,7 +652,10 @@ export function createEarthMotionScene(container, callbacks = {}) {
     virgo.position.set(-24, 7, -27);
     clusterGroup.add(virgo);
     const vRand = (() => { let s = 91; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); })();
-    const vCount = 64;
+    // هالهٔ کم‌رنگ خوشه
+    const virgoHalo = makeGlowSprite(haloTex, 0x9fb4ff, 30, 0.16);
+    virgo.add(virgoHalo);
+    const vCount = 46;
     for (let i = 0; i < vCount; i++) {
       const r = Math.pow(vRand(), 0.7) * 10.5;
       const th = vRand() * TAU;
@@ -616,7 +663,19 @@ export function createEarthMotionScene(container, callbacks = {}) {
       const gx = r * Math.sin(ph) * Math.cos(th) * 1.2;
       const gy = r * Math.cos(ph) * 0.7;
       const gz = r * Math.sin(ph) * Math.sin(th) * 1.1;
-      const sp = makeGlowSprite(haloTex, i % 4 === 0 ? 0xffd9a0 : i % 3 === 0 ? 0xbfd4ff : 0xe8e2ff, 0.9 + vRand() * 1.6, 0.22 + vRand() * 0.18);
+      const gm = new THREE.SpriteMaterial({
+        map: virgoTex,
+        color: i % 4 === 0 ? 0xffe2c0 : i % 3 === 0 ? 0xbcd4ff : 0xffffff,
+        transparent: true,
+        opacity: 0.55 + vRand() * 0.35,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+        rotation: vRand() * Math.PI * 2,
+      });
+      const sp = new THREE.Sprite(gm);
+      const sz = 1.6 + Math.pow(vRand(), 1.6) * 4.2;
+      sp.scale.set(sz * 1.5, sz, 1);
       sp.position.set(gx, gy, gz);
       virgo.add(sp);
     }
@@ -706,6 +765,8 @@ export function createEarthMotionScene(container, callbacks = {}) {
     const spaceMode = next === 'galaxy' || next === 'cluster';
     milky.group.visible = !spaceMode;
     skyGroup.visible = next !== 'galaxy';
+    skybox.visible = next !== 'galaxy';
+    if (next === 'cluster') skybox.visible = true;
     const v = viewFor(next);
     orbit.minRadius = v.min;
     orbit.maxRadius = v.max;
@@ -715,6 +776,7 @@ export function createEarthMotionScene(container, callbacks = {}) {
       clusterGroup.position.set(0, 0, 0);
     }
     if (callbacks.onViewChange) callbacks.onViewChange();
+    if (!immediate && sounds.modeSwitch) sounds.modeSwitch();
   }
 
   // اعمال اولیهٔ مدار انتقالی
@@ -740,8 +802,9 @@ export function createEarthMotionScene(container, callbacks = {}) {
       ud.earth.spin.rotation.y = state.spin;
       ud.earth.cloudMesh.rotation.y = state.spin * 0.08;
       // خورشید ثابت است و زمین روشن/تاریک می‌چرخد
-      updateEarthSunDir(ud.earth, new THREE.Vector3(-7.6, 1.15, -1.4), new THREE.Vector3(0, 0, 0));
+      updateEarthSunDir(ud.earth, SUN_ROT_POS, new THREE.Vector3(0, 0, 0));
       ud.arc.rotation.z = Math.sin(state.time * 1.6) * 0.03;
+      ud.sun.mat.uniforms.uTime.value = state.time;
     } else if (state.mode === 'revolution') {
       if (state.playing) {
         state.revDeg = (state.revDeg + dt * state.speed * 20) % 360;
@@ -790,15 +853,17 @@ export function createEarthMotionScene(container, callbacks = {}) {
       }
       gal.trail.geometry.attributes.position.needsUpdate = true;
       gal.galaxy.group.rotation.y += dt * sp * 0.012;
+      if (gal.plane) gal.plane.rotation.z += dt * sp * 0.012;
       gal.sunMarker.children[1].material.opacity = 0.85 + Math.sin(state.time * 3.2) * 0.1;
       gal.trail.material.opacity = 0.3 + Math.sin(state.time * 1.5) * 0.05;
     } else if (state.mode === 'cluster') {
       state.clusterT += ds;
       const k = 1 - Math.exp(-state.clusterT * 0.022);
       clus.andromeda.group.position.lerpVectors(clus.andStart, clus.andEnd, k);
-      clus.andromeda.group.rotation.z += dt * sp * 0.08;
-      clus.mw.group.rotation.y += dt * sp * 0.05;
-      clus.tri.group.rotation.y += dt * sp * 0.09;
+      clus.andromeda.group.rotation.z += dt * sp * 0.02;
+      clus.mw.sprite.material.rotation += dt * sp * 0.025;
+      clus.tri.sprite.material.rotation += dt * sp * 0.04;
+      clus.andromeda.sprite.material.rotation += dt * sp * 0.018;
       // کشیده‌شدن آرام گروه محلی به سوی خوشهٔ سنبله
       const driftK = 1 - Math.exp(-state.clusterT * 0.007);
       clus.local.position.set(-0.1 * driftK * 12, 0.02 * driftK * 12, -0.065 * driftK * 12);
@@ -807,6 +872,14 @@ export function createEarthMotionScene(container, callbacks = {}) {
     field.material.uniforms.uTime.value = state.time;
     milky.material.uniforms.uTime.value = state.time;
     if (fxPass) fxPass.uniforms.uTime.value = state.time;
+    if (state.mode === 'rotation') {
+      lensFlare.update(camera, SUN_ROT_POS, 0.62 + Math.sin(state.time * 1.1) * 0.04);
+    } else if (state.mode === 'revolution') {
+      lensFlare.update(camera, new THREE.Vector3(0, 0, 0), 0.72 + Math.sin(state.time * 1.1) * 0.04);
+    } else {
+      lensFlare.update(camera, new THREE.Vector3(0, 0, 0), 0);
+    }
+    if (state.mode !== 'galaxy') skybox.rotation.y += dt * 0.002;
     orbit.update(dt);
     composer.render();
     raf = requestAnimationFrame(animate);
@@ -880,7 +953,9 @@ export function createEarthMotionScene(container, callbacks = {}) {
       ro.disconnect();
       window.removeEventListener('resize', onResize);
       orbit.dispose();
+      localTextures.forEach((t) => t && t.dispose && t.dispose());
       disposeScene(scene);
+      env.dispose();
       disposeRenderer(renderer);
     },
   };

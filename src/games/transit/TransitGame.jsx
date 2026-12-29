@@ -164,7 +164,13 @@ export default function TransitGame({ onExit }) {
     setToast({ message, type, id: Date.now() });
     toastTimerRef.current = setTimeout(() => setToast(null), dur);
   }, []);
-  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(toastTimerRef.current);
+      sounds.stopAmbience();
+    },
+    []
+  );
 
   /* ---------- ساخت صحنهٔ سه‌بعدی ---------- */
   useEffect(() => {
@@ -233,13 +239,14 @@ export default function TransitGame({ onExit }) {
 
   const handlePlanet = useCallback((id) => {
     if (id === planetId) return;
-    sounds.click();
+    sounds.bodySwitch?.();
     setPlanetId(id);
     setSelectedEvent(TRANSIT_EVENTS[id][TRANSIT_EVENTS[id].length - 2]?.id || TRANSIT_EVENTS[id][0].id);
   }, [planetId]);
 
   const runTransit = useCallback(() => {
-    sounds.click();
+    sounds.whoosh?.();
+    sounds.warp?.();
     setViewMode('telescope');
     setTPhase(0);
     setPlaying(true);
@@ -261,6 +268,8 @@ export default function TransitGame({ onExit }) {
 
   const handleStart = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('space', { volume: 0.85 });
+    sounds.whoosh();
     setPhase('playing');
     showToast('آزمایشگاه گذر باز شد — فاصله از گره را جابه‌جا کن و ببین گذر چه زمانی رخ می‌دهد', 'info', 2600);
   }, [showToast]);
@@ -331,7 +340,7 @@ export default function TransitGame({ onExit }) {
                   <button
                     type="button"
                     className={`lab-seg__btn ${viewMode === 'orbit' ? 'is-active' : ''}`}
-                    onClick={() => { sounds.click(); setViewMode('orbit'); }}
+                    onClick={() => { sounds.modeSwitch?.(); setViewMode('orbit'); }}
                     aria-pressed={viewMode === 'orbit'}
                   >
                     <Orbit size={13} /> نمای مداری
@@ -339,7 +348,7 @@ export default function TransitGame({ onExit }) {
                   <button
                     type="button"
                     className={`lab-seg__btn ${viewMode === 'telescope' ? 'is-active' : ''}`}
-                    onClick={() => { sounds.click(); setViewMode('telescope'); }}
+                    onClick={() => { sounds.modeSwitch?.(); setViewMode('telescope'); }}
                     aria-pressed={viewMode === 'telescope'}
                   >
                     <Sun size={13} /> نمای تلسکوپی

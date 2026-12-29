@@ -190,10 +190,17 @@ export default function WorkshopGame({ onExit }) {
     setToast({ message, type, id: Date.now() });
     toastTimerRef.current = setTimeout(() => setToast(null), dur);
   }, []);
-  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(toastTimerRef.current);
+      sounds.stopAmbience();
+    },
+    []
+  );
 
   const handleStart = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('space', { volume: 0.85 });
     setPhase('playing');
     showToast('کارگاه باز شد — جسمی را انتخاب کن و روی لایه‌های برش بزن', 'info', 2500);
   }, [showToast]);
@@ -201,7 +208,7 @@ export default function WorkshopGame({ onExit }) {
   const selectBody = useCallback((id) => {
     const b = WORKSHOP_BY_ID[id];
     if (!b) return;
-    sounds.click();
+    sounds.bodySwitch();
     setBodyId(id);
     setSelectedLayerId(b.layers[0].id);
     setTab('layers');
@@ -210,7 +217,7 @@ export default function WorkshopGame({ onExit }) {
   const pickLayer = useCallback(
     (layerId) => {
       if (!body.layers.some((l) => l.id === layerId)) return;
-      sounds.tickGood();
+      sounds.layerPick();
       setSelectedLayerId(layerId);
       setTab('layers');
       const key = `${body.id}:${layerId}`;
@@ -230,6 +237,7 @@ export default function WorkshopGame({ onExit }) {
     [body, showToast]
   );
 
+  cbRef.current._pick = pickLayer;
   const bodyKeys = useMemo(() => body.layers.map((l) => `${body.id}:${l.id}`), [body]);
   const bodyFound = bodyKeys.filter((k) => discovered.has(k)).length;
   const totalFound = discovered.size;

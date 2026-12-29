@@ -226,12 +226,21 @@ export class ErrorBoundary extends Component {
 
   render() {
     if (this.state.hasError) {
+      let webglOk = true;
+      try {
+        const c = document.createElement('canvas');
+        webglOk = !!(c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'));
+      } catch {
+        webglOk = false;
+      }
       return (
         <div className="route-loader">
           <div className="modal-card modal-card--sm" style={{ textAlign: 'center' }}>
-            <h2 className="modal-title" style={{ fontSize: 26 }}>مشکلی پیش آمد</h2>
+            <h2 className="modal-title" style={{ fontSize: 26 }}>{webglOk ? 'مشکلی پیش آمد' : 'WebGL در دسترس نیست'}</h2>
             <p className="modal-sub" style={{ margin: '8px 0 16px' }}>
-              نمایش این بخش ممکن نشد. اگر اینترنت قطع یا کند است دوباره تلاش کن؛ اگر مشکل ادامه داشت، شاید مرورگر شما از WebGL پشتیبانی نمی‌کند — آن را فعال کن یا با مرورگر دیگری امتحان کن.
+              {webglOk
+                ? 'نمایش این بخش ممکن نشد. اگر اینترنت قطع یا کند است دوباره تلاش کن؛ اگر مشکل ادامه داشت، مرورگر را به‌روز کن یا با مرورگر دیگری امتحان کن.'
+                : 'صحنه‌های سه‌بعدی این بازی به WebGL نیاز دارند. لطفاً شتاب سخت‌افزاری (Hardware Acceleration) مرورگر را روشن کن یا با نسخهٔ جدید Chrome، Edge یا Firefox باز کن.'}
             </p>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>

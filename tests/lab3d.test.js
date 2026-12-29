@@ -34,7 +34,7 @@ test('workshop 3D cutaway: game hosts a WebGL scene with a partial-sphere cutawa
   assert.ok(game.includes('workshop-canvas-host scene-container'));
   assert.ok(!game.includes('<canvas'));
   assert.ok(scene.includes('PHI_LEN'));
-  assert.ok(scene.includes('SphereGeometry(rOut, 64, 44, PHI_START, PHI_LEN)'));
+  assert.ok(scene.includes('SphereGeometry(rOut, 96, 64, PHI_START, PHI_LEN)'));
   assert.ok(scene.includes('createSunMaterial'));
   assert.ok(scene.includes('SmoothOrbit'));
   assert.ok(scene.includes('raycast') || scene.includes('Raycaster'));

@@ -914,3 +914,175 @@ input[type='range'].range:focus-visible::-webkit-slider-thumb {
     padding: 8px 14px;
   }
 }
+
+/* ============================================================
+   پالایش بصری ۲٫۱۰ — سطوح شیشه‌ای‌تر، نور و جزئیات حرفه‌ای‌تر
+   ============================================================ */
+
+.topbar {
+  background: linear-gradient(to bottom, rgba(4, 7, 20, 0.9), rgba(4, 7, 20, 0.6) 72%, rgba(4, 7, 20, 0.12));
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+}
+.topbar::after {
+  content: '';
+  position: absolute;
+  inset-inline: 10%;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 209, 102, 0.42), rgba(111, 214, 255, 0.36), transparent);
+  opacity: 0.75;
+  pointer-events: none;
+}
+.topbar__name {
+  background: linear-gradient(120deg, #fff3c9 0%, var(--gold) 46%, #ffb45c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 0 14px rgba(255, 190, 80, 0.28));
+}
+.topbar__icon {
+  filter: drop-shadow(0 0 10px rgba(255, 209, 102, 0.55));
+}
+
+.iconbtn {
+  background: linear-gradient(160deg, rgba(26, 38, 84, 0.72), rgba(9, 14, 34, 0.8));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.iconbtn:hover {
+  background: linear-gradient(160deg, rgba(34, 50, 108, 0.86), rgba(13, 20, 48, 0.9));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 24px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(150, 178, 255, 0.16);
+}
+.iconbtn.active {
+  background: linear-gradient(160deg, rgba(255, 209, 102, 0.24), rgba(255, 179, 71, 0.1));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 20px rgba(255, 209, 102, 0.22);
+}
+
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.btn-primary::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  width: 38%;
+  inset-inline-start: -55%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  transform: skewX(-18deg);
+  transition: inset-inline-start 0.65s var(--ease-out);
+  pointer-events: none;
+}
+.btn-primary:hover::after {
+  inset-inline-start: 125%;
+}
+.btn-cyan {
+  position: relative;
+  overflow: hidden;
+}
+.btn-cyan::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  width: 38%;
+  inset-inline-start: -55%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: skewX(-18deg);
+  transition: inset-inline-start 0.65s var(--ease-out);
+  pointer-events: none;
+}
+.btn-cyan:hover::after {
+  inset-inline-start: 125%;
+}
+.btn-ghost {
+  background: linear-gradient(160deg, rgba(20, 31, 70, 0.68), rgba(8, 13, 32, 0.76));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.btn-ghost:hover {
+  background: linear-gradient(160deg, rgba(28, 43, 94, 0.82), rgba(11, 18, 42, 0.86));
+}
+
+.chip {
+  background: linear-gradient(160deg, rgba(17, 26, 60, 0.74), rgba(8, 12, 30, 0.68));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+.chip.gold {
+  background: linear-gradient(160deg, rgba(255, 209, 102, 0.16), rgba(12, 17, 40, 0.7));
+}
+.chip.cyan {
+  background: linear-gradient(160deg, rgba(111, 214, 255, 0.14), rgba(10, 15, 38, 0.7));
+}
+.chip.ok {
+  background: linear-gradient(160deg, rgba(79, 224, 168, 0.14), rgba(10, 17, 36, 0.7));
+}
+.chip.bad {
+  background: linear-gradient(160deg, rgba(255, 107, 122, 0.14), rgba(20, 11, 26, 0.7));
+}
+
+.panel {
+  background: linear-gradient(165deg, rgba(15, 24, 58, 0.72), rgba(7, 11, 28, 0.8));
+  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.panel-inset {
+  background: linear-gradient(165deg, rgba(8, 13, 32, 0.62), rgba(4, 7, 20, 0.55));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.modal-overlay {
+  background: radial-gradient(900px 520px at 50% 40%, rgba(18, 30, 82, 0.5), rgba(2, 4, 12, 0.78) 70%);
+  backdrop-filter: blur(12px) saturate(1.1);
+  -webkit-backdrop-filter: blur(12px) saturate(1.1);
+}
+.modal-card {
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(64, 92, 205, 0.26), transparent 55%),
+    linear-gradient(165deg, rgba(21, 32, 72, 0.97), rgba(7, 11, 28, 0.985));
+  border-color: rgba(150, 178, 255, 0.26);
+  box-shadow: var(--shadow-2), 0 0 0 1px rgba(150, 178, 255, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+.modal-card::before {
+  content: '';
+  display: block;
+  height: 2px;
+  margin: calc(-1 * clamp(20px, 3.2vw, 30px)) calc(-1 * clamp(20px, 3.2vw, 30px)) 16px;
+  background: linear-gradient(90deg, transparent, rgba(255, 209, 102, 0.8), rgba(111, 214, 255, 0.6), transparent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.mode-card {
+  background: linear-gradient(165deg, rgba(14, 22, 52, 0.66), rgba(7, 11, 28, 0.72));
+  transition: transform 0.2s var(--ease-out), border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+.mode-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+}
+.mode-card.selected {
+  box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.35), 0 12px 32px rgba(255, 180, 70, 0.16);
+}
+.tip-list li {
+  background: linear-gradient(165deg, rgba(11, 18, 44, 0.66), rgba(6, 10, 26, 0.6));
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(150, 178, 255, 0.28) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(150, 178, 255, 0.24);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(150, 178, 255, 0.42);
+}

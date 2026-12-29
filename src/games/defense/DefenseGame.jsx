@@ -296,6 +296,7 @@ export default function DefenseGame({ onExit }) {
   const [best, setBest] = useState(() => getBest('defense', 'default'));
   const [muted, setMutedState] = useState(() => getMutedPref());
   const [toast, setToast] = useState(null);
+  const [hitTick, setHitTick] = useState(0);
   const toastTimerRef = useRef(null);
   const bossTimerRef = useRef(null);
 
@@ -320,6 +321,7 @@ export default function DefenseGame({ onExit }) {
     () => () => {
       clearTimeout(toastTimerRef.current);
       clearTimeout(bossTimerRef.current);
+      sounds.stopAmbience();
     },
     []
   );
@@ -340,10 +342,10 @@ export default function DefenseGame({ onExit }) {
       isRecord: res.isRecord && score > 0,
     });
     if (type === 'victory') {
-      sounds.gameComplete();
-      if (res.isRecord && score > 0) setTimeout(() => sounds.record(), 700);
+      sounds.defenseVictory();
+      if (res.isRecord && score > 0) setTimeout(() => sounds.record(), 1300);
     } else {
-      sounds.wrong();
+      sounds.defenseDefeat();
     }
   }, []);
 
@@ -352,10 +354,10 @@ export default function DefenseGame({ onExit }) {
       if (!ev) return;
       switch (ev.type) {
         case 'select-slot':
-          if (ev.slot != null) sounds.click();
+          if (ev.slot != null) sounds.defenseSlot();
           break;
         case 'wave-start':
-          sounds.waveStart();
+          sounds.defenseWave();
           showToast(
             ev.boss
               ? `موج ${toFa(ev.wave)} آغاز شد — سیارک غول‌آسا در راه است!`
@@ -365,18 +367,18 @@ export default function DefenseGame({ onExit }) {
           );
           if (ev.boss) {
             clearTimeout(bossTimerRef.current);
-            bossTimerRef.current = setTimeout(() => sounds.bossRoar(), 500);
+            bossTimerRef.current = setTimeout(() => sounds.defenseBoss(), 600);
           }
           break;
         case 'boss':
-          sounds.bossRoar();
+          sounds.defenseBoss();
           break;
         case 'wave-cleared':
-          sounds.starSparkle();
+          sounds.defenseWaveClear();
           showToast(`موج ${toFa(ev.wave)} دفع شد! پاداش ${toFa(ev.reward)} اعتبار`, 'success', 2600);
           break;
         case 'earth-hit':
-          sounds.hurt();
+          setHitTick((t) => t + 1);
           break;
         case 'victory':
           finishRun(ev, 'victory');
@@ -438,7 +440,8 @@ export default function DefenseGame({ onExit }) {
 
   const handleStart = useCallback(() => {
     sounds.unlock();
-    sounds.click();
+    sounds.startAmbience('defense', { volume: 0.8 });
+    sounds.defenseSlot();
     setResult(null);
     setPaused(false);
     setPhase('playing');
@@ -450,7 +453,8 @@ export default function DefenseGame({ onExit }) {
   }, [showToast]);
 
   const handleRestart = useCallback(() => {
-    sounds.click();
+    sounds.defenseSlot();
+    sounds.startAmbience('defense', { volume: 0.8 });
     setResult(null);
     setPaused(false);
     setPhase('playing');
@@ -472,7 +476,9 @@ export default function DefenseGame({ onExit }) {
 
   const handleStartWave = useCallback(() => {
     const r = apiRef.current?.startWave();
-    if (r && !r.ok) {
+    if (r && r.ok) {
+      setPaused(false);
+    } else if (r && !r.ok) {
       showToast('اکنون موجی در جریان است یا همهٔ موج‌ها تمام شده‌اند', 'info', 2200);
     }
   }, [showToast]);
@@ -482,7 +488,6 @@ export default function DefenseGame({ onExit }) {
       const r = apiRef.current?.buildTower(slotId, type);
       if (!r) return;
       if (r.ok) {
-        sounds.snap();
         showToast(`${TOWER_TYPES[type].fa} روی سکوی ${toFa(slotId + 1)} ساخته شد`, 'success', 1900);
       } else if (r.reason === 'credits') {
         sounds.errorSoft();
@@ -499,7 +504,6 @@ export default function DefenseGame({ onExit }) {
       const r = apiRef.current?.upgradeTower(slotId);
       if (!r) return;
       if (r.ok) {
-        sounds.starSparkle();
         showToast(`برج به سطح ${toFa(r.level)} ارتقا یافت`, 'success', 1900);
       } else if (r.reason === 'credits') {
         sounds.errorSoft();
@@ -515,7 +519,6 @@ export default function DefenseGame({ onExit }) {
     (slotId) => {
       const r = apiRef.current?.sellTower(slotId);
       if (r && r.ok) {
-        sounds.drop();
         showToast(`${toFa(r.refund)} اعتبار برگشت`, 'info', 1800);
       }
     },
@@ -935,6 +938,7 @@ export default function DefenseGame({ onExit }) {
           </div>
         </Modal>
       )}
+      {hitTick > 0 && <div key={hitTick} className="defense-hit-vignette" aria-hidden="true" />}
       {toast && <Toast key={toast.id} toast={toast} />}
     </div>
   );

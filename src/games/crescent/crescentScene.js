@@ -9,8 +9,10 @@ import {
   disposeScene,
   disposeRenderer,
   getDeviceTier,
+  GLSL_NOISE,
 } from '../../engine/three.js';
-import { makeMoonTexture, makeGlowTexture, makeHaloTexture } from '../../engine/textures.js';
+import { makeMoonMaps, makeNebulaTexture, makeGlowTexture, makeHaloTexture } from '../../engine/textures.js';
+import { createLensFlare } from '../../engine/lensflare.js';
 import { clamp, degToRad } from '../../utils/math.js';
 import { makeLabelSprite, makeGlowSprite, makeStarsPoints } from '../../engine/lab3d.js';
 import { skySnapshot } from './crescentData.js';
@@ -37,6 +39,7 @@ const SKY_FRAG = /* glsl */ `
   uniform vec3 uSunDir;
   uniform float uTime;
   varying vec3 vDir;
+  ${GLSL_NOISE}
   void main() {
     vec3 dir = normalize(vDir);
     float h = clamp(dir.y, -0.2, 1.0);
@@ -59,6 +62,21 @@ const SKY_FRAG = /* glsl */ `
     col += vec3(1.0, 0.5, 0.16) * azGlow * lowH * duskK * 0.55;
     col += vec3(0.9, 0.42, 0.2) * azGlow * dayK * lowH * 0.2;
     col += vec3(0.14, 0.18, 0.24) * dayK * (1.0 - smoothstep(0.0, 0.3, h)) * 0.4;
+    // ابرهای نازک گرگ‌ومیش نزدیک افق (رشته‌های کشیده در راستای خورشید)
+    float band = smoothstep(-0.01, 0.025, h) * (1.0 - smoothstep(0.16, 0.42, h));
+    vec3 cp = vec3(atan(dir.x, -dir.z) * 2.4, h * 16.0, 0.0);
+    float cl = 0.0;
+    float amp = 0.5;
+    vec3 q = cp * 1.25 + vec3(uTime * 0.004, 0.0, 0.0);
+    for (int i = 0; i < 3; i++) {
+      cl += amp * vnoise(q);
+      q = q * 2.07 + 5.3;
+      amp *= 0.5;
+    }
+    float cloudMask = smoothstep(0.52, 0.7, cl) * band;
+    vec3 cloudCol = mix(vec3(0.24, 0.2, 0.36), vec3(1.25, 0.56, 0.26), clamp(0.35 + 0.5 * pow(azGlow, 0.45) + duskK * 0.35, 0.0, 1.0));
+    cloudCol = mix(cloudCol, vec3(0.55, 0.6, 0.74), dayK * 0.8);
+    col = mix(col, cloudCol, cloudMask * (0.42 + 0.25 * dayK));
     gl_FragColor = vec4(max(col, 0.0), 1.0);
   }
 `;
@@ -111,17 +129,21 @@ export function createCrescentScene(container, callbacks = {}) {
   camera.position.set(0, 1.7, 0);
   const renderer = createRenderer(container);
   const { composer } = createComposer(renderer, scene, camera, {
-    strength: 0.5,
+    strength: 0.46,
     radius: 0.5,
-    threshold: 0.78,
-    vignette: 0.24,
-    grain: 0.018,
-    chroma: 0.0007,
+    threshold: 0.86,
+    vignette: 0.3,
+    grain: 0.02,
+    chroma: 0.0008,
+    contrast: 1.06,
+    saturation: 1.1,
+    sharpen: 0.32,
   });
 
   const glowTex = makeGlowTexture(128);
   const haloTex = makeHaloTexture(256);
-  const moonTex = makeMoonTexture();
+  const moonMaps = makeMoonMaps();
+  const moonTex = moonMaps.map;
 
   /* ---------- گنبد آسمان ---------- */
   const skyUniforms = {
@@ -201,6 +223,30 @@ export function createCrescentScene(container, callbacks = {}) {
   scene.add(buildHorizonRing(HORIZON_R, 0.6, 2.2, 17, 0x060b18));
   scene.add(buildHorizonRing(HORIZON_R - 22, 0.2, 1.4, 53, 0x03060f));
 
+  /* ---------- ابرهای نازک افق (اسپرایت‌های نرم) ---------- */
+  const cloudTexA = makeNebulaTexture({ size: 256, seed: 5, palette: ['#ff9a6a', '#d06a8a', '#6a5aa8'], density: 0.62, ring: false });
+  const cloudTexB = makeNebulaTexture({ size: 256, seed: 9, palette: ['#ffb07a', '#b06a9a', '#5a6ab0'], density: 0.6, ring: false });
+  const cloudSprites = [];
+  [
+    [-38, 5.2, 150, 22, 0.42, 0], [-16, 7.6, 120, 18, 0.34, 1], [14, 4.4, 170, 24, 0.4, 0],
+    [34, 8.6, 130, 20, 0.3, 1], [52, 3.6, 150, 20, 0.32, 0], [-62, 9.2, 110, 16, 0.26, 1],
+  ].forEach(([dAz, alt, w, h, op, texIdx]) => {
+    const mat = new THREE.SpriteMaterial({
+      map: texIdx ? cloudTexB : cloudTexA,
+      color: 0xffffff,
+      transparent: true,
+      opacity: op,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.userData = { dAz, alt, baseOp: op };
+    sp.scale.set(w, h, 1);
+    scene.add(sp);
+    cloudSprites.push(sp);
+  });
+
   /* ---------- نشانه‌های جهت‌های افق ---------- */
   const dirs = [
     [0, 'شمال'],
@@ -229,12 +275,14 @@ export function createCrescentScene(container, callbacks = {}) {
   /* ---------- خورشید ---------- */
   const sunGroup = new THREE.Group();
   scene.add(sunGroup);
-  const sunMat = createSunMaterial({ intensity: 1.8, speed: 0.7 });
-  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(3.2, 40, 28), sunMat);
+  const sunMat = createSunMaterial({ intensity: 1.15, speed: 0.7 });
+  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(3.2, 48, 32), sunMat);
   sunGroup.add(sunMesh);
   const sunGlow1 = makeGlowSprite(haloTex, 0xffd27a, 26, 0.7);
   const sunGlow2 = makeGlowSprite(haloTex, 0xff9a4a, 64, 0.32);
   sunGroup.add(sunGlow1, sunGlow2);
+  const lensFlare = createLensFlare({ color: 0xffcf9a, intensity: 0.8, size: 1.0, ghosts: 3 });
+  scene.add(lensFlare.group);
   const sunLabel = makeLabelSprite('خورشید', { color: '#ffe2a0', border: 'rgba(255,209,102,0.5)', worldHeight: 10.5 });
   sunLabel.position.set(0, 12.5, 0);
   sunGroup.add(sunLabel);
@@ -245,37 +293,61 @@ export function createCrescentScene(container, callbacks = {}) {
   const moonMat = new THREE.ShaderMaterial({
     uniforms: {
       uMap: { value: moonTex },
+      uBump: { value: moonMaps.bumpMap },
       uSunDir: { value: new THREE.Vector3(1, 0, 0) },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       varying vec3 vNormalW;
+      varying vec3 vTangentW;
+      varying vec3 vPosW;
       void main() {
         vUv = uv;
-        vNormalW = normalize(mat3(modelMatrix) * normal);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec3 n = normalize(mat3(modelMatrix) * normal);
+        vNormalW = n;
+        vec3 up = vec3(0.0, 1.0, 0.0);
+        vec3 t = cross(up, n);
+        float tl = length(t);
+        vTangentW = tl > 0.0001 ? t / tl : vec3(1.0, 0.0, 0.0);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vPosW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap;
+      uniform sampler2D uBump;
       uniform vec3 uSunDir;
       varying vec2 vUv;
       varying vec3 vNormalW;
+      varying vec3 vTangentW;
+      varying vec3 vPosW;
       void main() {
-        vec3 N = normalize(vNormalW);
+        vec3 Ng = normalize(vNormalW);
+        vec3 T = normalize(vTangentW - Ng * dot(Ng, vTangentW));
+        vec3 B = normalize(cross(Ng, T));
+        // برجستگی دهانه‌ها از نقشهٔ ارتفاع
+        float hl = texture2D(uBump, vUv - vec2(0.004, 0.0)).r;
+        float hr = texture2D(uBump, vUv + vec2(0.004, 0.0)).r;
+        float hu = texture2D(uBump, vUv - vec2(0.0, 0.004)).r;
+        float hd = texture2D(uBump, vUv + vec2(0.0, 0.004)).r;
+        vec3 N = normalize(Ng + (T * (hl - hr) + B * (hd - hu)) * 3.6);
         vec3 L = normalize(uSunDir);
+        vec3 V = normalize(cameraPosition - vPosW);
         float ndl = dot(N, L);
         // آستانهٔ روشنایی کمی بازتر از واقعیت است تا هلال بسیار باریک ۲-۳ روزه هم در صحنه واضح دیده شود
         float lit = smoothstep(-0.3, 0.05, ndl);
         vec3 albedo = texture2D(uMap, vUv).rgb;
-        vec3 col = albedo * (0.024 + lit * 4.2);
+        float mu = max(dot(Ng, V), 0.0);
+        float limb = 0.72 + 0.28 * pow(mu, 0.55);
+        vec3 col = albedo * (0.024 + lit * 4.4) * limb;
         // کمی نور خاکستری زمین (earthshine) در بخش تاریک
-        col += albedo * vec3(0.16, 0.22, 0.36) * 0.055;
+        col += albedo * vec3(0.16, 0.22, 0.36) * 0.06;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
-  const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(12.5, 48, 32), moonMat);
+  const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(12.5, 64, 44), moonMat);
   moonGroup.add(moonMesh);
   const moonGlow = makeGlowSprite(glowTex, 0xd8e6ff, 70, 0.34);
   moonGroup.add(moonGlow);
@@ -390,6 +462,14 @@ export function createCrescentScene(container, callbacks = {}) {
     const dusk = clamp(1 - Math.abs(snap.sunAlt + 3) / 9, 0, 1);
     sunGlow1.material.opacity = 0.45 + dusk * 0.35;
     sunGlow2.material.opacity = 0.22 + dusk * 0.26;
+    const cloudVis = clamp((snap.sunAlt + 10) / 6, 0, 1);
+    cloudSprites.forEach((sp) => {
+      const az = snap.sunAz + sp.userData.dAz;
+      const dir = dirFromAltAz(sp.userData.alt, az);
+      sp.position.copy(dir).multiplyScalar(OBJECT_R * 1.18);
+      sp.material.opacity = sp.userData.baseOp * cloudVis * (0.7 + dusk * 0.5);
+      sp.visible = cloudVis > 0.02;
+    });
   }
 
   /* ---------- حلقهٔ انیمیشن ---------- */
@@ -410,6 +490,12 @@ export function createCrescentScene(container, callbacks = {}) {
     applyCamera();
     skyUniforms.uTime.value = tAcc;
     sunMat.uniforms.uTime.value = tAcc;
+    if (sunGroup.visible) {
+      const fs = skyMeta.sunAlt > -9 ? clamp((skyMeta.sunAlt + 9) / 5, 0, 1) * (0.45 + 0.35 * clamp(1 - Math.abs(skyMeta.sunAlt + 2) / 8, 0, 1)) : 0;
+      lensFlare.update(camera, sunGroup.position, fs);
+    } else {
+      lensFlare.update(camera, sunGroup.position, 0);
+    }
     if (callbacks.onFrame) callbacks.onFrame({ sunAlt: skyMeta.sunAlt, moonAlt: skyMeta.moonAlt });
     composer.render();
     raf = requestAnimationFrame(animate);

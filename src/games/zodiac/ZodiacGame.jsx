@@ -74,6 +74,7 @@ export default function ZodiacGame({ onExit }) {
   const hintLockRef = useRef(false);
   const hintTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
   const viewListenersRef = useRef(new Set());
   const attemptPlaceRef = useRef(() => {});
 
@@ -424,6 +425,7 @@ export default function ZodiacGame({ onExit }) {
   /* ---------- شروع / مرحله بعد / پایان ---------- */
   const startGame = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('temple', { volume: 0.85 });
     lockRef.current = false;
     hintLockRef.current = false;
     clearTimeout(hintTimerRef.current);

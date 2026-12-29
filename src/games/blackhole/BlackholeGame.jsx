@@ -386,6 +386,7 @@ export default function BlackholeGame({ onExit }) {
   const quickTimerRef = useRef(null);
   const bannerTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
   const keysRef = useRef({ up: false, down: false, left: false, right: false });
   const joyRef = useRef({ x: 0, y: 0 });
 
@@ -575,6 +576,7 @@ export default function BlackholeGame({ onExit }) {
   /* ---------- شروع مأموریت ---------- */
   const startMission = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('cosmos', { volume: 0.85 });
     endedRef.current = false;
     keysRef.current = { up: false, down: false, left: false, right: false };
     joyRef.current = { x: 0, y: 0 };
