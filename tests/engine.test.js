@@ -174,3 +174,17 @@ test('moon and planet textures are upgraded with bump relief and Earth normal ma
   assert.ok(read('src/games/transit/transitScene.js').includes('teleStars'));
   assert.ok(read('src/games/solar/SolarScene.js').includes('makePlanetBump'));
 });
+
+test('rover lunar scene: procedural regolith PBR, smooth textured boulders, deep sky, lens flare and telemetry HUD', () => {
+  const scene = read('src/games/rover/roverScene.js');
+  const game = read('src/games/rover/RoverGame.jsx');
+  assert.ok(scene.includes('buildRegolithCanvases') && scene.includes('normalMap: regolith.normalMap'));
+  assert.ok(scene.includes('function makeBoulderGeo') && scene.includes("makeRockMaps('rock')"));
+  assert.ok(scene.includes('createSpaceEnvironment') && scene.includes('createLensFlare'));
+  assert.ok(scene.includes('makeNebulaTexture') && scene.includes('createMilkyWay'));
+  assert.ok(scene.includes('PCFSoftShadowMap'));
+  assert.ok(scene.includes('earthCloudMat') && scene.includes('createCloudMaterial'));
+  assert.ok(scene.includes('boostLight') && scene.includes('uChroma.value'));
+  assert.ok(!scene.includes('makeEnvironment'));
+  assert.ok(game.includes('rv-speedo__dial') && game.includes('rv-objectives__bar'));
+});
