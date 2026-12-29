@@ -1952,11 +1952,21 @@ export function createSaturnScene(container, callbacks = {}) {
       stopEngine();
     },
     // ابزار آزمون خودکار (فقط DEV)
-    teleportS(s) {
+    teleportS(s, lateral) {
       state.s = Math.max(0, s);
       state.prevS = state.s;
+      if (lateral) {
+        state.ox = lateral.ox ?? state.ox;
+        state.oy = lateral.oy ?? state.oy;
+        state.vx = 0;
+        state.vy = 0;
+      }
       syncSegments();
       syncLandmarks();
+    },
+    devLandmark(k) {
+      const sp = landmarkSpec(k);
+      return { id: sp.id, name: sp.name, s: sp.s, ox: sp.ox, oy: sp.oy };
     },
     devHit() {
       const st = state;

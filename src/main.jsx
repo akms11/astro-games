@@ -22,6 +22,13 @@ import './styles/skydome.css';
 import './styles/navigation.css';
 import './styles/geocentric.css';
 import './styles/eclipse.css';
+import './styles/earthmotion.css';
+import './styles/crescent.css';
+import './styles/workshop.css';
+import './styles/starlife.css';
+import './styles/aurora.css';
+import './styles/transit.css';
+import './styles/lab.css';
 
 import App from './App.jsx';
 import { unlockAudio, setMuted } from './engine/audio.js';

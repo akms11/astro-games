@@ -1,0 +1,226 @@
+/* ============================================================
+   بازی تازه: رصد هلال ماه نو
+   ============================================================ */
+
+.crescent-stage {
+  min-height: 300px;
+}
+
+.crescent-canvas-host {
+  position: absolute;
+  inset: 0;
+}
+
+.crescent-verdict-tag {
+  position: absolute;
+  z-index: 6;
+  top: 10px;
+  inset-inline-end: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--r-pill);
+  background: rgba(6, 10, 26, 0.74);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.7;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.crescent-verdict-tag__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+}
+
+.crescent-date-badge {
+  top: auto;
+  bottom: 10px;
+  inset-inline-start: 12px;
+  background: rgba(6, 10, 26, 0.78);
+}
+
+.verdict--impossible { color: #ff8f9b; border-color: rgba(255, 107, 122, 0.45); }
+.verdict--telescope { color: #ffbe70; border-color: rgba(255, 179, 71, 0.45); }
+.verdict--binocular { color: #ffd97a; border-color: rgba(255, 209, 102, 0.5); }
+.verdict--naked { color: #7deec0; border-color: rgba(79, 224, 168, 0.5); }
+
+.crescent-verdict {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(6, 10, 26, 0.5);
+}
+
+.crescent-verdict__head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.crescent-verdict__icon {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(150, 178, 255, 0.1);
+  border: 1px solid currentColor;
+  color: inherit;
+}
+
+.crescent-verdict__head > div {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.crescent-verdict__head h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 23px;
+  line-height: 1.35;
+  color: currentColor;
+}
+
+.crescent-verdict__score {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.crescent-verdict p {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.85;
+  color: var(--ink-dim);
+}
+
+.crescent-side .lab-stat span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.crescent-time-field {
+  flex: 1 1 230px;
+}
+
+.crescent-clock-val {
+  min-width: 44px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.crescent-months {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.crescent-month {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 4px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: rgba(6, 10, 26, 0.5);
+  color: var(--ink-dim);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.crescent-month:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.crescent-month.is-active {
+  color: #fff;
+  border-color: rgba(255, 209, 102, 0.6);
+  background: rgba(255, 209, 102, 0.14);
+}
+
+.crescent-month i {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.crescent-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 7px;
+  font-size: 9.5px;
+  line-height: 1.7;
+  color: var(--ink-faint);
+}
+
+.crescent-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.crescent-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.crescent-root .lab-note svg {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-inline-end: 3px;
+  color: var(--gold);
+}
+
+@media (max-width: 920px) {
+  .crescent-stage {
+    min-height: 270px;
+  }
+}
+
+@media (max-width: 640px) {
+  .crescent-stage {
+    min-height: 230px;
+  }
+  .crescent-date-badge {
+    display: none;
+  }
+  .crescent-verdict-tag {
+    font-size: 11px;
+    padding: 3px 9px;
+  }
+  .crescent-clock-val {
+    min-width: 40px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .crescent-stage {
+    min-height: 150px;
+  }
+  .crescent-date-badge {
+    display: none;
+  }
+}

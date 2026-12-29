@@ -185,9 +185,9 @@ export function createEclipseScene(container, callbacks = {}) {
   const camera = new THREE.PerspectiveCamera(FOV, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 900);
   const renderer = createRenderer(container);
   const { composer } = createComposer(renderer, scene, camera, {
-    strength: 0.52,
-    radius: 0.5,
-    threshold: 0.72,
+    strength: 0.34,
+    radius: 0.48,
+    threshold: 0.84,
   });
 
   function fitRadius(aspect) {
@@ -243,12 +243,12 @@ export function createEclipseScene(container, callbacks = {}) {
   skyGroup.add(nebula);
 
   /* ---------- خورشید ---------- */
-  const sunMat = createSunMaterial({ intensity: 1.95, speed: 0.9 });
+  const sunMat = createSunMaterial({ intensity: 1.3, speed: 0.9 });
   const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(SUN_RADIUS, 48, 32), sunMat);
   sunMesh.position.copy(SUN_POS);
   scene.add(sunMesh);
-  const sunGlow = createSunGlow({ halo: haloTex, opacity: 0.78 });
-  sunGlow.scale.setScalar(0.58);
+  const sunGlow = createSunGlow({ halo: haloTex, opacity: 0.44 });
+  sunGlow.scale.setScalar(0.44);
   sunGlow.position.copy(SUN_POS);
   scene.add(sunGlow);
 
@@ -563,9 +563,9 @@ export function createEclipseScene(container, callbacks = {}) {
     milky.material.uniforms.uTime.value = t;
     skyGroup.rotation.y += dt * 0.0018;
     const gl = sunGlow.children;
-    gl[0].material.opacity = 0.68 + Math.sin(t * 1.4) * 0.05;
-    gl[1].material.opacity = 0.3 + Math.sin(t * 1.1 + 0.6) * 0.04;
-    gl[2].material.opacity = 0.12 + Math.sin(t * 0.8 + 1.2) * 0.02;
+    gl[0].material.opacity = 0.36 + Math.sin(t * 1.4) * 0.03;
+    gl[1].material.opacity = 0.15 + Math.sin(t * 1.1 + 0.6) * 0.02;
+    gl[2].material.opacity = 0.06 + Math.sin(t * 0.8 + 1.2) * 0.01;
     spotMat.opacity = 0.78 + Math.sin(t * 3.1) * 0.16;
 
     orbit.update(dt);

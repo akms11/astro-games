@@ -920,7 +920,7 @@ export default function SolarGame({ onExit }) {
         sceneApi?.focusBody(id);
         showToast(`آفرین! ${quizBody.fa} پاسخ درست بود • ${first ? '+۱۰' : '+۵'} امتیاز`, 'success', 1800);
       } else {
-        const wrongBody = INFO_BY_ID[id] || { fa: 'این جسم' };
+        const wrongBody = INFO_BY_ID[id] || { fa: 'جسم' };
         const newWrong = wrong + 1;
         setWrong(newWrong);
         setAttempts((a) => a + 1);
@@ -933,7 +933,7 @@ export default function SolarGame({ onExit }) {
         wrongTimerRef.current = setTimeout(() => {
           if (!answeredRef.current) apiRef.current?.clearAnswer();
         }, 1200);
-        showToast(`این ${wrongBody.fa} نیست! ${quizBody.hint}`, 'error', 3000);
+        showToast(`${wrongBody.fa} نیست! ${quizBody.hint}`, 'error', 3000);
       }
     },
     [phase, mode, quizBody, attempts, score, wrong, selectExplore, showToast]

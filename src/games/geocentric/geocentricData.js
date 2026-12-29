@@ -112,6 +112,41 @@ export const GEO_PLANETS = [
 
 export const GEO_PLANET_BY_ID = Object.fromEntries(GEO_PLANETS.map((p) => [p.id, p]));
 
+/** خورشید در مدل بطلمیوسی: فلک حاملی ساده و بدون تدویر دور زمین */
+export const GEO_SUN = {
+  id: 'sun',
+  fa: 'خورشید',
+  en: 'Sun',
+  color: '#ffd166',
+  accent: '#ffb347',
+  deferentR: 1.72,
+  epicycleR: 0,
+  k: 0,
+  phase: 0,
+  loops: 0,
+  isSun: true,
+  periodFa: '≈ ۱ سال (۳۶۵٫۲۵ روز)',
+  realPeriod: '۳۶۵٫۲۴ روز',
+  synodic: '—',
+  summary: 'در مدل زمین‌مرکزی، خورشید روی یک فلک حاملِ ساده و بدون فلک تدویر دور زمین می‌گشت و یک دور کامل آن نزدیک ۳۶۵٫۲۵ روز طول می‌کشید؛ همین گردش سالانه، فصل‌ها را در زمین پدید می‌آورد.',
+  facts: [
+    'در مدل بطلمیوسی خورشید برخلاف سیارات فلک تدویر نداشت و فقط روی یک دایرهٔ بزرگ دور زمین حرکت می‌کرد؛ بعدها بطلمیوس برای دقیق‌ترشدن، مرکز این دایره را کمی از زمین کنار برد.',
+    'در مدل خورشیدمرکزی امروز، زمین است که در ۳۶۵٫۲۴ روز یک بار دور خورشید می‌گردد و کجی ۲۳٫۴ درجه‌ای محور زمین فصل‌ها را می‌سازد.',
+    'هر دو مدل می‌توانند گردش سالانهٔ خورشید را در آسمان توضیح دهند؛ تفاوت در این است که مدل خورشیدمرکزی حرکت رجعت سیارات را هم بدون فلک تدویر توضیح می‌دهد.',
+  ],
+};
+
+/** همهٔ اجرامی که در نمای فلک‌های زمین‌مرکزی مدار دارند: پنج سیارهٔ کلاسیک و خورشید */
+export const GEO_BODIES = [
+  GEO_PLANET_BY_ID.mercury,
+  GEO_PLANET_BY_ID.venus,
+  GEO_SUN,
+  GEO_PLANET_BY_ID.mars,
+  GEO_PLANET_BY_ID.jupiter,
+  GEO_PLANET_BY_ID.saturn,
+];
+export const GEO_BODY_BY_ID = Object.fromEntries(GEO_BODIES.map((p) => [p.id, p]));
+
 export const GEO_SCIENTISTS = [
   {
     id: 'plato',
@@ -402,7 +437,7 @@ export function tracePoints(planet, count = 720) {
   return pts;
 }
 
-/** آیا مدار سیاره در حالت نمایش انتخاب‌شده دیده می‌شود؟ focus = 'all' یا شناسهٔ یک سیاره */
+/** آیا مدار جسم (سیاره یا خورشید) در حالت نمایش انتخاب‌شده دیده می‌شود؟ focus = 'all' یا شناسهٔ یک جسم */
 export function orbitVisible(focus, planetId) {
   return focus === 'all' || focus === planetId;
 }

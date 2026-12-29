@@ -1,18 +1,33 @@
 /* ============================================================
-   صفحه اصلی (رصدخانه)
+   صفحهٔ اصلی (رصدخانه) — جهت: رصدخانهٔ شبانه؛ مرکب تیره + نشان برنجی
    ============================================================ */
 
 .landing {
+  --l-bg: #0b0d14;
+  --l-card: #11141c;
+  --l-raised: #1a1e28;
+  --l-line: rgba(238, 240, 245, 0.08);
+  --l-line-strong: rgba(238, 240, 245, 0.16);
+  --l-text: #eef0f5;
+  --l-text-2: #a3a9b8;
+  --l-text-3: #7a8296;
+  --l-accent: #ffd166;
+  --l-accent-hover: #ffdb85;
+  --l-accent-ink: #1b1406;
+  --l-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --landing-pad: clamp(16px, 4vw, 32px);
+
   position: relative;
   height: 100dvh;
   overflow-y: auto;
   overflow-x: hidden;
   scroll-behavior: smooth;
+  color: var(--l-text);
+  color-scheme: dark;
   background:
-    radial-gradient(1100px 700px at 78% -5%, #1b2a68 0%, transparent 60%),
-    radial-gradient(900px 600px at 8% 22%, #0d2e52 0%, transparent 58%),
-    linear-gradient(180deg, #070b1d 0%, #050814 45%, #03050d 100%);
-  animation: fadeIn 0.4s ease both;
+    radial-gradient(1200px 560px at 72% -8%, #13161f 0%, transparent 62%),
+    var(--l-bg);
+  animation: fadeIn 0.3s ease both;
 }
 
 .landing-sky {
@@ -24,15 +39,66 @@
   pointer-events: none;
 }
 
-.landing-aurora {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(48% 38% at 82% 12%, rgba(96, 92, 255, 0.2), transparent 70%),
-    radial-gradient(42% 36% at 10% 40%, rgba(50, 170, 220, 0.12), transparent 72%),
-    radial-gradient(60% 42% at 50% 108%, rgba(255, 150, 80, 0.08), transparent 70%);
+/* ---------- دکمه‌ها و نشان‌ها ---------- */
+
+.l-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--l-ease),
+    border-color 160ms var(--l-ease),
+    color 160ms var(--l-ease);
+}
+.l-btn--sm {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+.l-btn--lg {
+  height: 48px;
+  padding: 0 24px;
+}
+.l-btn--primary {
+  background: var(--l-accent);
+  color: var(--l-accent-ink);
+}
+.l-btn--primary:hover {
+  background: var(--l-accent-hover);
+}
+.l-btn--quiet {
+  background: transparent;
+  border-color: var(--l-line-strong);
+  color: var(--l-text);
+}
+.l-btn--quiet:hover {
+  background: var(--l-raised);
+  border-color: rgba(238, 240, 245, 0.24);
+}
+
+.landing a:focus-visible,
+.landing button:focus-visible {
+  outline: 2px solid var(--l-accent);
+  outline-offset: 2px;
+}
+
+.eyebrow {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--l-text-3);
 }
 
 /* ---------- نوار بالا ---------- */
@@ -44,67 +110,55 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 10px var(--page-pad);
-  background: linear-gradient(180deg, rgba(4, 7, 18, 0.86), rgba(4, 7, 18, 0.42));
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  border-bottom: 1px solid rgba(150, 178, 255, 0.08);
+  gap: 24px;
+  padding: 12px var(--landing-pad);
+  background: rgba(11, 13, 20, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--l-line);
 }
 
 .landing-brand {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  flex-shrink: 0;
+  color: var(--l-text);
+}
+.landing-brand svg {
+  color: var(--l-accent);
   flex-shrink: 0;
 }
 .landing-brand__text {
   display: flex;
   flex-direction: column;
-  line-height: 1.35;
+  line-height: 1.4;
 }
 .landing-brand__text strong {
   font-family: var(--font-display);
   font-weight: 400;
   font-size: 20px;
-  color: var(--gold);
-  text-shadow: 0 0 16px rgba(255, 209, 102, 0.3);
+  color: var(--l-text);
 }
 .landing-brand__text small {
-  font-size: 11px;
-  color: var(--ink-faint);
+  font-size: 12px;
+  color: var(--l-text-3);
+  line-height: 1.6;
 }
 
 .landing-nav__links {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 28px;
   font-size: 14px;
-  color: var(--ink-dim);
+  color: var(--l-text-2);
 }
 .landing-nav__links a {
-  position: relative;
-  padding: 4px 0;
-  transition: color 0.2s;
-}
-.landing-nav__links a::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  left: 0;
-  bottom: -2px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--gold), var(--cyan));
-  transform: scaleX(0);
-  transform-origin: right;
-  transition: transform 0.25s var(--ease-out);
+  padding: 6px 0;
+  transition: color 160ms var(--l-ease);
 }
 .landing-nav__links a:hover {
-  color: var(--ink);
-}
-.landing-nav__links a:hover::after {
-  transform: scaleX(1);
+  color: var(--l-text);
 }
 
 .landing-nav__actions {
@@ -112,15 +166,30 @@
   align-items: center;
   gap: 8px;
 }
+.landing-iconlink {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--l-text-2);
+  transition:
+    color 160ms var(--l-ease),
+    background-color 160ms var(--l-ease);
+}
+.landing-iconlink:hover {
+  color: var(--l-text);
+  background: var(--l-raised);
+}
 
 /* ---------- بدنه ---------- */
 
 .landing-main {
   position: relative;
   z-index: 1;
-  max-width: 1180px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 0 var(--page-pad) 30px;
+  padding: 0 var(--landing-pad);
 }
 
 /* ============================================================
@@ -129,70 +198,51 @@
 
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
   align-items: center;
-  gap: clamp(12px, 3vw, 44px);
-  padding: clamp(26px, 4.6vw, 54px) 0 clamp(18px, 3vw, 34px);
+  column-gap: 48px;
+  padding: 64px 0 48px;
 }
 
 .hero__copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 16px;
   min-width: 0;
+}
+.hero__copy .eyebrow {
+  margin-bottom: 12px;
 }
 
 .hero__title {
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: clamp(38px, 5.5vw, 68px);
-  line-height: 1.24;
-  letter-spacing: -0.01em;
-  color: #fff;
+  font-size: clamp(40px, 5vw, 64px);
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--l-text);
   text-wrap: balance;
-}
-
-.grad-gold {
-  background: linear-gradient(115deg, #fff4c8 0%, #ffd166 42%, #ff9a45 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 6px 24px rgba(255, 180, 70, 0.28));
-}
-.grad-cyan {
-  background: linear-gradient(115deg, #eafcff 0%, #6fd6ff 48%, #8fa4ff 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 6px 24px rgba(90, 180, 255, 0.24));
+  margin-bottom: 24px;
 }
 
 .hero__lead {
-  font-size: clamp(14.5px, 1.3vw, 16.5px);
-  line-height: 2.05;
-  color: var(--ink-dim);
-  max-width: 53ch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 46ch;
+  margin-bottom: 24px;
+  font-size: 16px;
+  line-height: 1.9;
+  color: var(--l-text-2);
 }
 .hero__lead p {
   margin: 0;
-}
-.hero__lead p + p {
-  margin-top: 3px;
 }
 
 .hero__cta {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 2px;
-}
-
-.hero__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 2px;
 }
 
 /* ---------- هنر اوریِری ---------- */
@@ -200,7 +250,7 @@
 .hero__art {
   position: relative;
   width: 100%;
-  max-width: 560px;
+  max-width: 540px;
   justify-self: center;
   aspect-ratio: 1 / 1;
 }
@@ -210,58 +260,20 @@
   inset: 0;
 }
 
-.hero-orrery__halo {
-  position: absolute;
-  inset: 4%;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 49%, rgba(60, 86, 210, 0.36) 0%, rgba(28, 44, 120, 0.16) 38%, transparent 66%);
-  filter: blur(8px);
-}
-
 .hero-orrery__svg {
   position: relative;
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 30px 60px rgba(0, 0, 0, 0.45));
 }
 
-.ho-sun {
-  transform-origin: 260px 252px;
-  animation: sunBreathe 5s ease-in-out infinite;
-}
-@keyframes sunBreathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.035);
-  }
-}
-
-.ho-zodiac-ring {
-  transform-origin: 260px 252px;
-  animation: spin 90s linear infinite;
-}
-
-.ho-const {
-  animation: floatY 6.5s ease-in-out infinite;
-}
-.ho-const--b {
-  animation-duration: 8s;
-  animation-direction: alternate-reverse;
-}
-
-/* سیارات روی مدار با مسیر حرکت CSS */
+/* سیارات روی مدار: تنها حرکت توضیح‌دهندهٔ هیرو */
 .ho-planet {
   offset-rotate: 0deg;
   offset-anchor: center;
   animation-name: hoMove;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
-  will-change: offset-distance;
 }
 .ho-p1 {
   offset-path: path('M 48 252 A 212 86 0 1 1 472 252 A 212 86 0 1 1 48 252');
@@ -292,76 +304,400 @@
   }
 }
 
-/* چیپ‌های شناور روی هنر */
-.hero-chip {
-  position: absolute;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 8px 12px 8px 9px;
-  border-radius: 16px;
-  background: rgba(9, 14, 36, 0.78);
-  border: 1px solid rgba(150, 178, 255, 0.22);
-  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  animation: floatY 6s ease-in-out infinite;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.hero-chip--a {
-  top: 5%;
-  right: -1%;
-}
-.hero-chip--b {
-  bottom: 10%;
-  left: -2%;
-  animation-delay: -2.2s;
-}
-.hero-chip--c {
-  top: 44%;
-  left: -5%;
-  animation-delay: -4s;
-}
-.hero-chip__icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
+/* ============================================================
+   نوار آمار
+   ============================================================ */
+
+.stats-strip {
   display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-.hero-chip__icon.gold {
-  background: var(--gold-soft);
-  color: var(--gold);
-  border: 1px solid rgba(255, 209, 102, 0.3);
-}
-.hero-chip__icon.cyan {
-  background: var(--cyan-soft);
-  color: var(--cyan);
-  border: 1px solid rgba(111, 214, 255, 0.3);
-}
-.hero-chip__icon.coral {
-  background: rgba(255, 138, 107, 0.14);
-  color: var(--coral);
-  border: 1px solid rgba(255, 138, 107, 0.3);
-}
-.hero-chip strong {
-  display: block;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--ink);
-  line-height: 1.5;
-}
-.hero-chip small {
-  display: block;
-  font-size: 11px;
-  color: var(--ink-faint);
-  line-height: 1.5;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--l-line);
+  border-bottom: 1px solid var(--l-line);
 }
 
-/* ---------- انیمیشن‌های SVG پیش‌نمایش‌ها و هیرو ---------- */
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 24px;
+  min-width: 0;
+}
+.stat-item:first-child {
+  padding-inline-start: 0;
+}
+.stat-item + .stat-item {
+  border-inline-start: 1px solid var(--l-line);
+}
+.stat-item__num {
+  font-family: var(--font-body);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--l-text);
+  font-variant-numeric: tabular-nums;
+}
+.stat-item__lbl {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--l-text-3);
+}
+
+/* ============================================================
+   بخش‌ها
+   ============================================================ */
+
+.games-section {
+  padding-top: 64px;
+  scroll-margin-top: 76px;
+}
+.how-section {
+  padding-top: 80px;
+  scroll-margin-top: 76px;
+}
+
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-bottom: 32px;
+}
+.section-head__text {
+  max-width: 60ch;
+}
+.section-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(28px, 3vw, 36px);
+  line-height: 1.4;
+  color: var(--l-text);
+  margin: 4px 0 8px;
+}
+.section-lead {
+  font-size: 15px;
+  line-height: 1.9;
+  color: var(--l-text-2);
+}
+
+.filter-row {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--l-card);
+  border: 1px solid var(--l-line);
+}
+.filter-btn {
+  padding: 6px 16px;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--l-text-2);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 160ms var(--l-ease),
+    background-color 160ms var(--l-ease),
+    border-color 160ms var(--l-ease);
+}
+.filter-btn:hover {
+  color: var(--l-text);
+}
+.filter-btn.active {
+  color: var(--l-text);
+  background: var(--l-raised);
+  border-color: var(--l-line);
+}
+
+/* ---------- شبکهٔ بازی‌ها ---------- */
+
+.games-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.games-more-head {
+  margin-top: 48px;
+}
+
+.section-title--sm {
+  font-size: clamp(24px, 3vw, 34px);
+}
+
+.game-card {
+  display: grid;
+  grid-template-columns: minmax(210px, 280px) minmax(0, 1fr);
+  align-items: stretch;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--l-card);
+  border: 1px solid var(--l-line);
+  color: var(--l-text);
+  transition:
+    border-color 160ms var(--l-ease),
+    background-color 160ms var(--l-ease);
+}
+.game-card:hover {
+  border-color: var(--l-line-strong);
+  background: #141823;
+}
+.game-card:focus-visible {
+  outline: 2px solid var(--l-accent);
+  outline-offset: 3px;
+}
+.game-card--featured {
+  grid-column: span 2;
+}
+
+.game-card__preview {
+  position: relative;
+  min-height: 164px;
+  height: 100%;
+  overflow: hidden;
+  background: #0a0d16;
+  border-inline-end: 1px solid var(--l-line);
+}
+.game-card__art {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.game-card__plate {
+  position: absolute;
+  top: 12px;
+  inset-inline-start: 12px;
+  z-index: 2;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: rgba(238, 240, 245, 0.78);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+
+.game-card__body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px 22px;
+  min-width: 0;
+}
+.game-card__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.game-card__title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 23px;
+  line-height: 1.45;
+  color: var(--l-text);
+  min-width: 0;
+}
+.game-card__new {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--l-accent);
+}
+.game-card__best {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--l-text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.game-card__sub {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--l-text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: calc(1.8em * 2);
+}
+.game-card__foot {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--l-line);
+}
+.game-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--l-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.game-card__level {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--l-text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.game-card__play {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--l-text);
+  white-space: nowrap;
+  transition: color 160ms var(--l-ease);
+}
+.game-card__play svg {
+  flex-shrink: 0;
+  transition: transform 160ms var(--l-ease);
+}
+.game-card:hover .game-card__play {
+  color: var(--l-accent);
+}
+.game-card:hover .game-card__play svg {
+  transform: translateX(-2px);
+}
+
+/* ============================================================
+   چطور بازی کنیم
+   ============================================================ */
+
+.how-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.how-card {
+  padding-top: 20px;
+  border-top: 1px solid var(--l-line);
+}
+.how-card__num {
+  display: block;
+  margin-bottom: 16px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--l-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.how-card h3 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--l-text);
+  margin-bottom: 8px;
+}
+.how-card p {
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--l-text-2);
+}
+
+.learn-note {
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--l-line);
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--l-text-2);
+}
+.learn-note p {
+  margin: 0;
+  max-width: 80ch;
+}
+.learn-note strong {
+  color: var(--l-text);
+  font-weight: 600;
+}
+
+/* ============================================================
+   پابرگ
+   ============================================================ */
+
+.landing-footer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1200px;
+  margin: 80px auto 0;
+  padding: 28px var(--landing-pad) 40px;
+  border-top: 1px solid var(--l-line);
+}
+.landing-footer__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.landing-footer__brand svg {
+  color: var(--l-accent);
+  flex-shrink: 0;
+}
+.landing-footer__brand strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1.4;
+  color: var(--l-text);
+}
+.landing-footer__brand span {
+  display: block;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--l-text-3);
+}
+.landing-footer__links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  font-size: 13px;
+  color: var(--l-text-2);
+}
+.landing-footer__links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 160ms var(--l-ease);
+}
+.landing-footer__links a:hover {
+  color: var(--l-text);
+}
+
+/* ============================================================
+   پیش‌نمایش‌ها: SVG و حرکت‌های توضیح‌دهنده
+   ============================================================ */
 
 .pv-svg {
   position: absolute;
@@ -370,83 +706,17 @@
   height: 100%;
   z-index: 2;
 }
-.pv-tw {
-  animation: twinkle 2.8s ease-in-out infinite alternate;
-}
-@keyframes twinkle {
-  from {
-    opacity: 0.3;
-  }
-  to {
-    opacity: 1;
-  }
-}
-.pv-pulse {
-  animation: pvPulse 2.6s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.pv-pulse-slow {
-  animation: pvPulse 4.6s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-@keyframes pvPulse {
-  0%,
-  100% {
-    opacity: 0.75;
-    transform: scale(0.97);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.05);
-  }
-}
 
-/* پیش‌نمایش دایرةالبروج */
 .zp-earth {
   offset-path: path('M 60 92 A 120 44 0 1 1 300 92 A 120 44 0 1 1 60 92');
   offset-rotate: 0deg;
   animation: hoMove 10s linear infinite;
 }
-.zp-ticks {
-  transform-origin: 180px 92px;
-  animation: spin 46s linear infinite;
+.np-moon {
+  offset-path: path('M 58 96 A 112 46 0 1 1 282 96 A 112 46 0 1 1 58 96');
+  offset-rotate: 0deg;
+  animation: hoMove 13s linear infinite;
 }
-.zp-const {
-  animation: floatY 5.5s ease-in-out infinite;
-}
-.zp-const--2 {
-  animation-delay: -2.5s;
-}
-
-/* پیش‌نمایش بارش شهابی */
-.mp-meteor {
-  opacity: 0;
-  animation: mpMeteor 3s ease-out infinite;
-}
-@keyframes mpMeteor {
-  0% {
-    transform: translate(0, 0);
-    opacity: 0;
-  }
-  10% {
-    opacity: 1;
-  }
-  55% {
-    opacity: 0.95;
-  }
-  100% {
-    transform: translate(var(--dx), var(--dy));
-    opacity: 0;
-  }
-}
-.mp-ring {
-  transform-origin: 224px 64px;
-  animation: pvPulse 2.4s ease-in-out infinite;
-}
-
-/* پیش‌نمایش منظومه */
 .sp-orbit {
   animation: dashMove 7s linear infinite;
 }
@@ -455,26 +725,6 @@
     stroke-dashoffset: -64;
   }
 }
-.sp-planet {
-  animation: pvFloat 4.5s ease-in-out infinite alternate;
-}
-@keyframes pvFloat {
-  from {
-    transform: translateY(1.5px);
-  }
-  to {
-    transform: translateY(-1.5px);
-  }
-}
-
-/* پیش‌نمایش ماه */
-.np-moon {
-  offset-path: path('M 58 96 A 112 46 0 1 1 282 96 A 112 46 0 1 1 58 96');
-  offset-rotate: 0deg;
-  animation: hoMove 13s linear infinite;
-}
-
-/* پیش‌نمایش خط‌نگار */
 .cp-draw {
   stroke-dasharray: 292;
   stroke-dashoffset: 292;
@@ -501,578 +751,92 @@
     opacity: 0;
   }
 }
-.cp-star {
-  animation: cpStar 5.6s ease-in-out infinite;
+.mp-meteor {
+  opacity: 0;
+  animation: mpMeteor 3s ease-out infinite;
 }
-@keyframes cpStar {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-.cp-rubber {
-  animation: floatY 3.4s ease-in-out infinite;
-}
-.cp-rubber line {
-  animation: dashMove 1.1s linear infinite;
-}
-
-/* ============================================================
-   نوار آمار
-   ============================================================ */
-
-.stats-strip {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  padding: 14px 16px;
-  margin: 4px 0 38px;
-  border-radius: 22px;
-  background: linear-gradient(120deg, rgba(18, 27, 64, 0.72), rgba(8, 13, 34, 0.6));
-  border: 1px solid var(--line);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: var(--shadow-1);
-}
-.stat-item {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 9px;
-  flex-wrap: wrap;
-  text-align: center;
-  padding: 4px 6px;
-}
-.stat-item + .stat-item {
-  border-inline-start: 1px solid rgba(150, 178, 255, 0.12);
-}
-.stat-item__num {
-  font-family: var(--font-display);
-  font-size: 32px;
-  line-height: 1.2;
-  background: linear-gradient(120deg, #fff3c9, var(--gold) 55%, #ffb45c);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.stat-item__lbl {
-  font-size: 12.5px;
-  color: var(--ink-dim);
-  line-height: 1.5;
-}
-
-/* ============================================================
-   بخش‌ها
-   ============================================================ */
-
-.section-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 18px;
-  flex-wrap: wrap;
-  margin-bottom: 26px;
-}
-.section-head--center {
-  justify-content: center;
-  text-align: center;
-  margin-bottom: 22px;
-}
-.section-title {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: clamp(27px, 3.5vw, 40px);
-  line-height: 1.4;
-  color: #fff;
-  margin-top: 10px;
-  text-wrap: balance;
-}
-.section-lead {
-  color: var(--ink-dim);
-  font-size: 14px;
-  line-height: 1.9;
-  max-width: 60ch;
-  margin-top: 4px;
-}
-
-.filter-row {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--r-pill);
-  background: rgba(9, 14, 36, 0.66);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-.filter-btn {
-  padding: 7px 15px;
-  border-radius: var(--r-pill);
-  font-size: 13px;
-  color: var(--ink-dim);
-  transition: color 0.2s, background 0.2s;
-  white-space: nowrap;
-}
-.filter-btn:hover {
-  color: var(--ink);
-}
-.filter-btn.active {
-  background: linear-gradient(135deg, var(--gold), var(--gold-2));
-  color: #1b1406;
-  font-weight: 700;
-  box-shadow: 0 6px 18px rgba(255, 180, 70, 0.25);
-}
-
-/* ---------- شبکه بازی‌ها ---------- */
-
-.games-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-flow: dense;
-  gap: 26px 24px;
-  align-items: stretch;
-}
-
-.game-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  border-radius: 22px;
-  overflow: hidden;
-  background: linear-gradient(180deg, rgba(16, 24, 56, 0.86) 0%, rgba(8, 13, 32, 0.96) 100%);
-  border: 1px solid rgba(150, 178, 255, 0.15);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.32);
-  transition: transform 0.35s var(--ease-out), border-color 0.3s, box-shadow 0.35s;
-  isolation: isolate;
-  animation: cardIn 0.5s var(--ease-out) both;
-}
-.game-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  inset-inline: 0;
-  height: 3px;
-  z-index: 6;
-  background: linear-gradient(90deg, var(--accent), var(--accent2));
-  opacity: 0.9;
-}
-.game-card:nth-child(2) {
-  animation-delay: 0.05s;
-}
-.game-card:nth-child(3) {
-  animation-delay: 0.1s;
-}
-.game-card:nth-child(4) {
-  animation-delay: 0.15s;
-}
-.game-card:nth-child(5) {
-  animation-delay: 0.2s;
-}
-@keyframes cardIn {
-  from {
+@keyframes mpMeteor {
+  0% {
+    transform: translate(0, 0);
     opacity: 0;
-    transform: translateY(16px);
   }
-  to {
+  10% {
     opacity: 1;
-    transform: translateY(0);
+  }
+  55% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy));
+    opacity: 0;
   }
 }
-.game-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(255, 255, 255, 0.24);
-  border-color: color-mix(in srgb, var(--accent) 42%, rgba(150, 178, 255, 0.3));
-  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.5), 0 0 42px -16px var(--accent);
-}
-.game-card:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-.game-card--featured {
-  grid-column: span 2;
-}
 
-.game-card__preview {
-  position: relative;
-  height: 168px;
-  flex-shrink: 0;
-  overflow: hidden;
-  background: radial-gradient(120% 130% at 80% 0%, #16235a 0%, #0a112c 55%, #060a1c 100%);
-}
-.game-card--featured .game-card__preview {
-  height: 206px;
-}
-.game-card__preview-bg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background: radial-gradient(85% 100% at 20% 100%, rgba(111, 214, 255, 0.12), transparent 60%);
-  background: radial-gradient(85% 100% at 20% 100%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%);
-}
-.game-card__art {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  transition: transform 0.6s var(--ease-out);
-}
-.game-card:hover .game-card__art {
-  transform: scale(1.035);
-}
-.game-card__preview::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  background: linear-gradient(to top, rgba(8, 13, 32, 0.9) 0%, rgba(8, 13, 32, 0.16) 15%, transparent 34%);
-}
-
-.game-card__badges {
-  position: absolute;
-  top: 12px;
-  inset-inline-start: 12px;
-  z-index: 5;
-  display: flex;
-  gap: 6px;
-}
-.game-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
-  border-radius: var(--r-pill);
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 1.7;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-.game-badge--cat {
-  background: rgba(6, 10, 26, 0.66);
-  border: 1px solid rgba(150, 178, 255, 0.2);
-  color: #dbe4fb;
-}
-.game-badge--new {
-  background: linear-gradient(135deg, #ffe08a, var(--gold-2));
-  color: #1b1406;
-  font-weight: 800;
-  box-shadow: 0 4px 14px rgba(255, 180, 70, 0.32);
-}
-.game-card__best {
-  position: absolute;
-  top: 12px;
-  inset-inline-end: 12px;
-  z-index: 5;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
-  border-radius: var(--r-pill);
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--gold);
-  background: rgba(6, 10, 26, 0.72);
-  border: 1px solid rgba(255, 209, 102, 0.42);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-.game-card__body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 13px 16px 14px;
-  flex: 1;
-}
-.game-card__head {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-.game-card__icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  color: var(--accent);
-  background: rgba(111, 214, 255, 0.1);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  border: 1px solid rgba(150, 178, 255, 0.2);
-  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
-}
-.game-card__title {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 23px;
-  line-height: 1.35;
-  padding-bottom: 2px;
-  color: #fff;
-  transition: color 0.25s;
-  min-width: 0;
-}
-.game-card--featured .game-card__title {
-  font-size: 27px;
-}
-.game-card:hover .game-card__title {
-  color: var(--accent);
-}
-.game-card__sub {
-  font-size: 12.5px;
-  line-height: 1.8;
-  color: var(--ink-dim);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  min-height: calc(1.8em * 2);
-}
-.game-card__foot {
-  margin-top: auto;
-  padding-top: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  border-top: 1px solid rgba(150, 178, 255, 0.1);
-}
-.game-card__meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--ink-faint);
-  white-space: nowrap;
-  min-width: 0;
-  overflow: hidden;
-}
-.game-card__meta svg {
-  flex-shrink: 0;
-  color: var(--accent);
-  opacity: 0.85;
-}
-.game-card__level {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.game-card__play {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 13px;
-  border-radius: var(--r-pill);
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #0d1122;
-  background: linear-gradient(135deg, #ffe08a, var(--gold));
-  background: linear-gradient(135deg, #fff, var(--accent) 55%, var(--accent2));
-  box-shadow: 0 6px 16px -6px var(--accent);
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: transform 0.25s var(--ease-out), box-shadow 0.25s, filter 0.2s;
-}
-.game-card:hover .game-card__play {
-  transform: translateX(-3px);
-  box-shadow: 0 10px 22px -6px var(--accent);
-  filter: brightness(1.05);
-}
-
-/* ============================================================
-   چطور بازی کنیم
-   ============================================================ */
-
-.how-section {
-  margin-top: 54px;
-  scroll-margin-top: 80px;
-}
-.games-section {
-  scroll-margin-top: 76px;
-  margin-top: 10px;
-}
-.how-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 16px;
-}
-.how-card {
-  position: relative;
-  overflow: hidden;
-  padding: 22px 20px 20px;
-  border-radius: 22px;
-  background: linear-gradient(165deg, rgba(18, 27, 62, 0.72), rgba(7, 11, 28, 0.82));
-  border: 1px solid var(--line);
-  transition: transform 0.3s var(--ease-out), border-color 0.3s;
-}
-.how-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--line-strong);
-}
-.how-card__num {
-  position: absolute;
-  top: 8px;
-  left: 16px;
-  font-family: var(--font-display);
-  font-size: 48px;
-  line-height: 1;
-  color: rgba(150, 178, 255, 0.12);
-  pointer-events: none;
-}
-.how-card__icon {
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  background: var(--gold-soft);
-  border: 1px solid rgba(255, 209, 102, 0.3);
-  color: var(--gold);
-  margin-bottom: 12px;
-}
-.how-card h3 {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--ink);
-  margin-bottom: 6px;
-}
-.how-card p {
-  font-size: 13.5px;
-  line-height: 1.9;
-  color: var(--ink-dim);
-}
-
-.learn-note {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  margin-top: 16px;
-  padding: 14px 18px;
-  border-radius: 18px;
-  background: linear-gradient(120deg, rgba(79, 224, 168, 0.09), rgba(111, 214, 255, 0.06));
-  border: 1px solid rgba(79, 224, 168, 0.22);
-  color: var(--ink-dim);
-  font-size: 13.5px;
-  line-height: 1.9;
-}
-.learn-note strong {
-  color: var(--ink);
-}
-.learn-note__icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  background: var(--green-soft);
-  color: var(--green);
-  border: 1px solid rgba(79, 224, 168, 0.3);
-}
-
-/* ============================================================
-   پابرگ
-   ============================================================ */
-
-.landing-footer {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  max-width: 1180px;
-  margin: 26px auto 0;
-  padding: 22px var(--page-pad) 28px;
-  border-top: 1px solid rgba(150, 178, 255, 0.1);
-}
-.landing-footer__brand {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-.landing-footer__brand strong {
-  display: block;
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 18px;
-  color: var(--gold);
-  line-height: 1.4;
-}
-.landing-footer__brand span {
-  display: block;
-  font-size: 12px;
-  color: var(--ink-faint);
-  line-height: 1.7;
-}
-.landing-footer__links {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 18px;
-  font-size: 13px;
-  color: var(--ink-dim);
-}
-.landing-footer__links a {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  transition: color 0.2s;
-}
-.landing-footer__links a:hover {
-  color: var(--gold);
+/* حرکت‌های تزئینی پیش‌نمایش‌ها ساکن می‌شوند */
+.pv-pulse,
+.pv-pulse-slow,
+.pv-tw,
+.ho-const,
+.ho-sun,
+.ho-zodiac-ring,
+.zp-const,
+.zp-ticks,
+.mp-ring,
+.sp-planet,
+.cp-star,
+.cp-rubber,
+.cp-rubber line,
+.rp-beam,
+.stp-gate,
+.stp-flame,
+.stp-ship,
+.ap-alien,
+.ap-bolt,
+.ap-flame,
+.ap-planet,
+.bhp-glow,
+.bhp-front,
+.bhp-back,
+.bhp-spin,
+.bhp-beacon,
+.bhp-probe,
+.bhp-flame {
+  animation: none;
 }
 
 /* ============================================================
    واکنش‌گرا
    ============================================================ */
 
-@media (max-width: 1100px) {
-  .hero-chip--c {
-    display: none;
+@media (max-height: 800px) and (min-width: 961px) {
+  .hero {
+    padding: 40px 0 32px;
   }
-  .hero-chip--a {
-    right: 0;
-  }
-  .hero-chip--b {
-    left: 0;
+  .hero__art {
+    max-width: 470px;
   }
 }
 
 @media (max-width: 960px) {
   .hero {
     grid-template-columns: 1fr;
-    gap: 8px;
-    padding-top: 22px;
-  }
-  .hero__copy {
-    align-items: center;
-    text-align: center;
+    row-gap: 32px;
+    padding: 48px 0 40px;
   }
   .hero__lead {
-    max-width: 60ch;
-  }
-  .hero__cta,
-  .hero__meta {
-    justify-content: center;
+    max-width: 56ch;
   }
   .hero__art {
-    max-width: 430px;
-    margin-top: 6px;
+    max-width: 420px;
   }
   .games-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px 20px;
+    gap: 12px;
   }
-  .game-card--featured {
-    grid-column: span 2;
+  .game-card {
+    grid-template-columns: minmax(180px, 230px) minmax(0, 1fr);
   }
-  .game-card--featured .game-card__preview {
-    height: 198px;
+  .how-section {
+    padding-top: 64px;
   }
 }
 
@@ -1080,296 +844,136 @@
   .landing-nav__links {
     display: none;
   }
+  .games-section {
+    padding-top: 48px;
+  }
   .stats-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
-    padding: 12px 10px;
-    margin-bottom: 30px;
   }
   .stat-item {
-    padding: 8px 4px;
+    padding: 20px;
+  }
+  .stat-item + .stat-item {
+    border-inline-start: 0;
+  }
+  .stat-item:nth-child(1) {
+    padding-inline-start: 0;
+  }
+  .stat-item:nth-child(2) {
+    padding-inline-end: 0;
   }
   .stat-item:nth-child(3) {
-    border-inline-start: none;
+    padding-inline-start: 0;
+  }
+  .stat-item:nth-child(4) {
+    padding-inline-end: 0;
+  }
+  .stat-item:nth-child(even) {
+    border-inline-start: 1px solid var(--l-line);
   }
   .stat-item:nth-child(n + 3) {
-    border-top: 1px solid rgba(150, 178, 255, 0.1);
+    border-top: 1px solid var(--l-line);
   }
   .stat-item__num {
-    font-size: 27px;
+    font-size: 26px;
   }
-  .hero-chip--b {
-    display: none;
-  }
-}
-
-@media (max-width: 640px) {
-  .games-grid {
+  .how-grid {
     grid-template-columns: 1fr;
-    gap: 20px;
-  }
-  .game-card--featured {
-    grid-column: auto;
-  }
-  .game-card--featured .game-card__preview,
-  .game-card__preview {
-    height: 164px;
-  }
-  .game-card__title,
-  .game-card--featured .game-card__title {
-    font-size: 23px;
-  }
-  .game-card__body {
-    padding: 12px 13px 13px;
+    gap: 24px;
   }
   .section-head {
     align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 24px;
   }
   .filter-row {
     align-self: stretch;
-    justify-content: space-between;
+    display: flex;
   }
   .filter-btn {
     flex: 1;
-    text-align: center;
-    padding-inline: 8px;
-  }
-  .how-section {
-    margin-top: 40px;
-  }
-  .learn-note {
-    align-items: flex-start;
   }
   .landing-footer {
+    margin-top: 64px;
     flex-direction: column;
     align-items: flex-start;
   }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 640px) {
+  .hero {
+    padding: 32px 0 32px;
+    row-gap: 24px;
+  }
+  .hero__title {
+    font-size: clamp(36px, 10vw, 44px);
+    margin-bottom: 16px;
+  }
+  .hero__lead {
+    margin-bottom: 20px;
+    font-size: 15px;
+  }
+  .hero__cta {
+    width: 100%;
+  }
+  .hero__cta .l-btn {
+    flex: 1 1 140px;
+  }
+  .hero__art {
+    max-width: 340px;
+  }
+  .games-grid {
+    gap: 14px;
+  }
+  .game-card {
+    grid-template-columns: 1fr;
+  }
+  .game-card__preview {
+    height: 168px;
+    min-height: 0;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--l-line);
+  }
+  .game-card__body {
+    padding: 14px 16px 16px;
+  }
+  .game-card__title {
+    font-size: 22px;
+  }
+  .games-more-head {
+    margin-top: 36px;
+  }
+  .learn-note {
+    margin-top: 32px;
+  }
+}
+
+@media (max-width: 480px) {
   .landing-brand__text small {
     display: none;
   }
   .landing-brand__text strong {
     font-size: 18px;
   }
-  .landing-nav__cta {
-    padding: 7px 11px;
-    font-size: 12px;
+  .l-btn--sm {
+    padding: 0 12px;
   }
-  .hero__cta {
-    width: 100%;
+  .how-section {
+    padding-top: 56px;
   }
-  .hero__cta .btn {
-    flex: 1 1 140px;
-    padding-inline: 14px;
-  }
-  .hero-chip--a {
-    display: none;
+  .landing-footer__links {
+    gap: 20px;
   }
 }
 
-/* ---------- انیمیشن‌های پیش‌نمایش‌های تازه ---------- */
-
-.rp-beam {
-  animation: rpBeam 3.2s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-}
-@keyframes rpBeam {
-  0%,
-  100% {
-    opacity: 0.7;
+@media (prefers-reduced-motion: reduce) {
+  .landing,
+  .landing * {
+    animation: none !important;
+    transition: none !important;
   }
-  50% {
-    opacity: 1;
+  .landing {
+    scroll-behavior: auto;
   }
-}
-
-.stp-gate {
-  animation: stpGate 2.8s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-@keyframes stpGate {
-  0%,
-  100% {
-    opacity: 0.72;
-    transform: scale(0.96);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.05);
-  }
-}
-
-.stp-flame {
-  animation: stpFlame 0.9s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-@keyframes stpFlame {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-.stp-ship {
-  animation: floatY 3.4s ease-in-out infinite;
-}
-
-/* ---------- انیمیشن‌های پیش‌نمایش نبرد بیگانگان ---------- */
-
-.ap-alien {
-  animation: apBob 2.8s ease-in-out infinite;
-}
-.ap-alien--slow {
-  animation-duration: 3.6s;
-}
-@keyframes apBob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
-}
-.ap-bolt {
-  animation: apBolt 1.15s linear infinite;
-  transform-box: fill-box;
-}
-@keyframes apBolt {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0) scale(0.6);
-  }
-  15% {
-    opacity: 1;
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(82px, -10px) scale(1.15);
-  }
-}
-.ap-flame {
-  animation: apFlame 0.45s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: top center;
-}
-@keyframes apFlame {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: scaleY(0.82);
-  }
-  50% {
-    opacity: 1;
-    transform: scaleY(1.12);
-  }
-}
-.ap-planet {
-  animation: apPlanet 7s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-@keyframes apPlanet {
-  0%,
-  100% {
-    transform: rotate(-16deg) translateY(0);
-  }
-  50% {
-    transform: rotate(-16deg) translateY(-3px);
-  }
-}
-
-/* ---------- انیمیشن‌های پیش‌نمایش لبهٔ افق ---------- */
-
-.bhp-glow {
-  animation: bhpGlow 4.2s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-@keyframes bhpGlow {
-  0%,
-  100% {
-    opacity: 0.82;
-    transform: scale(0.98);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.04);
-  }
-}
-.bhp-front {
-  animation: bhpFront 3.4s ease-in-out infinite;
-}
-@keyframes bhpFront {
-  0%,
-  100% {
-    opacity: 0.9;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-.bhp-back {
-  animation: bhpBack 3.4s ease-in-out infinite;
-}
-@keyframes bhpBack {
-  0%,
-  100% {
-    opacity: 0.62;
-  }
-  50% {
-    opacity: 0.88;
-  }
-}
-.bhp-spin {
-  animation: bhpSpin 16s linear infinite;
-  transform-box: fill-box;
-  transform-origin: 185px 88px;
-}
-@keyframes bhpSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-.bhp-beacon {
-  animation: bhpFloat 3.2s ease-in-out infinite;
-}
-@keyframes bhpFloat {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
-}
-.bhp-probe {
-  animation: bhpDrift 5s ease-in-out infinite;
-}
-@keyframes bhpDrift {
-  0%,
-  100% {
-    transform: translate(0, 0);
-  }
-  50% {
-    transform: translate(5px, -3px);
-  }
-}
-.bhp-flame {
-  animation: apFlame 0.5s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: right center;
 }

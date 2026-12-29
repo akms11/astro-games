@@ -1,5 +1,5 @@
 /* ============================================================
-   بازی ۵: خط‌نگار آسمان (دوبعدی)
+   بازی ۵: خط‌نگار صورفلکی آسمان (دوبعدی)
    ============================================================ */
 
 .constellation-root {
@@ -513,9 +513,25 @@
     bottom: 8px;
     inset-inline: 8px;
     width: auto;
-    max-height: 58%;
-    padding: 12px 12px 13px;
+    max-height: 44%;
+    padding: 10px 12px 11px;
     border-radius: 16px;
+  }
+  .c-complete-panel .c-complete-name {
+    font-size: 24px;
+  }
+  .c-complete-panel .c-myth {
+    margin-top: 6px;
+    padding: 7px 9px;
+  }
+  .c-complete-panel .c-info-block {
+    margin-top: 8px;
+  }
+  .c-complete-panel .c-complete-actions {
+    position: sticky;
+    bottom: 0;
+    padding-top: 8px;
+    background: linear-gradient(to top, rgba(9, 14, 38, 0.98) 70%, transparent);
   }
   .c-star-card {
     inset-inline: 8px;
@@ -525,6 +541,24 @@
   }
   .c-star-card h3 {
     font-size: 19px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .c-complete-panel {
+    top: 8px;
+    bottom: 8px;
+    inset-inline-start: auto;
+    inset-inline-end: 8px;
+    width: min(310px, 44%);
+    max-height: none;
+    padding: 9px 11px;
+  }
+  .c-complete-panel .c-complete-name {
+    font-size: 21px;
+  }
+  .c-complete-panel .c-myth p {
+    -webkit-line-clamp: 3;
   }
 }
 
@@ -557,8 +591,12 @@
   .c-star-card {
     max-height: 58%;
     top: 70px;
+    bottom: auto;
+    inset-inline-start: auto;
+    inset-inline-end: 8px;
+    width: min(250px, 34%);
   }
-  .c-myth {
+  .c-complete-panel .c-myth {
     max-height: 46%;
     overflow-y: auto;
   }

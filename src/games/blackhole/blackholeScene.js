@@ -212,7 +212,8 @@ const VS_BG_GLSL = null;
 ============================================================ */
 export function createBlackholeScene(container, callbacks = {}) {
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(48, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 900);
+  const isNarrowView = () => container.clientWidth / Math.max(1, container.clientHeight) < 0.85;
+  const camera = new THREE.PerspectiveCamera(isNarrowView() ? 58 : 48, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 900);
   const renderer = createRenderer(container);
   renderer.shadowMap.enabled = false;
   const { composer, bloom, fxPass } = createComposer(renderer, scene, camera, {
@@ -482,18 +483,25 @@ export function createBlackholeScene(container, callbacks = {}) {
   };
   const input = { mx: 0, my: 0 };
 
+  const ZOOM_MIN = 58;
+  const ZOOM_MAX = 380;
+  function defaultDist() {
+    return isNarrowView() ? 248 : 102;
+  }
   const cam = {
     yaw: Math.PI,
     wantYaw: Math.PI,
     el: 0.29,
     wantEl: 0.29,
-    dist: 102,
-    wantDist: 102,
+    dist: defaultDist(),
+    wantDist: defaultDist(),
     target: new THREE.Vector3(0, 2.5, 0),
     shake: 0,
     dragging: false,
     lastX: 0,
     lastY: 0,
+    pointerId: null,
+    pinchDist: 0,
   };
   const tmpV = new THREE.Vector3();
   const tmpV2 = new THREE.Vector3();
@@ -767,12 +775,25 @@ export function createBlackholeScene(container, callbacks = {}) {
   const dom = renderer.domElement;
   dom.style.touchAction = 'none';
   dom.style.cursor = 'grab';
+  const activePointers = new Map();
+  function pinchSpread() {
+    const pts = [...activePointers.values()];
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  }
   function onPointerDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    cam.dragging = true;
-    cam.lastX = e.clientX;
-    cam.lastY = e.clientY;
-    dom.style.cursor = 'grabbing';
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 1) {
+      cam.dragging = true;
+      cam.pointerId = e.pointerId;
+      cam.lastX = e.clientX;
+      cam.lastY = e.clientY;
+      dom.style.cursor = 'grabbing';
+    } else if (activePointers.size === 2) {
+      cam.dragging = false;
+      cam.pinchDist = pinchSpread();
+    }
     try {
       dom.setPointerCapture(e.pointerId);
     } catch {
@@ -780,7 +801,18 @@ export function createBlackholeScene(container, callbacks = {}) {
     }
   }
   function onPointerMove(e) {
-    if (!cam.dragging) return;
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size >= 2) {
+      // دو انگشت: نزدیک/دور کردن برای زوم (در موبایل خیلی مفید است)
+      const spread = pinchSpread();
+      if (cam.pinchDist > 0 && spread > 0) {
+        cam.wantDist = clamp((cam.wantDist * cam.pinchDist) / spread, ZOOM_MIN, ZOOM_MAX);
+      }
+      cam.pinchDist = spread;
+      return;
+    }
+    if (!cam.dragging || e.pointerId !== cam.pointerId) return;
     const dx = e.clientX - cam.lastX;
     const dy = e.clientY - cam.lastY;
     cam.lastX = e.clientX;
@@ -788,13 +820,24 @@ export function createBlackholeScene(container, callbacks = {}) {
     cam.wantYaw = clamp(cam.wantYaw - dx * 0.006, Math.PI - 2.3, Math.PI + 2.3);
     cam.wantEl = clamp(cam.wantEl + dy * 0.0045, 0.06, 1.2);
   }
-  function onPointerUp() {
-    cam.dragging = false;
-    dom.style.cursor = 'grab';
+  function onPointerUp(e) {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) cam.pinchDist = 0;
+    if (activePointers.size === 0) {
+      cam.dragging = false;
+      cam.pointerId = null;
+      dom.style.cursor = 'grab';
+    } else if (activePointers.size === 1 && e.pointerId === cam.pointerId) {
+      const [id, pt] = [...activePointers.entries()][0];
+      cam.pointerId = id;
+      cam.lastX = pt.x;
+      cam.lastY = pt.y;
+      cam.dragging = true;
+    }
   }
   function onWheel(e) {
     e.preventDefault();
-    cam.wantDist = clamp(cam.wantDist + clamp(e.deltaY, -120, 120) * 0.08, 66, 160);
+    cam.wantDist = clamp(cam.wantDist + clamp(e.deltaY, -120, 120) * 0.08, ZOOM_MIN, ZOOM_MAX);
   }
   dom.addEventListener('pointerdown', onPointerDown);
   dom.addEventListener('pointermove', onPointerMove);
@@ -840,8 +883,13 @@ export function createBlackholeScene(container, callbacks = {}) {
     cam.wantYaw = Math.PI;
     cam.el = 0.29;
     cam.wantEl = 0.29;
-    cam.dist = 102;
-    cam.wantDist = 102;
+    cam.dist = defaultDist();
+    cam.wantDist = defaultDist();
+    cam.wantYaw = Math.PI;
+    cam.wantEl = 0.29;
+    activePointers.clear();
+    cam.dragging = false;
+    cam.pinchDist = 0;
     cam.shake = 0;
     cam.dragging = false;
     ship.position.set(0, SHIP_Y, -START_R);
@@ -943,10 +991,17 @@ export function createBlackholeScene(container, callbacks = {}) {
     const w = container.clientWidth;
     const h = container.clientHeight;
     if (!w || !h) return;
+    const prevDefault = defaultDist();
     camera.aspect = w / Math.max(1, h);
+    camera.fov = isNarrowView() ? 58 : 48;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
     composer.setSize(w, h);
+    const nextDefault = defaultDist();
+    if (nextDefault !== prevDefault && Math.abs(cam.wantDist - prevDefault) < prevDefault * 0.08) {
+      cam.wantDist = nextDefault;
+      cam.dist = nextDefault;
+    }
   }
   const ro = new ResizeObserver(onResize);
   ro.observe(container);
@@ -974,6 +1029,11 @@ export function createBlackholeScene(container, callbacks = {}) {
     },
     requestPulse() {
       return requestPulse();
+    },
+    zoomBy(factor) {
+      const f = Number(factor) || 1;
+      cam.wantDist = clamp(cam.wantDist * f, ZOOM_MIN, ZOOM_MAX);
+      return cam.wantDist;
     },
     stopEngine() {
       stopEngine();

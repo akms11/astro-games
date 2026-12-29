@@ -546,3 +546,77 @@
   .st-lm__facts li { font-size: 10px; line-height: 1.75; }
   .st-encyclopedia p { font-size: 11.5px; }
 }
+
+
+/* ---------- کارت جرم مهم: جمع‌وجور در موبایل تا ادامهٔ بازی ممکن بماند ---------- */
+.st-lm__morebtn {
+  display: none;
+}
+@media (max-width: 860px) {
+  .st-lm {
+    top: 48px;
+    bottom: auto;
+    left: 8px;
+    width: min(300px, calc(100% - 16px));
+    max-width: none;
+    max-height: 34vh;
+    padding: 8px 10px 9px;
+    border-radius: 14px;
+  }
+  .st-lm.is-expanded {
+    max-height: 54vh;
+  }
+  .st-lm__title {
+    font-size: 18px;
+  }
+  .st-lm__sub {
+    font-size: 10.5px;
+    margin-bottom: 3px;
+  }
+  .st-lm__fact {
+    font-size: 10.5px;
+    line-height: 1.7;
+    -webkit-line-clamp: 2;
+  }
+  .st-lm.is-expanded .st-lm__fact {
+    -webkit-line-clamp: unset;
+    display: block;
+  }
+  .st-lm__morebtn {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 5px;
+    padding: 2px 8px;
+    border-radius: var(--r-pill);
+    border: 1px solid rgba(255, 209, 102, 0.32);
+    background: rgba(255, 209, 102, 0.1);
+    color: var(--gold);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .st-lm__facts {
+    display: none;
+    margin-top: 5px;
+  }
+  .st-lm.is-expanded .st-lm__facts {
+    display: flex;
+  }
+  .st-lm__facts li {
+    font-size: 10px;
+    line-height: 1.7;
+  }
+  .saturn-root .toast {
+    bottom: 112px;
+  }
+}
+@media (max-width: 480px) {
+  .st-lm {
+    width: calc(100% - 16px);
+    max-height: 30vh;
+  }
+  .st-lm.is-expanded {
+    max-height: 50vh;
+  }
+}

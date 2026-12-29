@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
 /**
- * آسمان پویا برای صفحه اصلی: ستاره‌های چشمک‌زن، شهاب‌های گاه‌به‌گاه و پارالاکس ملایم.
+ * آسمان شب برای صفحه اصلی: ستاره‌های چشمک‌زن و شهاب‌های گاه‌به‌گاه (بدون پارالاکس).
  */
 export default function SkyBackdrop() {
   const ref = useRef(null);
@@ -18,8 +18,6 @@ export default function SkyBackdrop() {
     let stars = [];
     let shooting = [];
     let nextShoot = 0;
-    let ptr = { x: 0, y: 0 };
-    let par = { x: 0, y: 0 };
     let last = performance.now();
 
     const buildStars = () => {
@@ -33,7 +31,6 @@ export default function SkyBackdrop() {
           a: 0.35 + Math.random() * 0.6,
           ph: Math.random() * Math.PI * 2,
           sp: 0.4 + Math.random() * 1.3,
-          depth: 0.3 + Math.random() * 1.2,
           tint: Math.random() > 0.8 ? 'blue' : Math.random() > 0.85 ? 'warm' : 'white',
           big,
         };
@@ -76,14 +73,12 @@ export default function SkyBackdrop() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const t = now / 1000;
-      par.x += (ptr.x - par.x) * 0.04;
-      par.y += (ptr.y - par.y) * 0.04;
       ctx.clearRect(0, 0, w, h);
 
       for (const s of stars) {
         const tw = 0.62 + 0.38 * Math.sin(t * s.sp + s.ph);
-        const sx = s.x + par.x * 14 * s.depth;
-        const sy = s.y + par.y * 10 * s.depth;
+        const sx = s.x;
+        const sy = s.y;
         const col = s.tint === 'blue' ? '190, 220, 255' : s.tint === 'warm' ? '255, 226, 180' : '235, 242, 255';
         if (s.big) {
           const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, s.r * 6);
@@ -135,14 +130,8 @@ export default function SkyBackdrop() {
       raf = requestAnimationFrame(draw);
     };
 
-    const onPointer = (e) => {
-      ptr.x = (e.clientX / Math.max(1, w)) * 2 - 1;
-      ptr.y = (e.clientY / Math.max(1, h)) * 2 - 1;
-    };
-
     resize();
     window.addEventListener('resize', resize);
-    window.addEventListener('pointermove', onPointer, { passive: true });
     if (reduced) {
       draw(performance.now());
       cancelAnimationFrame(raf);
@@ -153,7 +142,6 @@ export default function SkyBackdrop() {
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
-      window.removeEventListener('pointermove', onPointer);
     };
   }, []);
 

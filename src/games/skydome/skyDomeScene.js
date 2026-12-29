@@ -27,6 +27,7 @@ import {
   SKY_CONSTELLATIONS,
   SKY_CONSTELLATION_BY_ID,
   constellationsForSeason,
+  ZODIAC_CONSTELLATION_IDS,
   bodyRaDec,
   sunRiseSet,
   lstHoursFor,
@@ -690,6 +691,7 @@ export function createSkyDomeScene(container, callbacks = {}) {
     lastY: 0,
     layers: {
       constellations: true,
+      zodiac: false,
       sun: true,
       moon: true,
       planets: true,
@@ -712,7 +714,10 @@ export function createSkyDomeScene(container, callbacks = {}) {
     const ids = constellationsForSeason(state.seasonId);
     SKY_CONSTELLATIONS.forEach((c) => {
       const g = constellationGroups[c.id];
-      if (g) g.visible = !!(state.layers.constellations && ids.includes(c.id));
+      if (!g) return;
+      const seasonalOn = state.layers.constellations && ids.includes(c.id);
+      const zodiacOn = state.layers.zodiac && ZODIAC_CONSTELLATION_IDS.includes(c.id);
+      g.visible = !!(seasonalOn || zodiacOn);
     });
     eclipticGroup.visible = !!state.layers.ecliptic;
     pathGroups.sun.visible = !!state.layers.sun;
@@ -950,6 +955,7 @@ export function createSkyDomeScene(container, callbacks = {}) {
         dayLength: rs.dayLength,
         layers: { ...state.layers },
         constellations: constellationsForSeason(state.seasonId),
+        zodiacConstellations: ZODIAC_CONSTELLATION_IDS,
       };
     },
     getBodyScreens() {
