@@ -623,6 +623,66 @@ Object.assign(sounds, {
     noise(ac, { dur: 1.6, gain: 0.055, freq: 900, sweepTo: 80, q: 0.7, type: 'lowpass', when: 0.2, send: 0.45, attack: 0.1 });
   }),
 
+  /* ---------- سپر زمین: صداهای راهبرد سیاره‌ای ---------- */
+  defenseLaunch: () => play((ac) => {
+    noise(ac, { dur: 0.42, gain: 0.05, freq: 320, sweepTo: 1900, q: 0.7, attack: 0.03, send: 0.28 });
+    thump(ac, { freq: 96, gain: 0.07, dur: 0.35, send: 0.25 });
+    tone(ac, { freq: 210, type: 'triangle', dur: 0.3, gain: 0.028, slideTo: 520, lowpass: 1200, release: 0.2, send: 0.25 });
+  }),
+  defenseKinetic: (size = 1) => play((ac) => {
+    if (!allow('dKinetic', 55)) return;
+    thump(ac, { freq: 68, gain: 0.12 + size * 0.03, dur: 0.5, send: 0.32 });
+    noise(ac, { dur: 0.16, gain: 0.07, freq: 4200, sweepTo: 700, q: 0.9, send: 0.28 });
+    noise(ac, { dur: 0.42, gain: 0.05, freq: 900, sweepTo: 110, q: 0.6, type: 'lowpass', when: 0.02, send: 0.36 });
+    tone(ac, { freq: 1320, type: 'square', dur: 0.1, gain: 0.02, slideTo: 240, lowpass: 2000, release: 0.14, send: 0.35 });
+  }),
+  defenseFracture: () => play((ac) => {
+    noise(ac, { dur: 0.1, gain: 0.085, freq: 2600, sweepTo: 600, q: 1.3, send: 0.3 });
+    noise(ac, { dur: 0.55, gain: 0.06, freq: 520, sweepTo: 90, q: 0.6, type: 'lowpass', when: 0.03, send: 0.38 });
+    thump(ac, { freq: 82, gain: 0.09, dur: 0.5, when: 0.02, send: 0.3 });
+    tone(ac, { freq: 420, type: 'sawtooth', dur: 0.2, gain: 0.028, slideTo: 120, lowpass: 900, when: 0.01, release: 0.25, send: 0.35 });
+  }),
+  defenseTractorArrive: () => play((ac) => {
+    tone(ac, { freq: 220, type: 'sine', dur: 0.45, gain: 0.04, slideFrom: 330, slideTo: 196, lowpass: 600, release: 0.35, send: 0.4, attack: 0.05 });
+    noise(ac, { dur: 0.5, gain: 0.02, freq: 1400, sweepTo: 2600, q: 1.6, attack: 0.1, send: 0.35 });
+  }),
+  defensePdShot: () => play((ac) => {
+    if (!allow('dPdShot', 45)) return;
+    noise(ac, { dur: 0.16, gain: 0.04, freq: 2600, sweepTo: 5200, q: 1.1, send: 0.2 });
+    tone(ac, { freq: 1200, type: 'triangle', dur: 0.14, gain: 0.03, slideTo: 480, release: 0.1, send: 0.25 });
+  }),
+  defensePdPop: () => play((ac) => {
+    if (!allow('dPdPop', 45)) return;
+    thump(ac, { freq: 120, gain: 0.06, dur: 0.22, send: 0.25 });
+    noise(ac, { dur: 0.14, gain: 0.05, freq: 3200, sweepTo: 900, q: 1.0, send: 0.25 });
+  }),
+  defenseMeteor: () => play((ac) => {
+    if (!allow('dMeteor', 90)) return;
+    noise(ac, { dur: 0.7, gain: 0.026, freq: 900, sweepTo: 2600, q: 0.7, attack: 0.08, release: 0.25, send: 0.3 });
+    thump(ac, { freq: 70, gain: 0.03, dur: 0.28, when: 0.45, send: 0.25 });
+  }),
+  defenseEarthHit: () => play((ac) => {
+    thump(ac, { freq: 54, gain: 0.14, dur: 1.1, send: 0.4 });
+    noise(ac, { dur: 1.1, gain: 0.075, freq: 700, sweepTo: 70, q: 0.6, type: 'lowpass', send: 0.45, attack: 0.02 });
+    [392, 311.13].forEach((f, i) => tone(ac, { freq: f, type: 'square', dur: 0.22, gain: 0.026, lowpass: 1200, when: 0.18 + i * 0.24, send: 0.35 }));
+  }),
+  defenseLock: () => play((ac) => {
+    if (!allow('dLock', 220)) return;
+    bell(ac, 987.77, { gain: 0.03, dur: 1.0, send: 0.55 });
+    bell(ac, 1318.51, { gain: 0.026, dur: 1.2, when: 0.09, send: 0.55 });
+  }),
+  defenseDetect: () => play((ac) => {
+    tone(ac, { freq: 880, type: 'sine', dur: 0.22, gain: 0.04, slideFrom: 1174.66, slideTo: 880, release: 0.35, send: 0.5 });
+    tone(ac, { freq: 660, type: 'sine', dur: 0.3, gain: 0.03, when: 0.18, release: 0.45, send: 0.5 });
+  }),
+  defenseTick: () => play((ac) => {
+    if (!allow('dTick', 180)) return;
+    tone(ac, { freq: 1046.5, type: 'sine', dur: 0.05, gain: 0.022, send: 0.25 });
+  }),
+  defenseFail: () => play((ac) => {
+    tone(ac, { freq: 180, type: 'sawtooth', dur: 0.16, gain: 0.035, lowpass: 700, release: 0.15, send: 0.25 });
+  }),
+
   /* ---------- صحنه‌های علمی ---------- */
   modeSwitch: () => play((ac) => {
     if (!allow('modeSwitch', 80)) return;
@@ -938,5 +998,61 @@ function startAmbience(preset = 'space', { volume = 1 } = {}) {
   }
 }
 
+/* صدای پیوستهٔ تراکتور گرانشی */
+let tractorHum = null;
+
+function startTractorHum() {
+  const ac = getCtx();
+  if (!ac) return;
+  stopTractorHum();
+  try {
+    const osc = ac.createOscillator();
+    const osc2 = ac.createOscillator();
+    osc.type = 'sine';
+    osc2.type = 'triangle';
+    osc.frequency.value = 148;
+    osc2.frequency.value = 296.5;
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 420;
+    const g = ac.createGain();
+    g.gain.value = 0.0001;
+    const hum = ac.createOscillator();
+    hum.frequency.value = 0.7;
+    const humGain = ac.createGain();
+    humGain.gain.value = 0.00035;
+    hum.connect(humGain);
+    humGain.connect(g.gain);
+    osc.connect(filter);
+    osc2.connect(filter);
+    filter.connect(g);
+    connectOut(ac, g, 0.25);
+    osc.start();
+    osc2.start();
+    hum.start();
+    g.gain.setTargetAtTime(muted ? 0.0001 : 0.028, ac.currentTime, 0.25);
+    tractorHum = { ac, osc, osc2, hum, g };
+  } catch {
+    tractorHum = null;
+  }
+}
+
+function stopTractorHum() {
+  if (!tractorHum) return;
+  try {
+    const { ac, osc, osc2, hum, g } = tractorHum;
+    const t = ac.currentTime;
+    g.gain.setTargetAtTime(0.0001, t, 0.18);
+    osc.stop(t + 0.9);
+    osc2.stop(t + 0.9);
+    hum.stop(t + 0.9);
+  } catch {
+    /* بی‌صدا */
+  }
+  tractorHum = null;
+}
+
+sounds.defenseTractorOn = startTractorHum;
+sounds.defenseTractorOff = stopTractorHum;
 sounds.startAmbience = startAmbience;
 sounds.stopAmbience = stopAmbience;
