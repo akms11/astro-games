@@ -12,11 +12,14 @@ import {
   createAtmosphereMaterial,
   createStarfield,
   createMilkyWay,
+  createSkybox,
+  createSpaceEnvironment,
   disposeScene,
   disposeRenderer,
   getDeviceTier,
 } from '../../engine/three.js';
-import { makeEarthTextures, makeGlowTexture, makeHaloTexture } from '../../engine/textures.js';
+import { makeEarthTextures, makeGlowTexture, makeHaloTexture, makeSkyboxTexture, makeNebulaTexture } from '../../engine/textures.js';
+import { createLensFlare } from '../../engine/lensflare.js';
 import { SmoothOrbit } from '../../engine/orbit.js';
 import { clamp, degToRad } from '../../utils/math.js';
 import { makeLabelSprite, makeGlowSprite } from '../../engine/lab3d.js';
@@ -50,13 +53,19 @@ export function createAuroraScene(container, callbacks = {}) {
   const camera = new THREE.PerspectiveCamera(44, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 700);
   const renderer = createRenderer(container);
   const { composer, fxPass } = createComposer(renderer, scene, camera, {
-    strength: 0.52,
-    radius: 0.5,
+    strength: 0.54,
+    radius: 0.55,
     threshold: 0.82,
-    vignette: 0.26,
+    vignette: 0.32,
     grain: 0.02,
-    chroma: 0.0008,
+    chroma: 0.0009,
+    contrast: 1.07,
+    saturation: 1.14,
+    sharpen: 0.34,
   });
+  const env = createSpaceEnvironment(renderer);
+  scene.environment = env.texture;
+  const localTextures = [];
 
   function narrowFactor() {
     const a = Math.max(0.42, container.clientWidth / Math.max(1, container.clientHeight));
@@ -80,40 +89,48 @@ export function createAuroraScene(container, callbacks = {}) {
   const glowTex = makeGlowTexture(128);
   const haloTex = makeHaloTexture(256);
   const earthTex = makeEarthTextures();
+  Object.values(earthTex).forEach((t) => localTextures.push(t));
+  const skybox = createSkybox(makeSkyboxTexture(), 360);
+  scene.add(skybox);
 
   /* ---------- پس‌زمینه ---------- */
-  scene.add(new THREE.AmbientLight(0x7f93cc, 0.55));
-  const sunLight = new THREE.PointLight(0xfff0d0, 60, 220, 1.4);
+  scene.add(new THREE.AmbientLight(0x6376ad, 0.55));
+  const sunLight = new THREE.PointLight(0xfff0d0, 70, 230, 1.4);
   sunLight.position.set(SUN_X, 0, 0);
   scene.add(sunLight);
+  const fillLight = new THREE.DirectionalLight(0x9fc4ff, 0.55);
+  fillLight.position.set(60, 40, 70);
+  scene.add(fillLight);
   const sky = new THREE.Group();
   scene.add(sky);
   const field = createStarfield({
-    count: Math.round(2000 * Math.max(0.5, tier.stars)),
-    rMin: 150,
-    rMax: 300,
+    count: Math.round(1000 * Math.max(0.5, tier.stars)),
+    rMin: 160,
+    rMax: 310,
     size: 2.0,
-    opacity: 0.9,
+    opacity: 0.85,
     seed: 91,
   });
   sky.add(field.points);
   const milky = createMilkyWay({
-    count: Math.round(1500 * Math.max(0.5, tier.stars)),
-    rMin: 170,
-    rMax: 310,
-    size: 1.6,
-    opacity: 0.42,
+    count: Math.round(750 * Math.max(0.5, tier.stars)),
+    rMin: 180,
+    rMax: 320,
+    size: 1.55,
+    opacity: 0.3,
     seed: 93,
     tilt: [0.95, 0.3, 0.5],
   });
   sky.add(milky.group);
+  const lensFlare = createLensFlare({ color: 0xffd8a8, intensity: 1.0, size: 1.0, ghosts: 4 });
+  scene.add(lensFlare.group);
 
   /* ---------- خورشید ---------- */
   const sunGroup = new THREE.Group();
   sunGroup.position.set(SUN_X, 0, 0);
   scene.add(sunGroup);
-  const sunMat = createSunMaterial({ intensity: 1.3, speed: 0.85 });
-  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(7.2, 56, 40), sunMat);
+  const sunMat = createSunMaterial({ intensity: 1.05, speed: 0.85 });
+  const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(7.2, 96, 64), sunMat);
   sunGroup.add(sunMesh);
   const sunGlow = createSunGlow({ halo: haloTex, opacity: 0.42 });
   sunGlow.scale.setScalar(7.2 * 0.34);
@@ -156,13 +173,15 @@ export function createAuroraScene(container, callbacks = {}) {
     dayMap: earthTex.dayMap,
     nightMap: earthTex.nightMap,
     specMap: earthTex.specMap,
+    normalMap: earthTex.normalMap,
+    normalScale: 0.8,
     sunDirection: [sunDirEarth.x, sunDirEarth.y, sunDirEarth.z],
-    nightBoost: 1.5,
+    nightBoost: 1.45,
   });
-  const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, 64, 48), earthMat);
+  const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, 112, 80), earthMat);
   earthSpin.add(earthMesh);
-  const cloudMat = createCloudMaterial(earthTex.cloudMap, [sunDirEarth.x, sunDirEarth.y, sunDirEarth.z], 0.9);
-  const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R * 1.012, 56, 40), cloudMat);
+  const cloudMat = createCloudMaterial(earthTex.cloudMap, [sunDirEarth.x, sunDirEarth.y, sunDirEarth.z], 0.86);
+  const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R * 1.012, 96, 64), cloudMat);
   cloudMesh.material.depthWrite = false;
   earthSpin.add(cloudMesh);
   const atmoMat = createAtmosphereMaterial(0x4b9bff, 3.0, 1.8);
@@ -225,8 +244,8 @@ export function createAuroraScene(container, callbacks = {}) {
   magGroup.add(beltsGroup);
   const beltMats = [];
   const belts = [
-    { r: EARTH_R * 1.85, tube: 0.6, color: 0xffb347, opacity: 0.24, n: 60 },
-    { r: EARTH_R * 2.95, tube: 0.9, color: 0xa78bfa, opacity: 0.18, n: 80 },
+    { r: EARTH_R * 1.85, tube: 0.6, color: 0xffb347, opacity: 0.2, n: 140 },
+    { r: EARTH_R * 2.95, tube: 0.9, color: 0xa78bfa, opacity: 0.15, n: 200 },
   ];
   belts.forEach((b, bi) => {
     const mat = new THREE.MeshBasicMaterial({
@@ -250,7 +269,7 @@ export function createAuroraScene(container, callbacks = {}) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const pts = new THREE.Points(
       geo,
-      new THREE.PointsMaterial({ map: glowTex, color: b.color, size: 0.42, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, toneMapped: false })
+      new THREE.PointsMaterial({ map: glowTex, color: b.color, size: 0.36, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, toneMapped: false })
     );
     pts.frustumCulled = false;
     pts.userData = { arr, r: b.r, ring: bi };
@@ -268,27 +287,40 @@ export function createAuroraScene(container, callbacks = {}) {
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
+      uniform float uTime;
       varying vec2 vUv;
+      varying float vWave;
       void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec3 p = position;
+        float ang = uv.x * 6.28318;
+        float wave = sin(ang * 7.0 + uTime * 0.8) * 0.35 + sin(ang * 13.0 - uTime * 1.25) * 0.18 + sin(ang * 23.0 + uTime * 0.6) * 0.08;
+        p.xz *= 1.0 + wave * 0.14 * (0.35 + uv.y);
+        p.y += sin(ang * 9.0 + uTime * 1.05) * 0.45 * uv.y;
+        vWave = wave;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform float uStrength;
       varying vec2 vUv;
+      varying float vWave;
       void main() {
-        float band = 0.55 + 0.45 * sin(vUv.x * 62.83 + uTime * 2.4) * sin(vUv.x * 17.0 - uTime * 1.1);
-        float fade = pow(1.0 - vUv.y, 1.35) * smoothstep(0.0, 0.12, vUv.y);
-        vec3 green = vec3(0.18, 0.95, 0.55);
-        vec3 red = vec3(1.0, 0.25, 0.3);
-        vec3 violet = vec3(0.62, 0.42, 1.0);
-        vec3 col = mix(green, red, smoothstep(0.35, 0.8, vUv.y));
-        col = mix(col, violet, smoothstep(0.75, 1.0, vUv.y) * 0.55);
-        float a = fade * band * uStrength * 0.72;
+        float rays = 0.5 + 0.5 * sin(vUv.x * 263.0 + uTime * 2.1) * sin(vUv.x * 103.0 - uTime * 1.4) * sin(vUv.x * 41.0 + uTime * 0.7);
+        float rays2 = 0.65 + 0.35 * sin(vUv.x * 67.0 - uTime * 0.9);
+        float fade = pow(1.0 - vUv.y, 1.25) * smoothstep(0.0, 0.15, vUv.y);
+        float topFade = smoothstep(1.0, 0.86, vUv.y);
+        vec3 green = vec3(0.14, 0.95, 0.52);
+        vec3 teal = vec3(0.25, 0.9, 0.78);
+        vec3 red = vec3(1.0, 0.24, 0.32);
+        vec3 violet = vec3(0.58, 0.36, 1.0);
+        vec3 col = mix(teal, green, smoothstep(0.12, 0.45, vUv.y));
+        col = mix(col, red, smoothstep(0.35, 0.74, vUv.y));
+        col = mix(col, violet, smoothstep(0.7, 0.98, vUv.y) * 0.6);
+        float a = fade * topFade * (0.28 + 0.72 * rays * rays2) * (0.85 + vWave * 0.3) * uStrength * 0.95;
         if (a < 0.008) discard;
-        gl_FragColor = vec4(col * 1.35, a);
+        gl_FragColor = vec4(col * (1.15 + 0.55 * rays), a);
       }
     `,
   });
@@ -296,17 +328,23 @@ export function createAuroraScene(container, callbacks = {}) {
   for (const sign of [1, -1]) {
     const R_AUR = EARTH_R * 0.44;
     const yAur = sign * EARTH_R * 0.9;
-    const curtain = new THREE.Mesh(new THREE.CylinderGeometry(R_AUR * 1.45, R_AUR, EARTH_R * 0.62, 64, 1, true), auroraMat);
-    curtain.position.y = yAur + sign * EARTH_R * 0.34;
-    if (sign < 0) curtain.rotation.z = Math.PI;
-    auroraGroup.add(curtain);
+    // دو پردهٔ هم‌مرکز برای عمق و حجم بیشتر
+    const curtainA = new THREE.Mesh(new THREE.CylinderGeometry(R_AUR * 1.5, R_AUR, EARTH_R * 0.66, 96, 10, true), auroraMat);
+    curtainA.position.y = yAur + sign * EARTH_R * 0.36;
+    if (sign < 0) curtainA.rotation.z = Math.PI;
+    auroraGroup.add(curtainA);
+    const curtainB = new THREE.Mesh(new THREE.CylinderGeometry(R_AUR * 1.18, R_AUR * 0.82, EARTH_R * 0.5, 96, 8, true), auroraMat);
+    curtainB.position.y = yAur + sign * EARTH_R * 0.28;
+    curtainB.rotation.y = 1.3;
+    if (sign < 0) curtainB.rotation.z = Math.PI;
+    auroraGroup.add(curtainB);
     const ringMat = new THREE.MeshBasicMaterial({ color: 0x5fe3a8, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(R_AUR, 0.16, 8, 56), ringMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(R_AUR, 0.14, 8, 64), ringMat);
     ring.rotation.x = Math.PI / 2;
     ring.position.y = yAur;
     auroraGroup.add(ring);
     const ring2 = new THREE.Mesh(
-      new THREE.TorusGeometry(R_AUR * 1.32, 0.11, 8, 56),
+      new THREE.TorusGeometry(R_AUR * 1.32, 0.09, 8, 64),
       new THREE.MeshBasicMaterial({ color: 0xff6b7a, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
     );
     ring2.rotation.x = Math.PI / 2;
@@ -346,11 +384,15 @@ export function createAuroraScene(container, callbacks = {}) {
   let auroraEnergy = 0.55;
   let cmePhase = 0;
 
+  const cmeTex = makeNebulaTexture({ size: 192, seed: 3, palette: ['#ffb86b', '#ff8a5a', '#ffd08a'], density: 0.58 });
+  localTextures.push(cmeTex);
   const cmeGroup = new THREE.Group();
   scene.add(cmeGroup);
   const cmeSprites = [];
-  for (let i = 0; i < 9; i++) {
-    const sp = makeGlowSprite(haloTex, i % 2 ? 0xffb86b : 0xff8a6b, 14 + (i % 3) * 5, 0.22);
+  for (let i = 0; i < 10; i++) {
+    const mat = new THREE.SpriteMaterial({ map: cmeTex, color: 0xffffff, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, rotation: i * 0.7 });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.setScalar(16 + (i % 3) * 6);
     cmeGroup.add(sp);
     cmeSprites.push(sp);
   }
@@ -625,8 +667,8 @@ export function createAuroraScene(container, callbacks = {}) {
         const a = i * 2.1;
         const rad = 5 + cmePhase * 9;
         sp.position.set(cx - Math.sin(a) * 2.4, Math.cos(a) * rad * 0.42, Math.sin(a * 1.3) * rad * 0.55);
-        sp.scale.setScalar(12 + cmePhase * 14 + (i % 3) * 5);
-        sp.material.opacity = (0.2 + 0.1 * Math.sin(tAcc * 1.5 + i)) * (1 - cmePhase * 0.45);
+        sp.scale.setScalar(14 + cmePhase * 16 + (i % 3) * 5);
+        sp.material.opacity = (0.22 + 0.1 * Math.sin(tAcc * 1.5 + i)) * (1 - cmePhase * 0.45);
       });
       cmeLabel.position.set(cx, 15.5, 0);
     }
@@ -645,7 +687,9 @@ export function createAuroraScene(container, callbacks = {}) {
       const asp = sp.userData.labelAspect;
       if (h && asp) sp.scale.set(h * asp * labelK, h * labelK, 1);
     });
+    skybox.rotation.y += dt * 0.002;
     orbit.update(dt);
+    lensFlare.update(camera, sunGroup.position, 0.82 + Math.sin(tAcc * 1.2) * 0.05);
     composer.render();
     raf = requestAnimationFrame(animate);
   }
@@ -687,7 +731,9 @@ export function createAuroraScene(container, callbacks = {}) {
       ro.disconnect();
       window.removeEventListener('resize', onResize);
       orbit.dispose();
+      localTextures.forEach((t) => t && t.dispose && t.dispose());
       disposeScene(scene);
+      env.dispose();
       disposeRenderer(renderer);
     },
   };

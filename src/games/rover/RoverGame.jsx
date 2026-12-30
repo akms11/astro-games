@@ -475,6 +475,7 @@ export default function RoverGame({ onExit }) {
   const popupIdRef = useRef(0);
   const popupTimers = useRef([]);
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
   const cardTimerRef = useRef(null);
   const controlsRef = useRef({ up: false, down: false, left: false, right: false, boost: false });
   const discoveredRef = useRef(null);
@@ -694,6 +695,7 @@ export default function RoverGame({ onExit }) {
       const safeIdx = Math.max(0, Math.min(ROVER_MISSIONS.length - 1, typeof index === 'number' ? index : missionIndexRef.current));
       const m = ROVER_MISSIONS[safeIdx];
       sounds.unlock();
+      sounds.startAmbience('lunar', { volume: 0.85 });
       missionRef.current = m;
       missionIndexRef.current = safeIdx;
       setMissionIndex(safeIdx);
@@ -908,6 +910,9 @@ export default function RoverGame({ onExit }) {
                   );
                 })}
               </ul>
+              <div className="rv-objectives__bar" aria-hidden="true">
+                <i style={{ width: `${Math.round((samples / Math.max(1, mission.targets.length)) * 100)}%` }} />
+              </div>
               <div className="rv-objectives__foot">
                 <Gem size={12} />
                 <span>کریستال‌ها: {toFa(collected)} از {toFa(mission.crystals)}</span>
@@ -992,10 +997,12 @@ export default function RoverGame({ onExit }) {
 
           {/* نشانگر سرعت و انرژی بوست */}
           {phase === 'playing' && (
-            <div className="rv-speedo panel">
-              <div className="rv-speedo__row">
-                <span className="rv-speedo__num">{toFa(speedKmh)}</span>
-                <span className="rv-speedo__unit">km/h</span>
+            <div className={`rv-speedo panel ${snap.boosting ? 'is-boosting' : ''}`}>
+              <div className="rv-speedo__dial" style={{ '--spd': `${Math.min(1, Math.abs(snap.speed) * 3.6 / 70)}` }}>
+                <div className="rv-speedo__row">
+                  <span className="rv-speedo__num">{toFa(speedKmh)}</span>
+                  <span className="rv-speedo__unit">km/h</span>
+                </div>
               </div>
               <div className="rv-boost" title="انرژی بوست">
                 <span className="rv-boost__fill" style={{ width: `${Math.round(snap.boost * 100)}%` }} data-boosting={snap.boosting ? '1' : '0'} />

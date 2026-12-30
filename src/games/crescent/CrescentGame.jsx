@@ -170,7 +170,13 @@ export default function CrescentGame({ onExit }) {
     setToast({ message, type, id: Date.now() });
     toastTimerRef.current = setTimeout(() => setToast(null), dur);
   }, []);
-  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(toastTimerRef.current);
+      sounds.stopAmbience();
+    },
+    []
+  );
 
   /* ---------- ساخت صحنهٔ سه‌بعدی ---------- */
   useEffect(() => {
@@ -238,6 +244,7 @@ export default function CrescentGame({ onExit }) {
         setPlaying(false);
         return;
       }
+      if (Math.floor(next) !== Math.floor(offsetRef.current)) sounds.timeTick();
       setOffsetMin(next);
       raf = requestAnimationFrame(tick);
     };
@@ -256,6 +263,8 @@ export default function CrescentGame({ onExit }) {
 
   const handleStart = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('twilight', { volume: 0.85 });
+    sounds.whoosh();
     setPhase('playing');
     showToast('رصد هلال آغاز شد — شهر، سال و ماه قمری را انتخاب کن', 'info', 2500);
   }, [showToast]);
@@ -267,7 +276,7 @@ export default function CrescentGame({ onExit }) {
   }, []);
 
   const handleSelectMonth = useCallback((m) => {
-    sounds.click();
+    sounds.chime?.(m % 6);
     setHm(m);
   }, []);
 
@@ -278,7 +287,7 @@ export default function CrescentGame({ onExit }) {
     { fa: 'شمال', az: 0 },
   ];
   const setView = useCallback((az) => {
-    sounds.click();
+    sounds.modeSwitch?.();
     apiRef.current?.setView(az, 6);
     setViewAz(az);
   }, []);
@@ -390,7 +399,7 @@ export default function CrescentGame({ onExit }) {
               <label className="lab-field">
                 <MapPin size={13} />
                 <span>شهر</span>
-                <select value={cityId} onChange={(e) => setCityId(e.target.value)} aria-label="انتخاب شهر">
+                <select value={cityId} onChange={(e) => { sounds.bodySwitch?.(); setCityId(e.target.value); }} aria-label="انتخاب شهر">
                   {CITIES.map((c) => (
                     <option key={c.id} value={c.id}>{c.fa}</option>
                   ))}

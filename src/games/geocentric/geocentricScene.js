@@ -9,6 +9,8 @@ import {
   createAtmosphereMaterial,
   createSunMaterial,
   createStarfield,
+  createSkybox,
+  createSpaceEnvironment,
   disposeScene,
   disposeRenderer,
   projectToScreen,
@@ -17,8 +19,10 @@ import {
 import {
   makeEarthTextures,
   makePlanetTexture,
+  makePlanetBump,
   makeGlowTexture,
   makeHaloTexture,
+  makeSkyboxTexture,
 } from '../../engine/textures.js';
 import { SmoothOrbit } from '../../engine/orbit.js';
 import { clamp, degToRad } from '../../utils/math.js';
@@ -125,8 +129,10 @@ export function createGeocentricScene(container, callbacks = {}) {
   const { composer } = createComposer(renderer, scene, camera, {
     strength: 0.42,
     radius: 0.48,
-    threshold: 0.78,
+    threshold: 0.82,
   });
+  const env = createSpaceEnvironment(renderer);
+  scene.environment = env.texture;
 
   const aspectOf = () => container.clientWidth / Math.max(1, container.clientHeight);
   const isNarrow = () => aspectOf() < 0.92;
@@ -173,6 +179,8 @@ export function createGeocentricScene(container, callbacks = {}) {
   const haloTex = makeHaloTexture(256);
   const earthTex = makeEarthTextures();
 
+  const skybox = createSkybox(makeSkyboxTexture(), 140);
+  scene.add(skybox);
   const skyStars = createStarfield({
     count: Math.round(1500 * Math.max(0.5, tier.stars)),
     rMin: 36,
@@ -203,6 +211,8 @@ export function createGeocentricScene(container, callbacks = {}) {
     dayMap: earthTex.dayMap,
     nightMap: earthTex.nightMap,
     specMap: earthTex.specMap,
+    normalMap: earthTex.normalMap,
+    normalScale: 0.75,
     sunDirection: [sunDirModel.x, sunDirModel.y, sunDirModel.z],
     nightBoost: 1.15,
   });
@@ -284,10 +294,11 @@ export function createGeocentricScene(container, callbacks = {}) {
     const planetR = PLANET_MODEL_R[p.id] || 0.2;
     let planetMat;
     if (p.isSun) {
-      planetMat = createSunMaterial({ intensity: 1.55, speed: 0.8 });
+      planetMat = createSunMaterial({ intensity: 1.35, speed: 0.8 });
     } else {
       const tex = makePlanetTexture(p.id);
-      planetMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, metalness: 0.0 });
+      const rocky = ['mercury', 'mars'].includes(p.id);
+      planetMat = new THREE.MeshStandardMaterial({ map: tex, bumpMap: rocky ? makePlanetBump(p.id) : null, bumpScale: rocky ? 0.2 : 0, roughness: 0.86, metalness: 0.0 });
     }
     const planetMesh = new THREE.Mesh(new THREE.SphereGeometry(planetR, 34, 24), planetMat);
     sys.add(planetMesh);
@@ -671,6 +682,7 @@ export function createGeocentricScene(container, callbacks = {}) {
       skyStars.material.uniforms.uTime.value = state.time;
     }
 
+    skybox.rotation.y += dt * 0.0012;
     orbit.update(dt);
     composer.render();
     frame += 1;
@@ -847,6 +859,7 @@ export function createGeocentricScene(container, callbacks = {}) {
       ro.disconnect();
       window.removeEventListener('resize', onResize);
       orbit.dispose();
+      env.dispose();
       disposeScene(scene);
       disposeRenderer(renderer);
     },

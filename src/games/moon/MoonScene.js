@@ -12,6 +12,8 @@ import {
   createStarfield,
   createMilkyWay,
   createNebula,
+  createSkybox,
+  createSpaceEnvironment,
   disposeScene,
   disposeRenderer,
   projectToScreen,
@@ -21,7 +23,9 @@ import {
   makeMoonTexture,
   makeHaloTexture,
   makeGlowTexture,
+  makeSkyboxTexture,
 } from '../../engine/textures.js';
+import { createLensFlare } from '../../engine/lensflare.js';
 import { SmoothOrbit } from '../../engine/orbit.js';
 import { clamp, shortestAngleDelta, degToRad } from '../../utils/math.js';
 import {
@@ -41,10 +45,12 @@ export function createMoonScene(container, callbacks = {}) {
   const camera = new THREE.PerspectiveCamera(42, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 900);
   const renderer = createRenderer(container);
   const { composer, bloom } = createComposer(renderer, scene, camera, {
-    strength: 0.55,
+    strength: 0.46,
     radius: 0.5,
-    threshold: 0.74,
+    threshold: 0.86,
   });
+  const env = createSpaceEnvironment(renderer);
+  scene.environment = env.texture;
 
   function fitRadius(aspect) {
     const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
@@ -78,6 +84,10 @@ export function createMoonScene(container, callbacks = {}) {
   const earthTex = makeEarthTextures();
   const moonTex = makeMoonTexture();
 
+  const skybox = createSkybox(makeSkyboxTexture(), 430);
+  scene.add(skybox);
+  const lensFlare = createLensFlare({ color: 0xffe2b4, intensity: 1, size: 0.84, ghosts: 4 });
+  scene.add(lensFlare.group);
   const skyGroup = new THREE.Group();
   scene.add(skyGroup);
   const field = createStarfield({ count: 1800, rMin: 150, rMax: 300, size: 2.0, opacity: 0.9, seed: 43 });
@@ -95,7 +105,7 @@ export function createMoonScene(container, callbacks = {}) {
   scene.add(sunLight);
 
   /* ---------- خورشید ---------- */
-  const sunMat = createSunMaterial({ intensity: 1.8, speed: 0.8 });
+  const sunMat = createSunMaterial({ intensity: 1.15, speed: 0.8 });
   const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(SUN_RADIUS, 48, 36), sunMat);
   sunMesh.position.copy(sunPos);
   scene.add(sunMesh);
@@ -110,6 +120,8 @@ export function createMoonScene(container, callbacks = {}) {
     dayMap: earthTex.dayMap,
     nightMap: earthTex.nightMap,
     specMap: earthTex.specMap,
+    normalMap: earthTex.normalMap,
+    normalScale: 0.75,
     sunDirection: [sunDirection.x, sunDirection.y, sunDirection.z],
     nightBoost: 1.3,
   });
@@ -403,7 +415,9 @@ export function createMoonScene(container, callbacks = {}) {
     gl[1].material.opacity = 0.24 + Math.sin(t * 1.1 + 0.7) * 0.04;
     gl[2].material.opacity = 0.09 + Math.sin(t * 0.8 + 1.3) * 0.02;
 
+    skybox.rotation.y += dt * 0.0012;
     orbit.update(dt);
+    lensFlare.update(camera, sunPos, 0.54);
     composer.render();
     raf = requestAnimationFrame(animate);
   }
@@ -484,6 +498,7 @@ export function createMoonScene(container, callbacks = {}) {
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
       orbit.dispose();
+      env.dispose();
       disposeScene(scene);
       disposeRenderer(renderer);
     },

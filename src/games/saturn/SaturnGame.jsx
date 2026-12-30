@@ -395,6 +395,7 @@ export default function SaturnGame({ onExit }) {
   const popupIdRef = useRef(0);
   const popupTimers = useRef([]);
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
   const lmTimerRef = useRef(null);
   const controlsRef = useRef({ left: false, right: false, up: false, down: false, boost: false, jx: 0, jy: 0 });
 
@@ -551,6 +552,7 @@ export default function SaturnGame({ onExit }) {
   /* ---------- شروع پرواز ---------- */
   const startMission = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('cosmos', { volume: 0.85 });
     elapsedRef.current = 0;
     endedRef.current = false;
     controlsRef.current = { left: false, right: false, up: false, down: false, boost: false, jx: 0, jy: 0 };

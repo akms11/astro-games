@@ -304,6 +304,7 @@ export default function NavigationGame({ onExit }) {
   const [selectedObj, setSelectedObj] = useState(null);
 
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
   const elapsedRef = useRef(0);
   elapsedRef.current = elapsed;
   const phaseRef = useRef(phase);
@@ -402,6 +403,7 @@ export default function NavigationGame({ onExit }) {
   /* ---------- شروع و پایان ---------- */
   const startGame = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('aurora', { volume: 0.85 });
     const q = shuffle(NAV_QUESTIONS.map((x) => x.id)).slice(0, ROUND_LEN).map((id) => NAV_QUESTION_BY_ID[id]);
     setQueue(q);
     setIdx(0);

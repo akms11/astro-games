@@ -4,6 +4,8 @@ import {
   BookOpen,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   CircleHelp,
   Clock,
   Compass,
@@ -17,6 +19,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   Star,
   Telescope,
@@ -75,6 +78,7 @@ function SolarOverlay({
   if (!api) return null;
   const screens = api.getBodyScreens();
   const region = (api.getState && api.getState().region) || 'inner';
+  const compact = typeof window !== 'undefined' && window.innerWidth < 720;
 
   return (
     <div className="scene-overlay s-overlay">
@@ -87,12 +91,12 @@ function SolarOverlay({
         const regionShow = (region === 'kuiper' && s.kind === 'kuiper') || (region === 'comets' && s.kind === 'comet');
         const overviewShow = mode === 'explore' && selectedBody === null && (!quiet || regionShow);
         const show =
-          (mode === 'explore' && (selectedBody === s.id || hoverBody === s.id || overviewShow)) ||
-          (mode === 'explore' && hoverBody === s.id) ||
-          (mode === 'quiz' && (hoverBody === s.id || isTarget));
+          mode === 'explore'
+            ? selectedBody === s.id || hoverBody === s.id || (overviewShow && !compact)
+            : hoverBody === s.id || isTarget;
         if (!show) return null;
         const active = selectedBody === s.id || isTarget;
-        const offY = s.id === 'sun' ? 50 : Math.max(20, 16 + (b.radius || 0.2) * 9);
+        const offY = Math.max(18, (s.r || 12) + 10);
         return (
           <button
             key={s.id}
@@ -118,10 +122,11 @@ function SolarOverlay({
 /* ============================================================
    کارت اطلاعات جسم
 ============================================================ */
-function BodyCard({ body, mode, answered, correct, onClose, onNext, isLast, onExploreMore, extraFacts = null, extraTitle = '' }) {
+function BodyCard({ body, mode, answered, correct, onClose, onNext, isLast, onExploreMore, extraFacts = null, extraTitle = '', collapsed = false, onToggleCollapse }) {
   if (!body) return null;
+  const isCollapsed = collapsed && mode === 'explore';
   return (
-    <aside className={`s-card panel ${mode === 'quiz' ? 's-card--quiz' : ''}`} aria-label={`اطلاعات ${body.fa}`}>
+    <aside className={`s-card panel ${mode === 'quiz' ? 's-card--quiz' : ''} ${isCollapsed ? 'is-collapsed' : ''}`} aria-label={`اطلاعات ${body.fa}`}>
       {mode === 'explore' && (
         <button type="button" className="iconbtn iconbtn--sm s-card__close" onClick={onClose} aria-label="بستن کارت" title="بستن">
           ×
@@ -141,6 +146,15 @@ function BodyCard({ body, mode, answered, correct, onClose, onNext, isLast, onEx
         </div>
       </div>
 
+      {mode === 'explore' && isCollapsed && (
+        <button type="button" className="btn btn-ghost btn-sm s-card__expand" onClick={onToggleCollapse}>
+          <ChevronDown size={14} />
+          نمایش اطلاعات کامل
+        </button>
+      )}
+
+      {isCollapsed ? null : (
+      <>
       {mode === 'quiz' && answered && (
         <div className={`s-card__verdict ${correct ? 'ok' : 'bad'}`}>
           {correct ? <CheckCircle2 size={14} /> : <Info size={14} />}
@@ -172,8 +186,13 @@ function BodyCard({ body, mode, answered, correct, onClose, onNext, isLast, onEx
       <p className="s-card__fact">{body.fact}</p>
 
       {mode === 'explore' && onExploreMore && (
-        <div className="s-card__foot">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onExploreMore}>
+        <div className="s-card__foot s-card__foot--explore">
+          {onToggleCollapse && (
+            <button type="button" className="btn btn-ghost btn-sm s-card__collapse" onClick={onToggleCollapse} aria-label="جمع‌کردن اطلاعات" title="جمع‌کردن اطلاعات">
+              <ChevronUp size={14} />
+            </button>
+          )}
+          <button type="button" className="btn btn-ghost btn-sm s-card__back" onClick={onExploreMore}>
             <Compass size={14} />
             بازگشت به نمای کلی
           </button>
@@ -185,6 +204,8 @@ function BodyCard({ body, mode, answered, correct, onClose, onNext, isLast, onEx
             {isLast ? 'دیدن نتیجه' : 'معمای بعدی'}
           </button>
         </div>
+      )}
+      </>
       )}
     </aside>
   );
@@ -199,7 +220,7 @@ function BodyCard({ body, mode, answered, correct, onClose, onNext, isLast, onEx
 function SolarFactsModal({ tab, setTab, onClose, onShowInScene }) {
   const info = tab === 'oort' ? OORT_CLOUD : KUIPER_BELT;
   return (
-    <Modal label="دانشنامهٔ کمربند کویپر و ابر اورت" onClose={onClose} wide>
+    <Modal label="دانشنامهٔ کمربند کویپر و ابر اورت" onClose={onClose} wide className="solar-modal">
       <div className="modal-icon"><BookOpen size={24} /></div>
       <h2 className="modal-title">فراسوی سیارات: کویپر و اورت</h2>
       <p className="modal-sub">
@@ -287,7 +308,7 @@ function SolarFactsModal({ tab, setTab, onClose, onShowInScene }) {
 function SolarStartModal({ startMode, setStartMode, onStart, onExit }) {
   const best = getBest('solar', 'quiz');
   return (
-    <Modal label="شروع بازی کارآگاه منظومه شمسی" hideClose wide>
+    <Modal label="شروع بازی کارآگاه منظومه شمسی" hideClose wide className="solar-modal">
       <div className="modal-icon"><Globe2 size={24} /></div>
       <h2 className="modal-title">کارآگاه منظومهٔ شمسی</h2>
       <p className="modal-sub">
@@ -364,7 +385,7 @@ function SolarStartModal({ startMode, setStartMode, onStart, onExit }) {
 ============================================================ */
 function SolarHelpModal({ onClose }) {
   return (
-    <Modal label="راهنمای بازی" onClose={onClose} wide>
+    <Modal label="راهنمای بازی" onClose={onClose} wide className="solar-modal">
       <div className="modal-icon"><BookOpen size={24} /></div>
       <h2 className="modal-title">راهنمای منظومهٔ شمسی</h2>
       <p className="modal-sub">
@@ -400,6 +421,9 @@ function SolarHelpModal({ onClose }) {
         اگر ۸۵٪ یا بیشتر معماها را از تلاش اول درست حل کنی، «کارآگاه افسانه‌ای منظومه» می‌شوی؛
         با ۵۵٪ به بالا «کاوشگر تیزبین» و کمتر از آن «کارآگاهی تازه‌کار» هستی.
       </p>
+      <p className="solar-credit">
+        بافت‌های واقعی سیارات از Solar System Scope (مجوز CC BY 4.0) گرفته شده‌اند و همراه بازی میزبانی می‌شوند.
+      </p>
       <div className="modal-actions modal-actions--center">
         <button type="button" className="btn btn-primary" onClick={onClose}>متوجه شدم</button>
       </div>
@@ -422,7 +446,7 @@ function SolarEndModal({ stats, onRestart, onExplore, onExit }) {
         : 'هر بار که در منظومه می‌چرخی، سیاره‌ها و سیارک‌ها را بهتر می‌شناسی؛ یک دور در «کاوش آزاد» بزن و بعد دوباره امتحان کن!';
   return (
     <>
-      <Modal label="نتیجه چالش" hideClose wide>
+      <Modal label="نتیجه چالش" hideClose wide className="solar-modal">
         <div className="result-head">
           <div className="modal-icon" style={{ marginBottom: 4 }}><Trophy size={24} /></div>
           {isRecord && <span className="record-badge"><Award size={14} /> رکورد جدید شخصی!</span>}
@@ -525,6 +549,7 @@ export default function SolarGame({ onExit }) {
 
   const [api, setApi] = useState(null);
   const [sceneReady, setSceneReady] = useState(false);
+  const [loadProgress, setLoadProgress] = useState(0);
   const [webglError, setWebglError] = useState(false);
   const [phase, setPhase] = useState('start'); // start | playing | ended
   const [mode, setMode] = useState('explore'); // explore | quiz
@@ -532,6 +557,8 @@ export default function SolarGame({ onExit }) {
   const [selectedBody, setSelectedBody] = useState(null);
   const [hoverBody, setHoverBody] = useState(null);
   const [cardOpen, setCardOpen] = useState(true);
+  const [cardCollapsed, setCardCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 860);
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [queue, setQueue] = useState([]);
   const [idx, setIdx] = useState(0);
   const [answered, setAnswered] = useState(false);
@@ -570,6 +597,7 @@ export default function SolarGame({ onExit }) {
   answeredRef.current = answered;
   const wrongTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
+  useEffect(() => () => sounds.stopAmbience(), []);
 
   const quizBody = mode === 'quiz' ? BODY_BY_ID[queue[idx]] : null;
   const total = queue.length;
@@ -622,6 +650,10 @@ export default function SolarGame({ onExit }) {
     const container = containerRef.current;
     if (!container) return undefined;
     let sceneApi = null;
+    let cancelled = false;
+    setSceneReady(false);
+    setLoadProgress(0);
+    setWebglError(false);
     try {
       sceneApi = createSolarScene(container, {
         onViewChange: () => cbRef.current.onViewChange(),
@@ -629,6 +661,12 @@ export default function SolarGame({ onExit }) {
         onBodyClick: (id) => cbRef.current.onBodyClick(id),
         onBackgroundClick: () => cbRef.current.onBackgroundClick(),
         onCometDate: (jd) => cbRef.current.onCometDate(jd),
+        onProgress: (p) => {
+          if (!cancelled) setLoadProgress(p);
+        },
+        onReady: () => {
+          if (!cancelled) setSceneReady(true);
+        },
       });
     } catch (err) {
       if (import.meta.env.DEV) console.error(err);
@@ -638,8 +676,8 @@ export default function SolarGame({ onExit }) {
     apiRef.current = sceneApi;
     if (import.meta.env.DEV) window.__solarApi = sceneApi;
     setApi(sceneApi);
-    setSceneReady(true);
     return () => {
+      cancelled = true;
       apiRef.current = null;
       if (import.meta.env.DEV) delete window.__solarApi;
       setApi(null);
@@ -776,6 +814,7 @@ export default function SolarGame({ onExit }) {
   const enterExplore = useCallback(() => {
     clearTimeout(wrongTimerRef.current);
     sounds.unlock();
+    sounds.startAmbience('space', { volume: 0.85 });
     setMode('explore');
     setPhase('playing');
     setSelectedBody(null);
@@ -799,6 +838,7 @@ export default function SolarGame({ onExit }) {
   const startQuiz = useCallback(() => {
     clearTimeout(wrongTimerRef.current);
     sounds.unlock();
+    sounds.startAmbience('space', { volume: 0.85 });
     const q = shuffle(BODIES.map((b) => b.id));
     setMode('quiz');
     setPhase('playing');
@@ -833,6 +873,7 @@ export default function SolarGame({ onExit }) {
   const handleStart = useCallback(
     (chosen) => {
       sounds.unlock();
+      sounds.startAmbience('space', { volume: 0.85 });
       if (chosen === 'quiz') startQuiz();
       else enterExplore();
     },
@@ -1051,6 +1092,18 @@ export default function SolarGame({ onExit }) {
             <IconButton label="بازنشانی نما" onClick={handleResetView} className="hide-xs">
               <RotateCcw size={16} />
             </IconButton>
+            {phase === 'playing' && mode === 'explore' && (
+              <IconButton
+                label={controlsOpen ? 'بستن کنترل‌ها' : 'کنترل‌ها: لایه‌ها، نماها و زمان دنباله‌دارها'}
+                onClick={() => {
+                  sounds.click();
+                  setControlsOpen((v) => !v);
+                }}
+                className={controlsOpen ? 'active' : ''}
+              >
+                <SlidersHorizontal size={17} />
+              </IconButton>
+            )}
             <IconButton label="راهنما (۳ امتیاز)" onClick={handleHint} disabled={mode !== 'quiz' || phase !== 'playing' || answered}>
               <Lightbulb size={17} />
             </IconButton>
@@ -1063,18 +1116,14 @@ export default function SolarGame({ onExit }) {
           </>
         }
       >
-        {phase === 'playing' && (
+        {phase === 'playing' && mode === 'quiz' && (
           <>
-            <StatChip tone={mode === 'quiz' ? 'gold' : 'cyan'} icon={mode === 'quiz' ? <Compass size={13} /> : <Telescope size={13} />} value={modeLabel} />
-            {mode === 'quiz' && (
-              <>
-                <StatChip tone="gold" icon={<Star size={13} />} label="امتیاز" value={toFa(score)} />
-                <StatChip tone="ok" icon={<CheckCircle2 size={13} />} label="درست" value={toFa(right)} />
-                {wrong > 0 && <StatChip tone="bad" icon={<XCircle size={13} />} label="اشتباه" value={toFa(wrong)} />}
-                <StatChip tone="cyan" label="معما" value={`${toFa(idx + 1)}/${toFa(total)}`} />
-                <StatChip icon={<Clock size={13} />} value={formatClock(elapsed)} />
-              </>
-            )}
+            <StatChip tone="gold" icon={<Compass size={13} />} value={modeLabel} />
+            <StatChip tone="gold" icon={<Star size={13} />} label="امتیاز" value={toFa(score)} />
+            <StatChip tone="ok" icon={<CheckCircle2 size={13} />} label="درست" value={toFa(right)} />
+            {wrong > 0 && <StatChip tone="bad" icon={<XCircle size={13} />} label="اشتباه" value={toFa(wrong)} />}
+            <StatChip tone="cyan" label="معما" value={`${toFa(idx + 1)}/${toFa(total)}`} />
+            <StatChip icon={<Clock size={13} />} value={formatClock(elapsed)} />
           </>
         )}
       </TopBar>
@@ -1144,9 +1193,12 @@ export default function SolarGame({ onExit }) {
             </div>
           )}
           {!sceneReady && !webglError && (
-            <div className="z-scene-loading">
-              <div className="orbit-loader" />
-              <span>در حال زایش منظومهٔ شمسی…</span>
+            <div className="z-scene-loading s-loader" role="status" aria-live="polite">
+              <span className="s-loader__title">در حال زایش منظومهٔ شمسی…</span>
+              <div className="s-loader__bar" aria-hidden="true">
+                <i style={{ width: `${Math.round(Math.max(0.05, loadProgress) * 100)}%` }} />
+              </div>
+              <span className="s-loader__pct">{toFa(Math.round(loadProgress * 100))}٪</span>
             </div>
           )}
         </div>
@@ -1207,12 +1259,17 @@ export default function SolarGame({ onExit }) {
               sounds.click();
               clearExploreSelection();
             }}
+            collapsed={cardCollapsed}
+            onToggleCollapse={() => {
+              sounds.click();
+              setCardCollapsed((v) => !v);
+            }}
           />
         )}
 
         {/* لایه‌ها، نماها و زمان دنباله‌دارها (کاوش) */}
         {phase === 'playing' && mode === 'explore' && (
-          <div className="s-tools">
+          <div className={`s-tools ${controlsOpen ? 'is-open' : ''}`}>
             <div className="s-layers panel" role="group" aria-label="لایه‌ها و نماهای منظومه">
               <div className="s-layers__row">
                 {LAYER_DEFS.map((l) => {

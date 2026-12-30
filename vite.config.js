@@ -20,7 +20,8 @@ export default defineConfig({
     outDir: 'dist',
     // مرورگرهای قدیمی‌تر (از جمله WebViewهای داخل‌برنامه‌ای) هم باید بسته را اجرا کنند
     target: ['es2019', 'safari13'],
-    chunkSizeWarningLimit: 1600,
+    // مسیر کارگاه (Babylon.js + شیدرهای WebGPU/WebGL2) به‌صورت تنبل بارگذاری می‌شود؛ سقف هشدار برای همین چانک بزرگ‌تر است
+    chunkSizeWarningLimit: 2600,
     cssCodeSplit: true,
   },
 });

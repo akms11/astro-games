@@ -14,7 +14,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { WORKSHOP_BODIES, WORKSHOP_BY_ID, WORKSHOP_QUIZ } from './workshopData.js';
-import { createWorkshopScene } from './workshopScene.js';
+import { createWorkshopScene } from './workshopBabylonScene.ts';
 import { sounds, setMuted } from '../../engine/audio.js';
 import { addDiscovered, getDiscovered, getMutedPref, setMutedPref } from '../../utils/storage.js';
 import { toFa } from '../../utils/format.js';
@@ -142,10 +142,19 @@ export default function WorkshopGame({ onExit }) {
   useEffect(() => {
     if (!host) return undefined;
     let api = null;
+    let cancelled = false;
+    setSceneReady(false);
+    setWebglError(false);
     try {
       api = createWorkshopScene(host, {
         onPickLayer: (id) => cbRef.current.onPickLayer && cbRef.current.onPickLayer(id),
         getSelectedLayer: () => cbRef.current._selectedId,
+        onReady: () => {
+          if (!cancelled) setSceneReady(true);
+        },
+        onError: () => {
+          if (!cancelled) setWebglError(true);
+        },
       });
     } catch (err) {
       if (import.meta.env.DEV) console.error(err);
@@ -155,8 +164,8 @@ export default function WorkshopGame({ onExit }) {
     apiRef.current = api;
     if (import.meta.env.DEV) window.__workshopApi = api;
     setSceneApi(api);
-    setSceneReady(true);
     return () => {
+      cancelled = true;
       apiRef.current = null;
       if (import.meta.env.DEV) delete window.__workshopApi;
       setSceneApi(null);
@@ -190,10 +199,17 @@ export default function WorkshopGame({ onExit }) {
     setToast({ message, type, id: Date.now() });
     toastTimerRef.current = setTimeout(() => setToast(null), dur);
   }, []);
-  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(toastTimerRef.current);
+      sounds.stopAmbience();
+    },
+    []
+  );
 
   const handleStart = useCallback(() => {
     sounds.unlock();
+    sounds.startAmbience('space', { volume: 0.85 });
     setPhase('playing');
     showToast('کارگاه باز شد — جسمی را انتخاب کن و روی لایه‌های برش بزن', 'info', 2500);
   }, [showToast]);
@@ -201,7 +217,7 @@ export default function WorkshopGame({ onExit }) {
   const selectBody = useCallback((id) => {
     const b = WORKSHOP_BY_ID[id];
     if (!b) return;
-    sounds.click();
+    sounds.bodySwitch();
     setBodyId(id);
     setSelectedLayerId(b.layers[0].id);
     setTab('layers');
@@ -210,7 +226,7 @@ export default function WorkshopGame({ onExit }) {
   const pickLayer = useCallback(
     (layerId) => {
       if (!body.layers.some((l) => l.id === layerId)) return;
-      sounds.tickGood();
+      sounds.layerPick();
       setSelectedLayerId(layerId);
       setTab('layers');
       const key = `${body.id}:${layerId}`;
@@ -230,6 +246,7 @@ export default function WorkshopGame({ onExit }) {
     [body, showToast]
   );
 
+  cbRef.current._pick = pickLayer;
   const bodyKeys = useMemo(() => body.layers.map((l) => `${body.id}:${l.id}`), [body]);
   const bodyFound = bodyKeys.filter((k) => discovered.has(k)).length;
   const totalFound = discovered.size;
@@ -308,7 +325,7 @@ export default function WorkshopGame({ onExit }) {
                 {!sceneReady && !webglError && (
                   <div className="z-scene-loading">
                     <div className="orbit-loader" />
-                    <span>در حال آماده‌سازی برش سه‌بعدی…</span>
+                    <span>در حال آماده‌سازی کارگاه سه‌بعدی…</span>
                   </div>
                 )}
               </div>
