@@ -817,8 +817,8 @@ const AMBIENCE_PRESETS = {
     air: 0.02, airFreq: 950, airQ: 0.9, shimmer: [0, 7, 12, 14, 19, 24, 26, 31], shimmerEvery: 2900, pulse: 0,
   },
   defense: {
-    root: 55, notes: [0, 7, 12, 15], wave: 'sawtooth', cutoff: 300, pad: 0.018, sub: 0.07,
-    air: 0.02, airFreq: 250, airQ: 0.6, shimmer: null, shimmerEvery: 0, pulse: 1, bpm: 92,
+    root: 55, notes: [0, 7, 12, 15], wave: 'sawtooth', cutoff: 340, pad: 0.018, sub: 0.07,
+    air: 0.02, airFreq: 250, airQ: 0.6, shimmer: [0, 7, 12, 19, 24], shimmerEvery: 4800, pulse: 1, bpm: 92,
   },
   lunar: {
     root: 49, notes: [0, 7, 12, 15], wave: 'sine', cutoff: 300, pad: 0.026, sub: 0.065,

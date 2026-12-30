@@ -420,5 +420,5 @@ export const COPY = {
   title: 'سپر زمین',
   subtitle: 'دفتر پدافند سیاره‌ای: سیارک را زودهنگام از مسیر زمین دور کن',
   credit:
-    'زمین: بافت‌های Solar System Scope (CC BY 4.0). در گام هنری، مدل‌های فضاپیما و سیارک از NASA 3D Resources افزوده می‌شوند.',
+    'بافت‌های زمین: Solar System Scope (CC BY 4.0) • مدل‌های کاوشگر کوبشی، تراکتور گرانشی و سیارک: NASA 3D Resources (Deep Impact، Deep Space 1، 1999 RQ36/بنو) با ذکر اعتبار در public/assets/defense/CREDITS.md. این بازی از ناسا تأییدیه نگرفته است.',
 };
