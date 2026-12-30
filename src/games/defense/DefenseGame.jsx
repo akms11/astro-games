@@ -1026,6 +1026,8 @@ export default function DefenseGame({ onExit }) {
   const [cardOpen, setCardOpen] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
   const [webglError, setWebglError] = useState(false);
+  const [hitFlash, setHitFlash] = useState(false);
+  const hitFlashTimerRef = useRef(null);
 
   screenRef.current = screen;
   pausedRef.current = paused;
@@ -1064,6 +1066,7 @@ export default function DefenseGame({ onExit }) {
       sceneRef.current = null;
       if (scene) scene.dispose();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (hitFlashTimerRef.current) clearTimeout(hitFlashTimerRef.current);
       sounds.defenseTractorOff?.();
     };
   }, []);
@@ -1136,6 +1139,9 @@ export default function DefenseGame({ onExit }) {
           case 'impactEarth':
             sounds.defenseEarthHit();
             vibrate([60, 40, 120]);
+            setHitFlash(true);
+            if (hitFlashTimerRef.current) clearTimeout(hitFlashTimerRef.current);
+            hitFlashTimerRef.current = setTimeout(() => setHitFlash(false), 420);
             pushToast(`برخورد: ${e.name} — ${toFa(e.damage)} خسارت`, 'error', 3000);
             break;
           case 'upgrade':
@@ -1541,6 +1547,8 @@ export default function DefenseGame({ onExit }) {
             </div>
           </div>
         ) : null}
+
+        <div className={`defense-hitflash ${hitFlash ? 'is-on' : ''}`} aria-hidden="true" />
 
         {!inGame ? <MenuPanel progress={progress} onPick={chooseLevel} onOpenHelp={() => openHelp('guide')} /> : null}
 

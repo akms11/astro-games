@@ -789,7 +789,7 @@ test('wiring: defense route, config-driven modules, CSS order, no tower-defense 
   assert.ok(game.includes('defense-modal'));
 
   // scene keeps engine conventions and cleans up
-  for (const token of ['createRenderer', 'createComposer', 'createSkybox', 'createSpaceEnvironment', 'makeSkyboxTexture', 'createLensFlare', 'env.dispose()', 'disposeScene(scene)', 'disposeRenderer(renderer)', 'ResizeObserver', 'visibilitychange', 'prefers-reduced-motion']) {
+  for (const token of ['createRenderer', 'createComposer', 'GLTFLoader', 'createSpaceEnvironment', 'createLensFlare', 'env.dispose()', 'disposeScene(scene)', 'disposeRenderer(renderer)', 'ResizeObserver', 'visibilitychange', 'prefers-reduced-motion']) {
     assert.ok(scene.includes(token), `scene uses ${token}`);
   }
   assert.ok(config.includes('IMPACTORS') && IMPACTORS.light.mass === 600 && IMPACTORS.heavy.mass === 3000);
@@ -809,4 +809,59 @@ test('wiring: defense route, config-driven modules, CSS order, no tower-defense 
   assert.ok(css.includes('prefers-reduced-motion'));
   assert.ok(css.includes('.modal-card.defense-modal'));
   assert.ok(css.includes('.defense-dock') && css.includes('.defense-side'));
+});
+
+test('art pass: NASA GLB assets, real Earth textures, credits, quality switch and layered FX are wired', () => {
+  // دارایی‌های NASA 3D Resources همراه مخزن و بدون دانلود زمان اجرا
+  for (const [f, min] of [
+    ['impactor.glb', 1_000_000],
+    ['tractor.glb', 800_000],
+    ['asteroid_rubble.glb', 300_000],
+  ]) {
+    const buf = readFileSync(new URL(`../public/assets/defense/${f}`, import.meta.url));
+    assert.ok(buf.length >= min, `${f} size (${buf.length})`);
+    assert.equal(buf.toString('ascii', 0, 4), 'glTF', `${f} is a GLB`);
+  }
+  const credits = read('public/assets/defense/CREDITS.md');
+  for (const kw of ['NASA 3D Resources', 'Deep Impact', 'Deep Space 1', 'RQ36', 'Solar System Scope', 'free and without copyright']) {
+    assert.ok(credits.includes(kw), `credits mention ${kw}`);
+  }
+  const script = read('scripts/build-defense-assets.mjs');
+  assert.ok(script.includes('raw.githubusercontent.com/nasa/NASA-3D-Resources'));
+  assert.ok(script.includes('sha256') && script.includes('asteroid_rubble.glb') && script.includes('impactor.glb') && script.includes('tractor.glb'));
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.scripts['assets:defense'], 'node scripts/build-defense-assets.mjs');
+
+  const scene = read('src/games/defense/defenseScene.js');
+  for (const token of [
+    'GLTFLoader',
+    'assets/defense/',
+    'impactor.glb',
+    'tractor.glb',
+    'asteroid_rubble.glb',
+    'earth_day_1k.webp',
+    'earth_night_1k.webp',
+    'earth_clouds_1k.webp',
+    'earth_spec_1k.webp',
+    'earth_normal_1k.webp',
+    'earth_day_2k.webp',
+    'resolveQuality',
+    'quality=(low|mid|high)',
+    'makeDashedRingGeometry',
+    'makeSigmaMaterial',
+    'makeReticleTexture',
+    'makeTailTexture',
+    'PointLight',
+  ]) {
+    assert.ok(scene.includes(token), `scene has ${token}`);
+  }
+  // آسمان تمیز: اسکای‌باکس/سحابی لکه‌ای حذف شد اما محیط بازتابی PBR و لنزفلر ملایم می‌مانند
+  assert.ok(!scene.includes('createSkybox') && !scene.includes('makeSkyboxTexture'), 'clean starfield without skybox');
+  assert.ok(!/https?:\/\//.test(scene), 'no external URL at runtime');
+  const config = read('src/games/defense/defenseConfig.js');
+  assert.ok(config.includes('NASA 3D Resources') && config.includes('Solar System Scope'), 'in-game credit updated');
+  const css = read('src/styles/defense.css');
+  assert.ok(css.includes('.defense-hitflash') && css.includes('defenseClears'), 'art-pass feedback styles');
+  const game = read('src/games/defense/DefenseGame.jsx');
+  assert.ok(game.includes('hitFlash') && game.includes('defense-hitflash'), 'screen impact flash wired');
 });
