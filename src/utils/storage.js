@@ -115,3 +115,45 @@ export function getAllBest() {
     defense: getBest('defense', 'default'),
   };
 }
+
+/* ---------- پیشرفت بازی «سپر زمین» ---------- */
+
+const DEFENSE_CAMPAIGN = ['L1', 'L2', 'L3', 'L4', 'L5'];
+
+export function getDefenseProgress() {
+  const raw = loadJSON('defense:progress', null);
+  const stars = {};
+  if (raw && typeof raw === 'object' && raw.stars && typeof raw.stars === 'object') {
+    for (const id of [...DEFENSE_CAMPAIGN, 'challenge']) {
+      const v = Math.round(Number(raw.stars[id]) || 0);
+      if (v > 0) stars[id] = Math.max(0, Math.min(3, v));
+    }
+  }
+  return { stars };
+}
+
+export function isDefenseLevelUnlocked(progress, levelId) {
+  const stars = (progress && progress.stars) || {};
+  if (levelId === 'L1') return true;
+  if (levelId === 'challenge') return DEFENSE_CAMPAIGN.every((id) => (stars[id] || 0) > 0);
+  const idx = DEFENSE_CAMPAIGN.indexOf(levelId);
+  if (idx <= 0) return false;
+  return (stars[DEFENSE_CAMPAIGN[idx - 1]] || 0) > 0;
+}
+
+export function saveDefenseResult(levelId, result) {
+  const progress = getDefenseProgress();
+  const prevStars = progress.stars[levelId] || 0;
+  const won = !!(result && result.won);
+  if (won) progress.stars[levelId] = Math.max(prevStars, Math.min(3, result.stars || 0));
+  saveJSON('defense:progress', progress);
+  let best = getBest('defense', levelId);
+  let isRecord = false;
+  if (won && result.score > best) {
+    best = result.score;
+    saveJSON(`best:defense:${levelId}`, best);
+    isRecord = true;
+  }
+  const overall = won && result.score > 0 ? submitBest('defense', 'default', result.score) : null;
+  return { progress, stars: progress.stars[levelId] || 0, prevStars, best, isRecord, overall };
+}

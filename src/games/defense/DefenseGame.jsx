@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
-  CheckCircle2,
-  ChevronLeft,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
   Coins,
   Crosshair,
-  FastForward,
-  Globe2,
   Heart,
   Info,
+  LayoutGrid,
+  Lightbulb,
+  Lock,
   Magnet,
   Pause,
   Play,
@@ -18,532 +21,1473 @@ import {
   ShieldAlert,
   Sparkles,
   Star,
-  Swords,
   Target,
+  TriangleAlert,
   Trophy,
   Volume2,
   VolumeX,
-  Waves,
-  Zap,
 } from 'lucide-react';
+import { Confetti, IconButton, Modal, StarRating, Toast, TopBar } from '../../components/ui.jsx';
+import MiniQuiz from '../../components/MiniQuiz.jsx';
+import { sounds, setMuted as applyMuted } from '../../engine/audio.js';
+import {
+  getDefenseProgress,
+  getMutedPref,
+  isDefenseLevelUnlocked,
+  saveDefenseResult,
+  setMutedPref,
+} from '../../utils/storage.js';
+import { toFa, toFaInt } from '../../utils/format.js';
+import { createDefenseScene } from './defenseScene.js';
+import {
+  ALL_LEVELS,
+  BODY_TYPES,
+  COPY,
+  IMPACTORS,
+  POINT_DEFENSE,
+  SIM_STEP,
+  TRACTOR,
+  UPGRADE_ORDER,
+  UPGRADES,
+  getLevel,
+} from './defenseConfig.js';
 import {
   DEFENSE_FACTS,
-  EARTH_MAX_HP,
-  ENEMY_TYPES,
-  START_CREDITS,
-  TOTAL_WAVES,
-  TOWER_MAX_LEVEL,
-  TOWER_ORDER,
-  TOWER_TYPES,
-  WAVES,
-  towerDps,
-  towerStats,
-  upgradeCost,
-  sellValue,
-  waveHasGiant,
+  DEFENSE_QUIZ,
+  REASON_FA,
+  buildSnapshot,
+  failureSummary,
+  formatEnergy,
+  levelThreatCount,
+  logText,
+  monthsText,
+  pctText,
+  rText,
+  dvText,
 } from './defenseData.js';
-import { sounds, setMuted } from '../../engine/audio.js';
-import { getBest, getMutedPref, setMutedPref, submitBest } from '../../utils/storage.js';
-import { toFa } from '../../utils/format.js';
-import { clamp } from '../../utils/math.js';
-import { Confetti, IconButton, Modal, StatChip, Toast, TopBar } from '../../components/ui.jsx';
-import { createDefenseScene } from './defenseScene.js';
+import {
+  buyUpgrade,
+  createSim,
+  drainEvents,
+  launchImpactor,
+  launchTractor,
+  startWave,
+  stepSim,
+} from './defenseSim.js';
 
-const TOWER_ICONS = {
-  laser: Zap,
-  railgun: Target,
-  missile: Rocket,
-  gravity: Magnet,
+const IDLE_SNAPSHOT = {
+  phase: 'menu',
+  threats: [],
+  bodies: [],
+  projectiles: [],
+  tools: [],
+  pd: { enabled: false, charges: 0, maxCharges: 0, timer: 0, recharge: 0 },
 };
 
-const ENEMY_ORDER = ['rock', 'comet', 'metal', 'giant'];
-
-function waveSummary(waveNumber) {
-  const wave = WAVES[Math.max(0, Math.min(TOTAL_WAVES - 1, waveNumber - 1))];
-  if (!wave) return [];
-  const counts = {};
-  wave.groups.forEach((g) => {
-    counts[g.type] = (counts[g.type] || 0) + g.count;
-  });
-  return ENEMY_ORDER.filter((t) => counts[t]).map((t) => ({ type: t, count: counts[t], ...ENEMY_TYPES[t] }));
+function freshFlags() {
+  return { launched: false, sawFracture: false, sawTractor: false, sawPd: false };
 }
 
-function waveTotalCount(waveNumber) {
-  return waveSummary(waveNumber).reduce((s, g) => s + g.count, 0);
+function vibrate(pattern) {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.vibrate) return;
+    if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    navigator.vibrate(pattern);
+  } catch {
+    /* بی‌صدا */
+  }
 }
 
-/* ============================================================
-   مودال شروع
-============================================================ */
-function DefenseStartModal({ onStart, onHelp, onExit }) {
+function toolIcon(tool, size = 18) {
+  if (tool === 'tractor') return <Magnet size={size} />;
+  if (tool === 'pd') return <Shield size={size} />;
+  if (tool === 'heavy') return <Rocket size={size} />;
+  return <Rocket size={size} />;
+}
+
+function upgradeEffectText(id, t) {
+  if (!t) return '';
+  if (id === 'pd') return `${toFa(t.charges)} قبضه، شارژ هر ${toFa(t.recharge)} ثانیه`;
+  if (id === 'payload') return `×${toFa(t.mult)} اثر کاوشگرهای کوبشی`;
+  if (id === 'tractor') return `×${toFa(t.mult)} نرخ کشش`;
+  if (id === 'tracking') return `×${toFa(t.mult)} شعاع دایرهٔ خطا`;
+  return '';
+}
+
+function unlockWaveFor(levelId, tool) {
+  const lv = getLevel(levelId);
+  if (!lv) return 0;
+  const i = lv.waves.findIndex((w) => (w.unlockTools || []).includes(tool));
+  return i >= 0 ? i + 1 : 0;
+}
+
+function statusLabel(t) {
+  if (t.resolved) {
+    if (t.outcome === 'miss') return 'عبور امن';
+    if (t.outcome === 'intercepted') return 'مهار شد';
+    if (t.outcome === 'burn') return 'سوخت در جو';
+    if (t.outcome === 'impact') return 'برخورد کرد';
+  }
+  if (t.status === 'danger') return 'در مسیر برخورد';
+  if (t.status === 'warn') return 'محدودهٔ خطر';
+  if (t.status === 'safe') return 'مدار امن';
+  return 'در حال رهگیری';
+}
+
+/* ------------------------------------------------------------------ */
+/* اجزای رابط                                                          */
+/* ------------------------------------------------------------------ */
+
+function MenuPanel({ progress, onPick, onOpenHelp }) {
+  const totalStars = useMemo(
+    () => ALL_LEVELS.reduce((sum, lv) => sum + (progress.stars[lv.id] || 0), 0),
+    [progress]
+  );
   return (
-    <Modal label="شروع بازی سپر زمین" hideClose wide>
-      <div className="modal-icon"><Shield size={26} /></div>
-      <h2 className="modal-title">سپر زمین</h2>
-      <p className="modal-sub">
-        بارش سیارک‌ها و دنباله‌دارها به سمت زمین آغاز شده است. تو فرماندهٔ سپر مداری زمینی: روی سکوهای دور سیاره
-        برج‌های لیزری، ریل جنبشی، موشک پلاسما و تلهٔ گرانشی بساز، ارتقا بده و در ۱۲ موج از زمین دفاع کن.
-      </p>
-      <div className="st-brief">
-        <div className="rv-brief__item">
-          <span className="rv-brief__icon gold"><Coins size={17} /></span>
-          <div>
-            <strong>اعتبار و ساخت برج</strong>
-            <small>با منهدم‌کردن سیارک‌ها اعتبار می‌گیری. یک سکوی خالی را روی مدار انتخاب کن و یکی از چهار برج را بساز؛ بعدها همان برج را ارتقا بده یا بفروش.</small>
+    <div className="defense-menu">
+      <div className="defense-menu__card">
+        <header className="defense-menu__head">
+          <span className="defense-menu__badge">
+            <Shield size={22} />
+          </span>
+          <div className="defense-menu__titles">
+            <h1>سپر زمین</h1>
+            <p>دفتر پدافند سیاره‌ای: سیارک را زودهنگام از مسیر زمین دور کن</p>
           </div>
-        </div>
-        <div className="rv-brief__item">
-          <span className="rv-brief__icon cyan"><Waves size={17} /></span>
-          <div>
-            <strong>۱۲ موج پی‌درپی</strong>
-            <small>از سیارک‌های صخره‌ای و دنباله‌دارهای یخی تا سیارک‌های فلزی زره‌دار و سیارک‌های غول‌آسا. بین موج‌ها فرصت داری چیدمانت را اصلاح کنی.</small>
-          </div>
-        </div>
-        <div className="rv-brief__item">
-          <span className="rv-brief__icon violet"><Globe2 size={17} /></span>
-          <div>
-            <strong>زمین سه‌بعدی و صحنهٔ چرخان</strong>
-            <small>زمین واقع‌گرایانه با ابرها و جو، ماه و سکوهای مداری را از هر زاویه ببین؛ صحنه را بچرخان و زوم کن تا مسیر سیارک‌ها را ببینی.</small>
-          </div>
-        </div>
-      </div>
-      <div className="modal-actions">
-        <button type="button" className="btn btn-primary btn-lg" onClick={onStart}>
-          <Sparkles size={18} />
-          شروع دفاع
-        </button>
-        <button type="button" className="btn btn-cyan" onClick={onHelp}>
-          <BookOpen size={17} />
-          راهنمای بازی
-        </button>
-        {onExit && (
-          <button type="button" className="btn btn-ghost" onClick={onExit}>
-            بازگشت به رصدخانه
+          <button type="button" className="defense-ghostbtn" onClick={onOpenHelp}>
+            <BookOpen size={15} /> راهنما و علم
           </button>
-        )}
-      </div>
-    </Modal>
-  );
-}
+        </header>
 
-/* ============================================================
-   مودال راهنما
-============================================================ */
-function DefenseHelpModal({ onClose }) {
-  return (
-    <Modal label="راهنمای بازی سپر زمین" onClose={onClose} wide>
-      <div className="modal-icon"><BookOpen size={24} /></div>
-      <h2 className="modal-title">راهنمای سپر زمین</h2>
-      <p className="modal-sub">
-        هدف ساده است: نگذار هیچ سیارکی به زمین برسد. هر برخورد به اندازهٔ اندازهٔ سیارک به زمین آسیب می‌زند و اگر جان
-        زمین به صفر برسد، سپر شکست می‌خورد.
-      </p>
-      <div className="s-help-grid">
-        <div>
-          <h4 className="modal-section-title"><Crosshair size={14} /> فرماندهی دفاع</h4>
-          <ul className="tip-list s-help-list">
-            <li><span>یک <strong>سکوی خالی</strong> روی مدار زمین را کلیک کن؛ در ستون کنار صحنه چهار برج می‌بینی. برج دلخواه را بساز.</span></li>
-            <li><span>روی برج ساخته‌شده کلیک کن تا آسیب، برد و سرعت شلیکش را ببینی؛ می‌توانی آن را تا سطح ۳ ارتقا بدهی یا با ۷۰٪ هزینه بفروشی.</span></li>
-            <li><span>وقتی آماده بودی دکمهٔ «شروع موج» را بزن. با هر موج، دشمن‌های بیشتری از جهت‌های مختلف می‌رسند.</span></li>
-            <li><span>دکمه‌های <strong>توقف</strong> و <strong>سرعت ۲×</strong> برای مدیریت نبردند؛ صحنه را با ماوس یا انگشت بچرخان و با چرخ ماوس زوم کن.</span></li>
-            <li><span>در پایان هر موج پاداش اعتبار می‌گیری و می‌توانی بین موج‌ها برج تازه بسازی.</span></li>
-          </ul>
+        <div className="defense-menu__meta">
+          <span>
+            <Star size={13} /> {toFa(totalStars)} از {toFa(ALL_LEVELS.length * 3)} ستاره
+          </span>
+          <span className="defense-menu__credit">۵ مرحله + حالت چالش • زمان فشرده: هر ثانیه ≈ ۳۰ روز</span>
         </div>
-        <div>
-          <h4 className="modal-section-title"><Shield size={14} /> برج‌ها و دشمنان</h4>
-          <ul className="tip-list s-help-list">
-            <li><span><strong>لیزر مداری:</strong> ارزان و سریع؛ عالی برای دنباله‌دارهای یخی و سیارک‌های صخره‌ای.</span></li>
-            <li><span><strong>توپ ریل جنبشی:</strong> شلیک کند اما پرقدرت و دوربرد؛ زرهٔ سیارک‌های فلزی را می‌شکند.</span></li>
-            <li><span><strong>موشک پلاسما:</strong> انفجار خوشه‌ای که چند دشمن نزدیک هم را با هم می‌گیرد.</span></li>
-            <li><span><strong>تلهٔ گرانشی:</strong> آسیب کم دارد اما گروهی از سیارک‌ها را کند می‌کند تا برج‌های دیگر فرصت شلیک داشته باشند.</span></li>
-            <li><span><strong>سیارک غول‌آسا:</strong> در موج‌های ۱۰ تا ۱۲ می‌رسد؛ جان زیادی دارد و برخوردش ۵ واحد به زمین آسیب می‌زند. چند برج ارتقایافته کنار هم برایش آماده کن.</span></li>
-          </ul>
+
+        <div className="defense-levels">
+          {ALL_LEVELS.map((lv) => {
+            const unlocked = isDefenseLevelUnlocked(progress, lv.id);
+            const stars = progress.stars[lv.id] || 0;
+            return (
+              <button
+                key={lv.id}
+                type="button"
+                className={`defense-level ${unlocked ? '' : 'is-locked'} ${lv.challenge ? 'defense-level--challenge' : ''}`}
+                disabled={!unlocked}
+                onClick={() => unlocked && onPick(lv.id)}
+                aria-label={unlocked ? `شروع ${lv.name}` : `${lv.name} — قفل است`}
+              >
+                <span className="defense-level__no">{lv.challenge ? <Trophy size={15} /> : toFa(lv.index)}</span>
+                <span className="defense-level__main">
+                  <span className="defense-level__name">{lv.name}</span>
+                  <span className="defense-level__idea">{lv.idea}</span>
+                  <span className="defense-level__meta">
+                    {toFa(levelThreatCount(lv))} جرم • بودجه {toFa(lv.budget)}
+                    {lv.challenge ? ' • چالش' : ` • ${toFa(lv.waves.length)} موج`}
+                  </span>
+                </span>
+                <span className="defense-level__side">
+                  {unlocked ? (
+                    stars > 0 ? (
+                      <StarRating value={stars} max={3} size={15} />
+                    ) : (
+                      <span className="defense-level__play">
+                        <Play size={15} /> شروع
+                      </span>
+                    )
+                  ) : (
+                    <span className="defense-level__lock">
+                      <Lock size={14} /> {lv.challenge ? 'پس از ۵ مرحله' : 'مرحلهٔ قبل را تمام کن'}
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
-      <div className="modal-actions modal-actions--center">
-        <button type="button" className="btn btn-primary" onClick={onClose}>متوجه شدم</button>
-      </div>
-    </Modal>
+    </div>
   );
 }
 
-/* ============================================================
-   کارت ساخت برج / جزئیات برج
-============================================================ */
-function BuildOption({ type, credits, onBuild }) {
-  const t = TOWER_TYPES[type];
-  const s = towerStats(type, 1);
-  const Icon = TOWER_ICONS[type];
-  const afford = credits >= t.cost;
+function ToolDock({ snap, onLaunch }) {
+  if (!snap || snap.phase !== 'active') return null;
+  const selected = snap.threats.find((t) => t.ti === snap.selectedTi) || snap.threats[0] || null;
+  const tools = snap.tools || [];
+  const pd = snap.pd;
   return (
-    <button
-      type="button"
-      className={`defense-buy ${afford ? '' : 'is-locked'}`}
-      style={{ '--tc': t.color }}
-      onClick={() => onBuild(type)}
-      disabled={!afford}
-      aria-label={`ساخت ${t.fa} با ${t.cost} اعتبار`}
-    >
-      <span className="defense-buy__icon"><Icon size={18} /></span>
-      <span className="defense-buy__text">
-        <span className="defense-buy__head">
-          <b>{t.fa}</b>
-          <span className="defense-buy__cost"><Coins size={12} /> {toFa(t.cost)}</span>
-        </span>
-        <small>{t.role}</small>
-        <span className="defense-buy__stats">
-          <span>آسیب {toFa(Math.round(s.damage))}</span>
-          <span>برد {toFa(Math.round(s.range))}</span>
-          <span>شلیک {toFa(s.fireRate.toFixed(1))}/ث</span>
-        </span>
-      </span>
-    </button>
-  );
-}
-
-function TowerDetails({ slotId, tower, credits, onUpgrade, onSell, onDeselect }) {
-  const t = TOWER_TYPES[tower.type];
-  const s = towerStats(tower.type, tower.level);
-  const next = tower.level < TOWER_MAX_LEVEL ? towerStats(tower.type, tower.level + 1) : null;
-  const upCost = upgradeCost(tower.type, tower.level);
-  const refund = sellValue(tower.type, tower.level);
-  const Icon = TOWER_ICONS[tower.type];
-  return (
-    <>
-      <div className="defense-selected" style={{ '--tc': t.color }}>
-        <span className="defense-selected__icon"><Icon size={20} /></span>
-        <div className="defense-selected__text">
-          <h3>{t.fa}</h3>
-          <span className="defense-selected__meta">
-            سکوی {toFa(slotId + 1)} · سطح {toFa(tower.level)} از {toFa(TOWER_MAX_LEVEL)}
-            <span className="defense-level-dots" aria-hidden="true">
-              {Array.from({ length: TOWER_MAX_LEVEL }, (_, i) => (
-                <i key={i} className={i < tower.level ? 'on' : ''} />
-              ))}
+    <div className="defense-dock" role="toolbar" aria-label="ابزارهای پدافند">
+      {tools.map((tool) => {
+        const lockedWave = tool.inLevel && !tool.unlocked ? unlockWaveFor(snap.level.id, tool.tool) : 0;
+        const showEffect = tool.db > 0 && tool.unlocked && selected && !selected.resolved;
+        let sub = null;
+        if (tool.reason === 'locked') sub = lockedWave ? `در تهدید ${toFa(lockedWave)}` : 'بعداً باز می‌شود';
+        else if (tool.reason === 'cooldown') sub = `آماده‌سازی ${rText(tool.readyIn, 1)} ثانیه`;
+        else if (tool.reason === 'budget') sub = 'بودجه کافی نیست';
+        else if (tool.reason === 'late') sub = 'دیر شده';
+        else if (tool.reason === 'active') sub = 'تراکتور فعال است';
+        else if (tool.reason === 'inactive') sub = 'در انتظار شروع';
+        else if (tool.reason === 'no_target') sub = 'تهدیدی نیست';
+        const cls = [
+          'defense-tool',
+          `defense-tool--${tool.tool}`,
+          tool.ok ? 'is-ready' : 'is-disabled',
+          tool.clears && tool.ok ? 'is-clears' : '',
+          tool.fractureRisk && tool.unlocked ? 'is-warn' : '',
+        ].join(' ');
+        const key = tool.tool === 'light' ? '۱' : tool.tool === 'heavy' ? '۲' : '۳';
+        return (
+          <button
+            key={tool.tool}
+            type="button"
+            className={cls}
+            disabled={!tool.ok}
+            onClick={() => onLaunch(tool.tool)}
+            title={`${tool.fa} — ${tool.desc}`}
+            aria-label={`${tool.short}، هزینه ${toFa(tool.cost)}${showEffect ? `، اثر ${rText(tool.db, 2)} شعاع زمین` : ''}`}
+          >
+            <span className="defense-tool__top">
+              <span className="defense-tool__icon">{tool.unlocked ? toolIcon(tool.tool, 18) : <Lock size={16} />}</span>
+              <span className="defense-tool__key" aria-hidden="true">{key}</span>
+            </span>
+            <span className="defense-tool__name">{tool.short}</span>
+            <span className={`defense-tool__effect ${tool.clears && tool.ok ? 'is-clears' : ''}`}>
+              {showEffect ? (
+                <>
+                  +{tool.db >= 1 ? rText(tool.db, 1) : rText(tool.db, 2)} <small>R⊕</small>
+                </>
+              ) : (
+                <span className="defense-tool__effect-empty">{sub || '—'}</span>
+              )}
+            </span>
+            <span className="defense-tool__foot">
+              <span className={`defense-tool__cost ${tool.reason === 'budget' ? 'is-bad' : ''}`}>
+                <Coins size={11} /> {toFa(tool.cost)}
+              </span>
+            </span>
+            {tool.ok && tool.fractureRisk ? (
+              <>
+                <span className="defense-tool__warnicon" title="خطر شکستن" aria-hidden="true">
+                  <TriangleAlert size={11} />
+                </span>
+                <span className="defense-tool__warn">
+                  <TriangleAlert size={11} /> خطر شکستن
+                </span>
+              </>
+            ) : null}
+            {tool.ok && tool.clears && !tool.fractureRisk ? (
+              <span className="defense-tool__check">
+                <Check size={11} /> امن می‌کند
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+      {pd && pd.enabled ? (
+        <div className="defense-tool defense-tool--pd" role="status" aria-live="polite" title={POINT_DEFENSE.desc}>
+          <span className="defense-tool__top">
+            <span className="defense-tool__icon">
+              <Shield size={18} />
+            </span>
+            <span className="defense-tool__key defense-tool__key--auto" aria-hidden="true">خودکار</span>
+          </span>
+          <span className="defense-tool__name">دفاع نقطه‌ای</span>
+          <span className="defense-pd-dots" aria-hidden="true">
+            {Array.from({ length: pd.maxCharges }, (_, i) => (
+              <i key={i} className={i < pd.charges ? 'on' : ''} />
+            ))}
+          </span>
+          <span className="defense-tool__foot">
+            <span className="defense-tool__cost">
+              {pd.charges > 0 ? `${toFa(pd.charges)} قبضه` : pd.timer > 0 ? `شارژ ${rText(pd.timer, 1)} ثانیه` : 'بدون قبضه'}
             </span>
           </span>
+          {pd.timer > 0 ? (
+            <span className="defense-pd-bar" aria-hidden="true">
+              <span style={{ width: `${Math.round(pd.timerPct * 100)}%` }} />
+            </span>
+          ) : null}
         </div>
-        <button type="button" className="defense-deselect" onClick={onDeselect} aria-label="لغو انتخاب سکو">
-          <ChevronLeft size={15} />
-        </button>
-      </div>
-
-      <div className="lab-grid">
-        <div className="lab-stat gold"><span>آسیب هر شلیک</span><b>{toFa(Math.round(s.damage))}</b></div>
-        <div className="lab-stat cyan"><span>برد (واحد مداری)</span><b>{toFa(Math.round(s.range))}</b></div>
-        <div className="lab-stat"><span>سرعت شلیک</span><b>{toFa(s.fireRate.toFixed(2))} / ثانیه</b></div>
-        <div className="lab-stat"><span>آسیب بر ثانیه</span><b>{toFa(Math.round(towerDps(tower.type, tower.level)))}</b></div>
-        {s.splash > 0 && (
-          <div className="lab-stat"><span>شعاع انفجار</span><b>{toFa(Math.round(s.splash))}</b></div>
-        )}
-        {t.base.slow && (
-          <>
-            <div className="lab-stat"><span>کندشدن دشمن</span><b>{toFa(Math.round((1 - s.slow) * 100))}٪</b></div>
-            <div className="lab-stat"><span>مدت اثر تله</span><b>{toFa(s.slowDur.toFixed(1))} ثانیه</b></div>
-          </>
-        )}
-      </div>
-
-      <p className="defense-role">{t.desc}</p>
-
-      {next ? (
-        <div className="defense-next">
-          <span className="lab-kicker"><Star size={12} /> سطح بعدی ({toFa(tower.level + 1)})</span>
-          <div className="defense-next__row">
-            <span>آسیب: <b>{toFa(Math.round(s.damage))} ← {toFa(Math.round(next.damage))}</b></span>
-            <span>برد: <b>{toFa(Math.round(s.range))} ← {toFa(Math.round(next.range))}</b></span>
-            <span>سرعت: <b>{toFa(s.fireRate.toFixed(2))} ← {toFa(next.fireRate.toFixed(2))}</b></span>
-          </div>
-        </div>
-      ) : (
-        <div className="lab-note gold"><b>حداکثر سطح:</b> این برج به بالاترین سطح ارتقا رسیده است.</div>
-      )}
-
-      <div className="defense-actions">
-        <button
-          type="button"
-          className="lab-btn lab-btn--gold defense-action-upgrade"
-          onClick={onUpgrade}
-          disabled={!next || credits < upCost}
-        >
-          <Star size={14} />
-          {next ? `ارتقا به سطح ${toFa(tower.level + 1)} — ${toFa(upCost)} اعتبار` : 'حداکثر سطح'}
-        </button>
-        <button type="button" className="lab-btn defense-action-sell" onClick={onSell}>
-          <Coins size={13} />
-          فروش — {toFa(refund)} اعتبار
-        </button>
-      </div>
-    </>
+      ) : null}
+    </div>
   );
 }
 
-/* ============================================================
-   بازی اصلی
-============================================================ */
+function DeviationBar({ t }) {
+  const max = Math.max(3, t.safeEdge + 0.4, t.nominal + 0.4);
+  const pct = (v) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
+  const sigL = Math.max(0, t.nominal - t.sigma);
+  const sigR = Math.min(max, t.nominal + t.sigma);
+  return (
+    <div className="defense-devbar">
+      <div className="defense-devbar__track" aria-hidden="true">
+        <span className="defense-devbar__danger" style={{ width: pct(t.danger) }} />
+        <span className="defense-devbar__sigma" style={{ left: pct(sigL), width: `${Math.max(0, ((sigR - sigL) / max) * 100)}%` }} />
+        <span className="defense-devbar__safe" style={{ left: pct(t.safeEdge) }} />
+        <span className={`defense-devbar__mark defense-devbar__mark--${t.status}`} style={{ left: pct(t.nominal) }} />
+      </div>
+      <div className="defense-devbar__legend">
+        <span>۰</span>
+        <span>حد خطر {rText(t.danger, 2)}</span>
+        <span>حد امن {rText(t.safeEdge, 2)}</span>
+      </div>
+    </div>
+  );
+}
+
+function ThreatPanel({ snap, cardOpen, onToggleCard, onSelectTi }) {
+  const threats = snap.threats || [];
+  const t = threats.find((x) => x.ti === snap.selectedTi) || threats[0];
+  if (!t) return null;
+  const children = t.children || [];
+  const actions = t.hitBy || [];
+  const statusCls = t.resolved ? 'is-resolved' : `is-${t.status}`;
+  return (
+    <aside className={`defense-side defense-card ${cardOpen ? 'is-open' : ''}`} aria-label="وضعیت تهدید">
+      {threats.length > 1 ? (
+        <div className="defense-strip" role="tablist" aria-label="انتخاب تهدید">
+          {threats.map((th) => {
+            const sel = th.ti === t.ti;
+            const proj = snap.projectiles.filter((p) => p.ti === th.ti).length;
+            return (
+              <button
+                key={th.ti}
+                type="button"
+                role="tab"
+                aria-selected={sel}
+                className={`defense-strip__chip ${sel ? 'is-active' : ''} is-${th.status}`}
+                onClick={() => onSelectTi(th.ti)}
+              >
+                <span className="defense-strip__dot" style={{ background: th.color }} />
+                <span className="defense-strip__name">{th.name}</span>
+                <span className="defense-strip__time">{th.resolved ? statusLabel(th) : monthsText(th.T)}</span>
+                {proj > 0 ? <span className="defense-strip__proj">{toFa(proj)} در راه</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <div className="defense-card__head">
+        <span className="defense-card__dot" style={{ background: t.color }} aria-hidden="true" />
+        <div className="defense-card__title">
+          <h2>{t.name}</h2>
+          <span className={`defense-badge defense-badge--${t.resolved ? 'resolved' : t.status}`}>{statusLabel(t)}</span>
+        </div>
+        <button
+          type="button"
+          className="defense-card__toggle"
+          onClick={onToggleCard}
+          aria-expanded={cardOpen}
+          aria-label={cardOpen ? 'بستن جزئیات تهدید' : 'نمایش جزئیات تهدید'}
+        >
+          {cardOpen ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+          <span>{cardOpen ? 'بستن' : 'جزئیات'}</span>
+        </button>
+      </div>
+
+      <div className="defense-card__summary">
+        <div className="defense-card__sum">
+          <span>تا عبور</span>
+          <b>{t.resolved ? '—' : monthsText(t.T)}</b>
+        </div>
+        <div className={`defense-card__sum defense-card__sum--${t.status}`}>
+          <span>احتمال برخورد</span>
+          <b>{pctText(t.pHit)}</b>
+        </div>
+        <div className="defense-card__sum">
+          <span>انحراف لازم</span>
+          <b>{t.status === 'safe' && !t.resolved ? 'امن' : `${rText(t.needed, 2)} R⊕`}</b>
+        </div>
+      </div>
+
+      <div className="defense-card__body">
+        <dl className="defense-stats">
+          <div>
+            <dt>عبور کنونی (نشانگر)</dt>
+            <dd>{rText(t.nominal, 2)} R⊕</dd>
+          </div>
+          <div>
+            <dt>دایرهٔ خطا</dt>
+            <dd>±{rText(t.sigma, 2)} R⊕</dd>
+          </div>
+          <div>
+            <dt>حد خطر / حد امن</dt>
+            <dd>
+              {rText(t.danger, 2)} / {rText(t.safeEdge, 2)}
+            </dd>
+          </div>
+          <div>
+            <dt>جرم تقریبی</dt>
+            <dd>{toFaInt(t.massTons)} تن</dd>
+          </div>
+          <div>
+            <dt>انرژی برخورد</dt>
+            <dd>{formatEnergy(t.energyMt)}</dd>
+          </div>
+          <div>
+            <dt>نوع</dt>
+            <dd>{t.typeFa}</dd>
+          </div>
+        </dl>
+
+        <DeviationBar t={t} />
+
+        {t.tractor ? (
+          <div className="defense-note defense-note--tractor">
+            <Magnet size={13} />
+            {t.tractor.inbound > 0
+              ? `تراکتور در راه است (${rText(t.tractor.inbound, 1)} ثانیه تا رسیدن)`
+              : `تراکتور در حال کشش: +${rText(t.tractor.db, 2)} R⊕ تا این لحظه`}
+          </div>
+        ) : null}
+
+        {actions.length > 0 ? (
+          <div className="defense-chips" aria-label="اقدام‌های انجام‌شده">
+            {actions.map((h, i) => (
+              <span key={i} className="defense-chip">
+                {h.tool === 'heavy' ? 'کوبشی سنگین' : 'کوبشی سبک'} +{rText(h.db, 2)} R⊕
+                <small>{h.fracture ? ' • شکستن' : ''}</small>
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        {t.fractured ? (
+          <div className="defense-fragbox">
+            <div className="defense-fragbox__title">
+              <TriangleAlert size={13} /> شکسته — {toFa(children.length)} پاره‌سنگ
+            </div>
+            <ul>
+              {children.map((f) => (
+                <li key={f.id} className={f.resolved ? 'is-done' : f.dangerous ? 'is-danger' : 'is-safe'}>
+                  <span>{f.name}</span>
+                  <em>
+                    {f.resolved
+                      ? f.outcome === 'intercepted'
+                        ? 'مهار شد'
+                        : f.outcome === 'meet'
+                          ? 'امن'
+                          : f.outcome === 'miss'
+                            ? 'عبور امن'
+                            : f.outcome === 'impact'
+                              ? 'برخورد'
+                              : f.outcome === 'burn'
+                                ? 'سوخت در جو'
+                                : '—'
+                      : f.burnup
+                        ? 'در جو می‌سوزد'
+                        : f.dangerous
+                          ? f.pdTargeted
+                            ? 'در تیررس دفاع نقطه‌ای'
+                            : f.interceptable
+                              ? 'خطرناک — دفاع نقطه‌ای'
+                              : 'خطرناک — بزرگ‌تر از رهگیر'
+                          : 'امن'}
+                  </em>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+    </aside>
+  );
+}
+
+function BriefingPanel({ snap, onStartWave, onOpenShop }) {
+  const b = snap.briefing;
+  if (!b) return null;
+  const level = snap.level;
+  const affordable = (level.upgrades || []).filter((id) => {
+    const tier = snap.upgrades[id] || 1;
+    return tier < 3 && UPGRADES[id].tiers[tier] && snap.budget >= UPGRADES[id].tiers[tier].cost;
+  }).length;
+  return (
+    <aside className="defense-side defense-briefing" aria-label="آماده‌سازی تهدید بعدی">
+      <div className="defense-briefing__head">
+        <span className="defense-kicker">{b.isFirst ? `مرحلهٔ ${toFa(level.index)}` : `موج ${toFa(b.nextWaveIndex + 1)} از ${toFa(snap.waveCount)}`}</span>
+        <h2>{b.isFirst ? level.name : 'تهدید بعدی'}</h2>
+        <p>{b.isFirst ? level.idea : 'آماده‌ای؟ می‌توانی ارتقا بخری یا ردیابی را شروع کنی.'}</p>
+      </div>
+
+      {b.isFirst ? (
+        <div className="defense-briefing__block">
+          <h3>
+            <Target size={13} /> خط تهدیدها
+          </h3>
+          <ol className="defense-lineup">
+            {b.lineup.map((w) => (
+              <li key={w.wave}>
+                <span className="defense-lineup__no">موج {toFa(w.wave + 1)}</span>
+                <span className="defense-lineup__items">
+                  {w.threats.map((th, i) => (
+                    <span key={i} className="defense-lineup__item">
+                      <i style={{ background: BODY_TYPES[th.type].color }} aria-hidden="true" />
+                      {th.name} <em>({toFa(th.lead)} ماه)</em>
+                    </span>
+                  ))}
+                  {w.unlockTools.length ? (
+                    <span className="defense-lineup__unlock">
+                      <Sparkles size={11} /> ابزار تازه: {w.unlockTools.map((t) => IMPACTORS[t]?.fa || t).join('، ')}
+                    </span>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+
+      <div className="defense-briefing__block">
+        <h3>
+          <Crosshair size={13} /> {b.isFirst ? 'تهدید نخست' : 'تهدیدهای این موج'}
+        </h3>
+        <ul className="defense-nextlist">
+          {b.threats.map((th, i) => (
+            <li key={i} className="defense-next">
+              <span className="defense-next__dot" style={{ background: BODY_TYPES[th.type].color }} aria-hidden="true" />
+              <span className="defense-next__main">
+                <b>{th.name}</b>
+                <small>
+                  تا {monthsText(th.lead)} • دایرهٔ خطا ±{rText(th.sigma, 2)} R⊕ • انرژی {formatEnergy(th.energyMt)}
+                </small>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {b.unlockTools.length ? (
+          <div className="defense-note defense-note--unlock">
+            <Sparkles size={13} /> ابزار تازه باز شد: {b.unlockTools.map((t) => IMPACTORS[t]?.fa || t).join('، ')}
+          </div>
+        ) : null}
+      </div>
+
+      {level.upgrades && level.upgrades.length ? (
+        <div className="defense-briefing__shop">
+          <button type="button" className="defense-btn defense-btn--ghost" onClick={onOpenShop}>
+            <Sparkles size={15} /> ارتقاها
+            {affordable > 0 ? <span className="defense-btn__badge">{toFa(affordable)}</span> : null}
+          </button>
+          <span className="defense-briefing__budget">
+            <Coins size={13} /> بودجه: <b>{toFa(snap.budget)}</b>
+          </span>
+        </div>
+      ) : (
+        <div className="defense-briefing__shop">
+          <span className="defense-briefing__budget">
+            <Coins size={13} /> بودجه: <b>{toFa(snap.budget)}</b>
+          </span>
+        </div>
+      )}
+
+      <button type="button" className="defense-btn defense-btn--primary defense-btn--wide" onClick={onStartWave}>
+        <Play size={16} /> شروع ردیابی
+      </button>
+      <p className="defense-briefing__foot">
+        <Info size={12} /> زمان با شروع ردیابی جلو می‌رود؛ می‌توانی در هر لحظه متوقف کنی (Space).
+      </p>
+    </aside>
+  );
+}
+
+function ShopModal({ snap, onBuy, onClose }) {
+  if (!snap) return null;
+  const ids = UPGRADE_ORDER.filter((id) => (snap.level.upgrades || []).includes(id));
+  return (
+    <Modal label="ارتقاهای مأموریت" onClose={onClose} wide className="defense-modal">
+      <div className="defense-modal__head">
+        <span className="modal-icon">
+          <Sparkles size={22} />
+        </span>
+        <h2 className="modal-title">ارتقاهای مأموریت</h2>
+        <p className="modal-sub">
+          بودجهٔ باقی‌مانده: <b className="defense-gold">{toFa(snap.budget)}</b> — ارتقاها تا پایان همین مرحله می‌مانند و در ری‌استارت از نو خریداری می‌شوند.
+        </p>
+      </div>
+      <div className="defense-shop">
+        {ids.map((id) => {
+          const u = UPGRADES[id];
+          const tier = snap.upgrades[id] || 1;
+          const maxed = tier >= 3;
+          const next = maxed ? null : u.tiers[tier];
+          const cur = u.tiers[tier - 1];
+          const canBuy = !maxed && next && snap.budget >= next.cost;
+          return (
+            <div key={id} className={`defense-shoprow ${maxed ? 'is-max' : ''}`}>
+              <div className="defense-shoprow__main">
+                <div className="defense-shoprow__title">
+                  <b>{u.fa}</b>
+                  <span className="defense-dots" aria-label={`سطح ${toFa(tier)} از ۳`}>
+                    {[1, 2, 3].map((n) => (
+                      <i key={n} className={n <= tier ? 'on' : ''} />
+                    ))}
+                  </span>
+                </div>
+                <p>{u.desc}</p>
+                <div className="defense-shoprow__fx">
+                  <span>فعلی: {upgradeEffectText(id, cur)}</span>
+                  {next ? <span className="defense-gold">بعدی: {upgradeEffectText(id, next)}</span> : <span>در بالاترین سطح</span>}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="defense-btn defense-btn--primary defense-shoprow__buy"
+                disabled={!canBuy}
+                onClick={() => onBuy(id)}
+              >
+                {maxed ? (
+                  'حداکثر'
+                ) : (
+                  <>
+                    <Coins size={13} /> {toFa(next.cost)}
+                  </>
+                )}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <div className="defense-modal__actions">
+        <button type="button" className="defense-btn defense-btn--primary" onClick={onClose}>
+          بستن
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function HelpModal({ onClose, initialTab = 'guide' }) {
+  const [tab, setTab] = useState(initialTab);
+  return (
+    <Modal label="راهنمای سپر زمین" onClose={onClose} wide className="defense-modal">
+      <div className="defense-modal__head">
+        <span className="modal-icon">
+          <BookOpen size={22} />
+        </span>
+        <h2 className="modal-title">راهنمای سپر زمین</h2>
+        <p className="modal-sub">علم را با بازی یاد بگیر: سیارک را زودهنگام از مسیر زمین دور کن.</p>
+      </div>
+      <div className="defense-tabs" role="tablist" aria-label="بخش‌های راهنما">
+        {[
+          ['guide', 'راهنما'],
+          ['tools', 'ابزارها'],
+          ['science', 'علم سپر زمین'],
+        ].map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`defense-tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls="defense-help-panel"
+            className={`defense-tab ${tab === id ? 'is-active' : ''}`}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div id="defense-help-panel" role="tabpanel" aria-labelledby={`defense-tab-${tab}`}>
+      {tab === 'guide' ? (
+        <div className="defense-help">
+          <h3>حلقهٔ بازی</h3>
+          <ol>
+            <li>تهدید کشف می‌شود؛ شمارش معکوس و دایرهٔ خطا شروع به کوچک‌شدن می‌کند.</li>
+            <li>نشانگر عبور را ببین: برای اطمینان کامل باید کل دایرهٔ خطا بیرون حلقهٔ خطر (حد امن) باشد.</li>
+            <li>ابزار مناسب را زودهنگام پرتاب کن؛ عدد اثر زنده روی هر دکمه نوشته شده است.</li>
+            <li>اگر جرم سست با ضربهٔ سنگین بشکند، دفاع نقطه‌ای پاره‌سنگ‌های خطرناک را در ثانیه‌های آخر می‌زند.</li>
+          </ol>
+          <h3>کنترل‌ها</h3>
+          <ul>
+            <li>
+              <b>دسکتاپ:</b> درگ برای چرخش دوربین، اسکرول برای زوم، کلیک روی سیارک یا چیپ تهدید برای انتخاب. میان‌بر: <code>Space</code> توقف،{' '}
+              <code>F</code> سرعت ۱×/۲×، <code>1</code> کوبشی سبک، <code>2</code> کوبشی سنگین، <code>3</code> تراکتور، <code>Enter</code> شروع ردیابی.
+            </li>
+            <li>
+              <b>موبایل:</b> درگ برای چرخش، پینچ برای زوم، دکمه‌های داک پایین صفحه و چیپ‌های تهدید بالای کارت.
+            </li>
+            <li>در حالت توقف هم می‌توانی دستور پرتاب بدهی؛ سفر کاوشگر پس از ادامه جلو می‌رود.</li>
+          </ul>
+          <h3>ستاره‌ها</h3>
+          <ul>
+            <li>۱ ستاره: عبور از مرحله (سلامت زمین بالای صفر).</li>
+            <li>۲ ستاره: سلامت زمین حداقل ۷۵.</li>
+            <li>۳ ستاره: سلامت زمین ۱۰۰ و هیچ شکستنی رخ نداده باشد.</li>
+          </ul>
+          <p className="defense-help__note">
+            <Info size={13} /> برخورد جرم بزرگ‌تر از ۵۰ متر فاجعه‌بار است (۱۰۰ خسارت)؛ برخورد پاره‌سنگ‌های کوچک ۱۰ تا ۳۰ خسارت دارد. با برخورد، سلامت زمین کم می‌شود و
+            در صفر شدن آن مرحله شکست می‌خوری.
+          </p>
+        </div>
+      ) : null}
+
+      {tab === 'tools' ? (
+        <div className="defense-help">
+          <div className="defense-toolgrid">
+            {Object.values(IMPACTORS).map((t) => (
+              <article key={t.id} className="defense-toolcard">
+                <h3>
+                  {toolIcon(t.id, 16)} {t.fa}
+                  <span className="defense-toolcard__cost">
+                    <Coins size={12} /> {toFa(t.cost)}
+                  </span>
+                </h3>
+                <p>{t.desc}</p>
+                <dl>
+                  <div>
+                    <dt>جرم</dt>
+                    <dd>{toFa(t.mass)} کیلوگرم</dd>
+                  </div>
+                  <div>
+                    <dt>سرعت</dt>
+                    <dd>{toFa(t.speed / 1000)} کیلومتر بر ثانیه</dd>
+                  </div>
+                  <div>
+                    <dt>زمان پرواز</dt>
+                    <dd>{toFa(t.travel)} ثانیه</dd>
+                  </div>
+                </dl>
+                <small>Δv (cm/s) = β × (m·v) / M — هرچه جرم سیارک بیشتر، اثر کمتر؛ هرچه زودتر برخورد، انحراف بیشتر.</small>
+              </article>
+            ))}
+            <article className="defense-toolcard">
+              <h3>
+                {toolIcon('tractor', 16)} {TRACTOR.fa}
+                <span className="defense-toolcard__cost">
+                  <Coins size={12} /> {toFa(TRACTOR.cost)}
+                </span>
+              </h3>
+              <p>{TRACTOR.desc}</p>
+              <dl>
+                <div>
+                  <dt>زمان رسیدن</dt>
+                  <dd>{toFa(TRACTOR.travel)} ثانیه</dd>
+                </div>
+                <div>
+                  <dt>نرخ کشش</dt>
+                  <dd>{toFa(TRACTOR.rate)} cm/s در هر ثانیه</dd>
+                </div>
+                <div>
+                  <dt>محدودیت</dt>
+                  <dd>یک تراکتور روی هر تهدید</dd>
+                </div>
+              </dl>
+              <small>کشش گرانشی به جرم سیارک بستگی ندارد؛ اما هرچه دیرتر برسد، زمان کمتری برای کشیدن دارد.</small>
+            </article>
+            <article className="defense-toolcard">
+              <h3>
+                {toolIcon('pd', 16)} {POINT_DEFENSE.fa}
+                <span className="defense-toolcard__cost">خودکار</span>
+              </h3>
+              <p>{POINT_DEFENSE.desc}</p>
+              <dl>
+                <div>
+                  <dt>هدف</dt>
+                  <dd>پاره‌سنگ ۱۶ تا ۵۰ متر</dd>
+                </div>
+                <div>
+                  <dt>پنجرهٔ شلیک</dt>
+                  <dd>{toFa(POINT_DEFENSE.terminalT)} ثانیهٔ آخر</dd>
+                </div>
+              </dl>
+              <small>دفاع نقطه‌ای جرم اصلی را نمی‌زند؛ فقط پاره‌سنگ‌های حاصل از شکستن را مهار می‌کند.</small>
+            </article>
+          </div>
+          <h3>انواع اجرام</h3>
+          <div className="defense-typegrid">
+            {Object.values(BODY_TYPES).map((t) => (
+              <div key={t.id} className="defense-type">
+                <span className="defense-type__dot" style={{ background: t.color }} aria-hidden="true" />
+                <b>{t.fa}</b>
+                <span>
+                  چگالی {toFa(t.density)} • β={toFa(t.beta)} • آستانهٔ شکستن {toFa(t.fracture)} cm/s
+                </span>
+                <p>{t.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {tab === 'science' ? (
+        <div className="defense-help">
+          {DEFENSE_FACTS.map((f, i) => (
+            <article key={i} className="defense-fact">
+              <h3>{f.title}</h3>
+              <p>{f.text}</p>
+            </article>
+          ))}
+          <p className="defense-help__credit">{COPY.credit}</p>
+        </div>
+      ) : null}
+      </div>
+
+      <div className="defense-modal__actions">
+        <button type="button" className="defense-btn defense-btn--primary" onClick={onClose}>
+          بستن
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function EndModal({ result, meta, level, nextLevel, onRetry, onNext, onMenu, quizOpen, setQuizOpen, onHelp }) {
+  if (!result) return null;
+  const won = result.won;
+  const fail = won ? null : failureSummary(result);
+  const log = (result.log || []).slice(-9).reverse();
+  const nextLabel = nextLevel ? (nextLevel.challenge ? 'حالت چالش' : `مرحلهٔ بعد: ${nextLevel.name}`) : null;
+  return (
+    <Modal label={won ? 'پایان مرحله — پیروزی' : 'پایان مرحله — شکست'} hideClose wide className="defense-modal">
+      {won && <Confetti count={44} />}
+      {quizOpen ? (
+        <div className="defense-quizwrap">
+          <button type="button" className="defense-btn defense-btn--ghost defense-quizwrap__back" onClick={() => setQuizOpen(false)}>
+            بازگشت به نتیجهٔ مأموریت
+          </button>
+          <MiniQuiz
+            gameId="defense"
+            mode={`quiz:${level.id}`}
+            questions={DEFENSE_QUIZ}
+            title={`آزمون کوتاه — ${level.name}`}
+            onExit={() => setQuizOpen(false)}
+          />
+        </div>
+      ) : (
+        <>
+          <div className="defense-modal__head">
+            <span className={`modal-icon ${won ? '' : 'defense-result-icon--bad'}`}>
+              {won ? <Trophy size={26} /> : <ShieldAlert size={26} />}
+            </span>
+            <h2 className="modal-title">{won ? 'زمین نجات یافت!' : 'سپر شکست؛ زمین آسیب دید'}</h2>
+            <p className="modal-sub">
+              {level.challenge ? 'حالت چالش — ' : ''}
+              {level.name}
+              {level.challenge ? '' : ` • مرحلهٔ ${toFa(level.index)}`}
+            </p>
+            {won ? (
+              <div className="defense-result__stars">
+                <StarRating value={result.stars} max={3} size={34} />
+                <span className="defense-result__stars-label">
+                  {result.stars === 3 ? 'بی‌نقص: بدون برخورد و بدون شکستن' : result.stars === 2 ? 'خوب: سلامت زمین ≥ ۷۵' : 'عبور کردی؛ برای ستارهٔ بیشتر دوباره تلاش کن'}
+                </span>
+              </div>
+            ) : null}
+          </div>
+
+          {won ? (
+            <div className="defense-resultgrid">
+              <div className="defense-resultstat defense-resultstat--main">
+                <span>امتیاز نهایی</span>
+                <b>{toFaInt(result.score)}</b>
+                {meta && meta.isRecord ? (
+                  <em className="defense-record">
+                    <Sparkles size={12} /> رکورد تازه
+                  </em>
+                ) : null}
+              </div>
+              <div className="defense-resultstat">
+                <span>سلامت زمین</span>
+                <b>{toFa(result.health)}٪</b>
+              </div>
+              <div className="defense-resultstat">
+                <span>تهدیدهای امن</span>
+                <b>
+                  {toFa(result.safePrimaries)}/{toFa(result.threatCount)}
+                </b>
+              </div>
+              <div className="defense-resultstat">
+                <span>شکستن‌ها</span>
+                <b>{toFa(result.fractures)}</b>
+              </div>
+              <div className="defense-resultstat">
+                <span>بودجهٔ باقی‌مانده</span>
+                <b>{toFa(result.budget)}</b>
+              </div>
+            </div>
+          ) : (
+            <div className="defense-failbox">
+              <h3>
+                <ShieldAlert size={15} /> چه شد؟
+              </h3>
+              <ul>
+                {fail.reasons.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+              {fail.tips.length ? (
+                <>
+                  <h3>
+                    <Lightbulb size={15} /> دفعهٔ بعد
+                  </h3>
+                  <ul className="defense-failbox__tips">
+                    {fail.tips.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </div>
+          )}
+
+          {log.length ? (
+            <div className="defense-log">
+              <h3>
+                <Clock size={13} /> گزارش مأموریت (آخرین رویدادها)
+              </h3>
+              <ul>
+                {log.map((e, i) => (
+                  <li key={i} className={`is-${e.kind}`}>
+                    <span>{toFa(Math.round(e.t))} ثانیه</span>
+                    <em>{logText(e)}</em>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          <div className="defense-modal__actions defense-modal__actions--end">
+            {won ? (
+              <>
+                {nextLabel ? (
+                  <button type="button" className="defense-btn defense-btn--primary" onClick={onNext}>
+                    {nextLabel}
+                  </button>
+                ) : null}
+                <button type="button" className="defense-btn" onClick={onRetry}>
+                  <RotateCcw size={14} /> تلاش دوباره
+                </button>
+                <button type="button" className="defense-btn defense-btn--ghost" onClick={onMenu}>
+                  <LayoutGrid size={14} /> مراحل
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="defense-btn defense-btn--primary" onClick={onRetry}>
+                  <RotateCcw size={14} /> تلاش دوباره
+                </button>
+                <button type="button" className="defense-btn" onClick={onMenu}>
+                  <LayoutGrid size={14} /> مراحل
+                </button>
+              </>
+            )}
+            <button type="button" className="defense-btn defense-btn--ghost" onClick={() => setQuizOpen(true)}>
+              <BookOpen size={14} /> آزمون کوتاه
+            </button>
+            <button type="button" className="defense-btn defense-btn--ghost" onClick={onHelp}>
+              راهنما
+            </button>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* مؤلفهٔ اصلی                                                         */
+/* ------------------------------------------------------------------ */
+
 export default function DefenseGame({ onExit }) {
-  const [host, setHost] = useState(null);
-  const apiRef = useRef(null);
-  const [sceneApi, setSceneApi] = useState(null);
-  const [sceneReady, setSceneReady] = useState(false);
-  const [webglError, setWebglError] = useState(false);
-  const [phase, setPhase] = useState('start');
-  const [snap, setSnap] = useState(null);
-  const snapRef = useRef(null);
-  const [result, setResult] = useState(null);
-  const [helpOpen, setHelpOpen] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const [best, setBest] = useState(() => getBest('defense', 'default'));
-  const [muted, setMutedState] = useState(() => getMutedPref());
-  const [toast, setToast] = useState(null);
-  const [hitTick, setHitTick] = useState(0);
+  const hostRef = useRef(null);
+  const sceneRef = useRef(null);
+  const simRef = useRef(null);
+  const selectedTiRef = useRef(0);
+  const pausedRef = useRef(false);
+  const speedRef = useRef(1);
+  const screenRef = useRef('menu');
+  const accRef = useRef(0);
+  const dirtyRef = useRef(true);
+  const lastPhaseRef = useRef('menu');
+  const lastSnapPushRef = useRef(0);
+  const resultSavedRef = useRef(false);
+  const flagsRef = useRef(freshFlags());
+  const humRef = useRef(false);
+  const lastTickRef = useRef(-1);
   const toastTimerRef = useRef(null);
-  const bossTimerRef = useRef(null);
+  const showToastRef = useRef(null);
+  const actionsRef = useRef({});
+
+  const [screen, setScreen] = useState('menu');
+  const [levelId, setLevelId] = useState(null);
+  const [snap, setSnap] = useState(null);
+  const [selectedTi, setSelectedTi] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [muted, setMutedState] = useState(() => getMutedPref());
+  const [progress, setProgress] = useState(() => getDefenseProgress());
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpTab, setHelpTab] = useState('guide');
+  const [shopOpen, setShopOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [result, setResult] = useState(null);
+  const [resultMeta, setResultMeta] = useState(null);
+  const [cardOpen, setCardOpen] = useState(false);
+  const [quizOpen, setQuizOpen] = useState(false);
+  const [webglError, setWebglError] = useState(false);
+  const [hitFlash, setHitFlash] = useState(false);
+  const hitFlashTimerRef = useRef(null);
+
+  screenRef.current = screen;
+  pausedRef.current = paused;
+  speedRef.current = speed;
+  selectedTiRef.current = selectedTi;
+
+  const showToast = useCallback((message, type = 'info', dur = 2400) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ message, type, id: Date.now() });
+    toastTimerRef.current = setTimeout(() => setToast(null), dur);
+  }, []);
+  showToastRef.current = showToast;
+
+  /* ---------- صحنهٔ سه‌بعدی ---------- */
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return undefined;
+    let scene = null;
+    try {
+      scene = createDefenseScene(host, {
+        onSelectTi: (ti) => {
+          const sim = simRef.current;
+          if (sim && sim.phase === 'active') {
+            selectedTiRef.current = ti;
+            setSelectedTi(ti);
+            dirtyRef.current = true;
+            sounds.defenseSlot();
+          }
+        },
+      });
+      sceneRef.current = scene;
+    } catch {
+      setWebglError(true);
+    }
+    return () => {
+      sceneRef.current = null;
+      if (scene) scene.dispose();
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (hitFlashTimerRef.current) clearTimeout(hitFlashTimerRef.current);
+      sounds.defenseTractorOff?.();
+    };
+  }, []);
 
   useEffect(() => {
-    setMuted(muted);
+    sounds.startAmbience('defense');
+    return () => {
+      sounds.stopAmbience();
+      sounds.defenseTractorOff?.();
+    };
+  }, []);
+
+  /* ---------- حلقهٔ اصلی: گام ثابت شبیه‌سازی + همگام‌سازی صحنه ---------- */
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    const pushToast = (m, t, d) => showToastRef.current && showToastRef.current(m, t, d);
+
+    const handleEvents = (events, sim) => {
+      let needsSnap = false;
+      for (const e of events) {
+        switch (e.type) {
+          case 'waveStart':
+            sounds.defenseDetect();
+            break;
+          case 'launch':
+            sounds.defenseLaunch();
+            flagsRef.current.launched = true;
+            break;
+          case 'impactorHit':
+            sounds.defenseKinetic(e.fracture ? 1.4 : e.kind === 'heavy' ? 1.2 : 0.8);
+            if (!e.fracture) {
+              pushToast(`برخورد کوبشی: Δv ${dvText(e.dv)} — انحراف +${rText(e.db)} R⊕`, 'success', 2400);
+            }
+            break;
+          case 'fracture':
+            sounds.defenseFracture();
+            vibrate([25, 25, 60]);
+            flagsRef.current.sawFracture = true;
+            pushToast(`شکستن! ${e.name} به ${toFa(e.fragments.length)} پاره‌سنگ تقسیم شد`, 'error', 3200);
+            break;
+          case 'tractorArrive':
+            sounds.defenseTractorArrive();
+            flagsRef.current.sawTractor = true;
+            pushToast('تراکتور گرانشی رسید و کشش آرام آغاز شد', 'info', 2200);
+            break;
+          case 'safeLock':
+            sounds.defenseLock();
+            pushToast('مدار امن شد: کل دایرهٔ خطا بیرون حلقهٔ خطر است', 'success', 2200);
+            break;
+          case 'pdLaunch':
+            sounds.defensePdShot();
+            break;
+          case 'pdIntercept':
+            sounds.defensePdPop();
+            flagsRef.current.sawPd = true;
+            pushToast(`دفاع نقطه‌ای ${e.name} را مهار کرد`, 'success', 2200);
+            break;
+          case 'miss':
+            sounds.whoosh();
+            pushToast(`عبور امن: ${e.name} از فاصلهٔ ${rText(e.trueB, 2)} شعاع زمین گذشت`, 'success', 2600);
+            break;
+          case 'burn':
+            sounds.defenseMeteor();
+            pushToast(`${e.name} در جو سوخت`, 'info', 2200);
+            break;
+          case 'debrisBurn':
+            sounds.defenseMeteor();
+            break;
+          case 'impactEarth':
+            sounds.defenseEarthHit();
+            vibrate([60, 40, 120]);
+            setHitFlash(true);
+            if (hitFlashTimerRef.current) clearTimeout(hitFlashTimerRef.current);
+            hitFlashTimerRef.current = setTimeout(() => setHitFlash(false), 420);
+            pushToast(`برخورد: ${e.name} — ${toFa(e.damage)} خسارت`, 'error', 3000);
+            break;
+          case 'upgrade':
+            sounds.defenseUpgrade();
+            pushToast(`${e.name} به سطح ${toFa(e.tier)} ارتقا یافت`, 'success', 2200);
+            break;
+          case 'levelWon':
+          case 'levelLost':
+          case 'briefing':
+          case 'waveClear':
+            needsSnap = true;
+            break;
+          default:
+            break;
+        }
+      }
+      if (needsSnap) dirtyRef.current = true;
+    };
+
+    const handlePhase = (sim) => {
+      if (sim.phase === 'won' || sim.phase === 'lost') {
+        humRef.current = false;
+        sounds.defenseTractorOff?.();
+        const res = sim.result;
+        if (!resultSavedRef.current) {
+          resultSavedRef.current = true;
+          const meta = saveDefenseResult(sim.level.id, res);
+          setProgress(meta.progress);
+          setResultMeta(meta);
+        } else {
+          setResultMeta(null);
+        }
+        setResult(res);
+        setQuizOpen(false);
+        setCardOpen(false);
+        setShopOpen(false);
+        setPaused(false);
+        pausedRef.current = false;
+        if (sim.phase === 'won') {
+          sounds.defenseVictory();
+          vibrate([20, 40, 20]);
+        } else {
+          sounds.defenseDefeat();
+          vibrate([80, 50, 140]);
+        }
+      } else if (sim.phase === 'briefing') {
+        sounds.defenseWaveClear();
+        humRef.current = false;
+        sounds.defenseTractorOff?.();
+        selectedTiRef.current = 0;
+        setSelectedTi(0);
+        setShopOpen(false);
+        setCardOpen(false);
+        lastTickRef.current = -1;
+      } else if (sim.phase === 'active') {
+        lastTickRef.current = -1;
+        accRef.current = 0;
+      }
+    };
+
+    const frame = (now) => {
+      raf = requestAnimationFrame(frame);
+      const dtReal = Math.min(0.1, Math.max(0, (now - last) / 1000));
+      last = now;
+      const scene = sceneRef.current;
+      if (!scene) return;
+      const sim = simRef.current;
+      if (screenRef.current !== 'game' || !sim) {
+        scene.sync(IDLE_SNAPSHOT);
+        return;
+      }
+      if (sim.phase === 'active' && !pausedRef.current) {
+        accRef.current += dtReal * speedRef.current;
+        let steps = 0;
+        while (accRef.current >= SIM_STEP && steps < 14) {
+          stepSim(sim, SIM_STEP);
+          accRef.current -= SIM_STEP;
+          steps += 1;
+          if (sim.phase !== 'active') {
+            accRef.current = 0;
+            break;
+          }
+        }
+      }
+      const events = sim.events.length ? drainEvents(sim) : [];
+      if (events.length) handleEvents(events, sim);
+      if (sim.phase !== lastPhaseRef.current) {
+        handlePhase(sim);
+        lastPhaseRef.current = sim.phase;
+        dirtyRef.current = true;
+      }
+      const frameSnap = buildSnapshot(sim, selectedTiRef.current);
+      if (frameSnap.selectedTi !== null && frameSnap.selectedTi !== selectedTiRef.current) {
+        selectedTiRef.current = frameSnap.selectedTi;
+        setSelectedTi(frameSnap.selectedTi);
+      }
+      // زمزمهٔ تراکتور
+      const humNeeded = frameSnap.phase === 'active' && frameSnap.bodies.some((b) => b.tractor && b.tractor.towing && !b.resolved);
+      if (humNeeded !== humRef.current) {
+        humRef.current = humNeeded;
+        if (humNeeded) sounds.defenseTractorOn?.();
+        else sounds.defenseTractorOff?.();
+      }
+      // تیک ۵ ثانیهٔ آخر
+      if (frameSnap.phase === 'active' && !pausedRef.current) {
+        const sel = frameSnap.threats.find((t) => t.ti === frameSnap.selectedTi);
+        if (sel && !sel.resolved) {
+          const sec = Math.ceil(sel.T);
+          if (sec >= 1 && sec <= 5 && sec !== lastTickRef.current) {
+            lastTickRef.current = sec;
+            sounds.defenseTick?.();
+          }
+        }
+      }
+      scene.handleEvents(events);
+      scene.sync(frameSnap);
+      if (dirtyRef.current || now - lastSnapPushRef.current > 90) {
+        dirtyRef.current = false;
+        lastSnapPushRef.current = now;
+        setSnap(frameSnap);
+      }
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  /* ---------- اقدام‌ها ---------- */
+  useEffect(() => {
+    applyMuted(muted);
   }, [muted]);
+
+  const chooseLevel = useCallback((id) => {
+    const level = getLevel(id);
+    if (!level) return;
+    const sim = createSim(level);
+    simRef.current = sim;
+    accRef.current = 0;
+    dirtyRef.current = true;
+    resultSavedRef.current = false;
+    flagsRef.current = freshFlags();
+    lastPhaseRef.current = 'briefing';
+    lastTickRef.current = -1;
+    humRef.current = false;
+    sounds.defenseTractorOff?.();
+    selectedTiRef.current = 0;
+    setSelectedTi(0);
+    pausedRef.current = false;
+    setPaused(false);
+    speedRef.current = 1;
+    setSpeed(1);
+    setResult(null);
+    setResultMeta(null);
+    setQuizOpen(false);
+    setShopOpen(false);
+    setCardOpen(false);
+    setLevelId(id);
+    screenRef.current = 'game';
+    setScreen('game');
+    sceneRef.current?.reset();
+    sceneRef.current?.resetView();
+    sounds.click();
+  }, []);
+
+  const toMenu = useCallback(() => {
+    simRef.current = null;
+    screenRef.current = 'menu';
+    setScreen('menu');
+    setResult(null);
+    setResultMeta(null);
+    setShopOpen(false);
+    setQuizOpen(false);
+    setCardOpen(false);
+    setPaused(false);
+    pausedRef.current = false;
+    humRef.current = false;
+    sounds.defenseTractorOff?.();
+    sceneRef.current?.reset();
+    setProgress(getDefenseProgress());
+    sounds.panelClose();
+  }, []);
+
+  const handleStartWave = useCallback(() => {
+    const sim = simRef.current;
+    if (!sim) return;
+    const r = startWave(sim);
+    if (!r.ok) {
+      showToast(REASON_FA[r.reason] || 'شروع ردیابی ممکن نیست', 'error', 1800);
+      return;
+    }
+    sounds.click();
+    selectedTiRef.current = 0;
+    setSelectedTi(0);
+    dirtyRef.current = true;
+  }, [showToast]);
+
+  const handleLaunch = useCallback((tool) => {
+    const sim = simRef.current;
+    if (!sim) return;
+    const ti = selectedTiRef.current;
+    const res = tool === 'tractor' ? launchTractor(sim, ti) : launchImpactor(sim, tool, ti);
+    if (!res.ok) {
+      sounds.defenseFail?.();
+      showToast(REASON_FA[res.reason] || 'در حال حاضر ممکن نیست', 'error', 1800);
+      return;
+    }
+    dirtyRef.current = true;
+  }, [showToast]);
+
+  const handleBuy = useCallback((id) => {
+    const sim = simRef.current;
+    if (!sim) return;
+    const res = buyUpgrade(sim, id);
+    if (!res.ok) {
+      sounds.defenseFail?.();
+      showToast(REASON_FA[res.reason] || 'ارتقا ممکن نیست', 'error', 1800);
+      return;
+    }
+    dirtyRef.current = true;
+  }, [showToast]);
+
+  const togglePause = useCallback(() => {
+    const sim = simRef.current;
+    if (!sim || sim.phase !== 'active') return;
+    setPaused((p) => {
+      const next = !p;
+      pausedRef.current = next;
+      return next;
+    });
+    sounds.click();
+    dirtyRef.current = true;
+  }, []);
+
+  const toggleSpeed = useCallback(() => {
+    setSpeed((s) => {
+      const next = s >= 2 ? 1 : 2;
+      speedRef.current = next;
+      return next;
+    });
+    sounds.click();
+    dirtyRef.current = true;
+  }, []);
+
   const toggleMute = useCallback(() => {
     setMutedState((m) => {
       const next = !m;
+      applyMuted(next);
       setMutedPref(next);
+      if (!next) sounds.click();
       return next;
     });
   }, []);
 
-  const showToast = useCallback((message, type = 'info', dur = 2400) => {
-    clearTimeout(toastTimerRef.current);
-    setToast({ message, type, id: Date.now() });
-    toastTimerRef.current = setTimeout(() => setToast(null), dur);
+  const handleSelectTi = useCallback((ti) => {
+    selectedTiRef.current = ti;
+    setSelectedTi(ti);
+    sounds.defenseSlot();
+    dirtyRef.current = true;
   }, []);
 
-  useEffect(
-    () => () => {
-      clearTimeout(toastTimerRef.current);
-      clearTimeout(bossTimerRef.current);
-      sounds.stopAmbience();
-    },
-    []
-  );
-
-  /* ---------- ثبت رکورد در پایان نبرد ---------- */
-  const finishRun = useCallback((ev, type) => {
-    const score = Math.round(Number(ev.score) || 0);
-    const res = submitBest('defense', 'default', score);
-    setBest(res.best);
-    const s = snapRef.current;
-    setResult({
-      type,
-      score,
-      kills: ev.kills ?? s?.kills ?? 0,
-      earthHp: type === 'victory' ? (ev.earthHp ?? s?.earthHp ?? 0) : 0,
-      wave: ev.wave ?? s?.waveNumber ?? 1,
-      best: res.best,
-      isRecord: res.isRecord && score > 0,
-    });
-    if (type === 'victory') {
-      sounds.defenseVictory();
-      if (res.isRecord && score > 0) setTimeout(() => sounds.record(), 1300);
-    } else {
-      sounds.defenseDefeat();
-    }
+  const openHelp = useCallback((tab = 'guide') => {
+    sounds.click();
+    setHelpTab(tab);
+    setHelpOpen(true);
   }, []);
 
-  const handleSceneEvent = useCallback(
-    (ev) => {
-      if (!ev) return;
-      switch (ev.type) {
-        case 'select-slot':
-          if (ev.slot != null) sounds.defenseSlot();
-          break;
-        case 'wave-start':
-          sounds.defenseWave();
-          showToast(
-            ev.boss
-              ? `موج ${toFa(ev.wave)} آغاز شد — سیارک غول‌آسا در راه است!`
-              : `موج ${toFa(ev.wave)} آغاز شد — ${toFa(ev.total)} جرم در راه است`,
-            ev.boss ? 'error' : 'info',
-            2800
-          );
-          if (ev.boss) {
-            clearTimeout(bossTimerRef.current);
-            bossTimerRef.current = setTimeout(() => sounds.defenseBoss(), 600);
-          }
-          break;
-        case 'boss':
-          sounds.defenseBoss();
-          break;
-        case 'wave-cleared':
-          sounds.defenseWaveClear();
-          showToast(`موج ${toFa(ev.wave)} دفع شد! پاداش ${toFa(ev.reward)} اعتبار`, 'success', 2600);
-          break;
-        case 'earth-hit':
-          setHitTick((t) => t + 1);
-          break;
-        case 'victory':
-          finishRun(ev, 'victory');
-          break;
-        case 'defeat':
-          finishRun(ev, 'defeat');
-          break;
-        default:
-          break;
-      }
-    },
-    [showToast, finishRun]
-  );
+  actionsRef.current = {
+    togglePause,
+    toggleSpeed,
+    launch: handleLaunch,
+    startWave: handleStartWave,
+  };
 
-  const eventRef = useRef(handleSceneEvent);
-  eventRef.current = handleSceneEvent;
-
-  /* ---------- ساخت صحنهٔ سه‌بعدی ---------- */
+  /* ---------- کلیدهای میان‌بر ---------- */
   useEffect(() => {
-    if (!host) return undefined;
-    let api = null;
-    try {
-      api = createDefenseScene(host, {
-        onSnapshot: (s) => {
-          snapRef.current = s;
-          setSnap(s);
-        },
-        onEvent: (ev) => eventRef.current(ev),
-      });
-    } catch (err) {
-      if (import.meta.env.DEV) console.error(err);
-      setWebglError(true);
-      return undefined;
-    }
-    apiRef.current = api;
-    if (import.meta.env.DEV) window.__defenseApi = api;
-    setSceneApi(api);
-    setSceneReady(true);
-    return () => {
-      apiRef.current = null;
-      if (import.meta.env.DEV) delete window.__defenseApi;
-      setSceneApi(null);
-      api.dispose();
+    const onKey = (ev) => {
+      const tag = (ev.target && ev.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (ev.key === 'Escape') {
+        if (helpOpen) {
+          setHelpOpen(false);
+          return;
+        }
+        if (shopOpen) {
+          setShopOpen(false);
+          return;
+        }
+        return;
+      }
+      if (screen !== 'game' || helpOpen || shopOpen || result) return;
+      const act = actionsRef.current;
+      if (ev.code === 'Space') {
+        ev.preventDefault();
+        act.togglePause?.();
+      } else if (ev.key === '1') {
+        act.launch?.('light');
+      } else if (ev.key === '2') {
+        act.launch?.('heavy');
+      } else if (ev.key === '3') {
+        act.launch?.('tractor');
+      } else if (ev.key === 'f' || ev.key === 'F') {
+        act.toggleSpeed?.();
+      } else if (ev.key === 'Enter' && snap && snap.phase === 'briefing') {
+        act.startWave?.();
+      }
     };
-  }, [host]);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [screen, helpOpen, shopOpen, result, snap]);
 
-  // آغاز بازی وقتی صحنه آماده شد (و پوشش حالت رقابتی ساخت صحنه)
-  useEffect(() => {
-    if (phase !== 'playing' || !sceneApi) return;
-    if (snap && !snap.started) sceneApi.startGame();
-  }, [phase, sceneApi, snap]);
+  /* ---------- مقادیر مشتق برای نمایش ---------- */
+  const hint = useMemo(() => {
+    if (!snap || snap.phase !== 'active') return null;
+    const threats = snap.threats || [];
+    const sel = threats.find((t) => t.ti === snap.selectedTi) || threats[0];
+    if (!sel) return null;
+    const flags = flagsRef.current;
+    const anyDangerFrag = threats.some((t) => (t.children || []).some((f) => f.dangerous && !f.resolved));
+    if (anyDangerFrag) return 'پاره‌سنگ‌های خطرناک در راه‌اند؛ دفاع نقطه‌ای خودکار شلیک می‌کند.';
+    if (sel.resolved) return null;
+    if (sel.pHit <= 1e-6 || sel.status === 'safe') return 'دایرهٔ خطای کامل بیرون حلقهٔ خطر است؛ این تهدید امن شد.';
+    if (sel.T <= 12) return 'دیر شده! اثر هر ضربه حالا خیلی کمتر است؛ سریع‌تر اقدام کن.';
+    const th = thresholdHint(snap, sel, flags, threats);
+    if (th) return th;
+    if (flags.launched && snap.projectiles.length) return 'کاوشگر در راه است… اثرش را روی نشانگر عبور ببین.';
+    return null;
+  }, [snap]);
 
-  // توقف صحنه هنگام بازبودن راهنما یا پنجرهٔ پایان
-  useEffect(() => {
-    if (!sceneApi || !snap || !snap.started) return;
-    const shouldPause = paused || helpOpen || result != null;
-    if (snap.paused !== shouldPause) sceneApi.setPaused(shouldPause);
-  }, [sceneApi, paused, helpOpen, result, snap]);
-
-  const handleStart = useCallback(() => {
-    sounds.unlock();
-    sounds.startAmbience('defense', { volume: 0.8 });
-    sounds.defenseSlot();
-    setResult(null);
-    setPaused(false);
-    setPhase('playing');
-    if (apiRef.current) {
-      apiRef.current.setPaused(false);
-      apiRef.current.startGame();
+  const currentLevel = levelId ? getLevel(levelId) : null;
+  let nextLevel = null;
+  if (currentLevel) {
+    const idx = ALL_LEVELS.findIndex((lv) => lv.id === currentLevel.id);
+    for (let i = idx + 1; i < ALL_LEVELS.length; i++) {
+      const cand = ALL_LEVELS[i];
+      if (isDefenseLevelUnlocked(progress, cand.id)) {
+        nextLevel = cand;
+        break;
+      }
     }
-    showToast('سپر زمین فعال شد — یک سکوی مداری انتخاب کن و برج بساز', 'info', 3000);
-  }, [showToast]);
+  }
 
-  const handleRestart = useCallback(() => {
-    sounds.defenseSlot();
-    sounds.startAmbience('defense', { volume: 0.8 });
-    setResult(null);
-    setPaused(false);
-    setPhase('playing');
-    apiRef.current?.setPaused(false);
-    apiRef.current?.startGame();
-    showToast('دفاع از نو آغاز شد — چیدمان تازه‌ات را بساز', 'info', 2400);
-  }, [showToast]);
-
-  const togglePause = useCallback(() => {
-    sounds.click();
-    setPaused((p) => !p);
-  }, []);
-
-  const handleSpeed = useCallback((v) => {
-    sounds.click();
-    if (v > 1) sounds.whoosh();
-    apiRef.current?.setSpeed(v);
-  }, []);
-
-  const handleStartWave = useCallback(() => {
-    const r = apiRef.current?.startWave();
-    if (r && r.ok) {
-      setPaused(false);
-    } else if (r && !r.ok) {
-      showToast('اکنون موجی در جریان است یا همهٔ موج‌ها تمام شده‌اند', 'info', 2200);
-    }
-  }, [showToast]);
-
-  const handleBuild = useCallback(
-    (slotId, type) => {
-      const r = apiRef.current?.buildTower(slotId, type);
-      if (!r) return;
-      if (r.ok) {
-        showToast(`${TOWER_TYPES[type].fa} روی سکوی ${toFa(slotId + 1)} ساخته شد`, 'success', 1900);
-      } else if (r.reason === 'credits') {
-        sounds.errorSoft();
-        showToast('اعتبار کافی نیست؛ چند سیارک دیگر را منهدم کن', 'error', 2200);
-      } else if (r.reason === 'occupied') {
-        showToast('این سکو قبلاً برج دارد', 'info', 1800);
-      }
-    },
-    [showToast]
-  );
-
-  const handleUpgrade = useCallback(
-    (slotId) => {
-      const r = apiRef.current?.upgradeTower(slotId);
-      if (!r) return;
-      if (r.ok) {
-        showToast(`برج به سطح ${toFa(r.level)} ارتقا یافت`, 'success', 1900);
-      } else if (r.reason === 'credits') {
-        sounds.errorSoft();
-        showToast('اعتبار کافی برای ارتقا نیست', 'error', 2000);
-      } else if (r.reason === 'max') {
-        showToast('این برج در حداکثر سطح است', 'info', 1800);
-      }
-    },
-    [showToast]
-  );
-
-  const handleSell = useCallback(
-    (slotId) => {
-      const r = apiRef.current?.sellTower(slotId);
-      if (r && r.ok) {
-        showToast(`${toFa(r.refund)} اعتبار برگشت`, 'info', 1800);
-      }
-    },
-    [showToast]
-  );
-
-  const handleDeselect = useCallback(() => {
-    sounds.click();
-    apiRef.current?.selectSlot(null);
-  }, []);
-
-  const wavePreview = useMemo(() => {
-    const n = snap?.waveNumber ?? 1;
-    return waveSummary(clamp(n, 1, TOTAL_WAVES));
-  }, [snap?.waveNumber]);
-
-  const selectedSlot = snap?.selectedSlot ?? null;
-  const selectedTower = selectedSlot != null ? snap?.towers?.[selectedSlot] || null : null;
-  const waveState = snap?.waveState || 'ready';
-  const inBattle = phase === 'playing' && !!snap?.started;
-  const activeWaveNum = clamp(snap?.waveNumber ?? 1, 1, TOTAL_WAVES);
-  const hpRatio = snap ? clamp(snap.earthHp / Math.max(1, snap.earthMaxHp || EARTH_MAX_HP), 0, 1) : 1;
-  const bestValue = Math.max(best, snap?.score || 0);
-  const nextWaveHasBoss = waveState === 'ready' && waveHasGiant(activeWaveNum) && activeWaveNum <= TOTAL_WAVES;
-  const canStartWave = inBattle && waveState === 'ready' && !result;
+  const inGame = screen === 'game' && currentLevel;
+  const active = snap && snap.phase === 'active';
+  const canPause = !!active && !result;
 
   return (
     <div className="app-root lab-root defense-root">
@@ -553,393 +1497,144 @@ export default function DefenseGame({ onExit }) {
         onExit={onExit}
         actions={
           <>
-            <IconButton
-              label="بازنشانی نمای سه‌بعدی"
-              onClick={() => {
-                sounds.click();
-                apiRef.current?.resetView();
-              }}
-              className="hide-xs"
-            >
-              <RotateCcw size={16} />
-            </IconButton>
-            <IconButton
-              label={paused ? 'ادامهٔ نبرد' : 'توقف نبرد'}
-              onClick={togglePause}
-              active={paused}
-              disabled={!inBattle || waveState === 'won' || waveState === 'lost'}
-            >
-              {paused ? <Play size={17} /> : <Pause size={17} />}
-            </IconButton>
+            {inGame ? (
+              <IconButton label="انتخاب مرحله" onClick={toMenu}>
+                <LayoutGrid size={16} />
+              </IconButton>
+            ) : null}
+            {inGame ? (
+              <IconButton
+                label="بازنشانی نمای سه‌بعدی"
+                onClick={() => {
+                  sounds.click();
+                  sceneRef.current?.resetView();
+                }}
+                className="hide-xs"
+              >
+                <RotateCcw size={16} />
+              </IconButton>
+            ) : null}
+            {inGame ? (
+              <IconButton label={paused ? 'ادامهٔ ردیابی' : 'توقف'} onClick={togglePause} active={paused} disabled={!canPause}>
+                {paused ? <Play size={17} /> : <Pause size={17} />}
+              </IconButton>
+            ) : null}
+            {inGame && canPause ? (
+              <button
+                type="button"
+                className={`iconbtn defense-speedbtn ${speed >= 2 ? 'active' : ''}`}
+                onClick={toggleSpeed}
+                aria-label={speed >= 2 ? 'سرعت ۲ برابر؛ برای ۱ برابر کلیک کن' : 'سرعت ۱ برابر؛ برای ۲ برابر کلیک کن'}
+                title="سرعت شبیه‌سازی (F)"
+              >
+                {speed >= 2 ? '۲×' : '۱×'}
+              </button>
+            ) : null}
             <IconButton label={muted ? 'روشن‌کردن صدا' : 'قطع صدا'} onClick={toggleMute}>
               {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
             </IconButton>
-            <IconButton
-              label="راهنمای بازی"
-              onClick={() => {
-                sounds.click();
-                setHelpOpen(true);
-              }}
-            >
+            <IconButton label="راهنمای بازی" onClick={() => openHelp('guide')}>
               <BookOpen size={17} />
             </IconButton>
           </>
         }
-      >
-        {inBattle && snap && (
+      />
+
+      <div className="defense-shell">
+        <div className="defense-stage" ref={hostRef} aria-label="صحنهٔ سه‌بعدی سپر زمین" />
+        {webglError ? (
+          <div className="scene-fallback defense-fallback">
+            <div>
+              <h3 style={{ color: 'var(--ink)', marginBottom: 8 }}>مرورگر شما WebGL را اجرا نکرد</h3>
+              <p>برای دیدن صحنهٔ سه‌بعدی سپر زمین، سخت‌افزار گرافیکی مرورگر را فعال کنید یا با مرورگر دیگری امتحان کنید.</p>
+            </div>
+          </div>
+        ) : null}
+
+        <div className={`defense-hitflash ${hitFlash ? 'is-on' : ''}`} aria-hidden="true" />
+
+        {!inGame ? <MenuPanel progress={progress} onPick={chooseLevel} onOpenHelp={() => openHelp('guide')} /> : null}
+
+        {inGame && snap ? (
           <>
-            <StatChip tone="gold" icon={<Coins size={13} />} label="اعتبار" value={toFa(snap.credits)} />
-            <StatChip
-              tone="cyan"
-              icon={<Waves size={13} />}
-              label="موج"
-              value={`${toFa(activeWaveNum)}/${toFa(TOTAL_WAVES)}`}
-            />
-            <StatChip
-              tone={hpRatio > 0.5 ? 'ok' : hpRatio > 0.2 ? 'gold' : 'bad'}
-              icon={<Heart size={13} />}
-              label="جان زمین"
-              value={`${toFa(snap.earthHp)}/${toFa(snap.earthMaxHp || EARTH_MAX_HP)}`}
-            />
-            <StatChip tone="violet" icon={<Star size={13} />} label="امتیاز" value={toFa(snap.score)} />
-          </>
-        )}
-      </TopBar>
-
-      <div className="lab-stage">
-        <div className="lab-wrap defense-wrap">
-          <section className="lab-board defense-board" aria-label="میدان دفاع مداری زمین">
-            <div className="lab-board__bar">
-              <h2 className="lab-board__title">
-                <Shield size={18} />
-                سپر مداری زمین
-              </h2>
-              <div className="defense-bar-status">
-                <span className={`defense-state defense-state--${waveState}`}>
-                  {waveState === 'active' && <span className="defense-pulse" aria-hidden="true" />}
-                  {waveState === 'active'
-                    ? `موج ${toFa(activeWaveNum)} در جریان است`
-                    : waveState === 'won'
-                      ? 'پیروزی — زمین نجات یافت'
-                      : waveState === 'lost'
-                        ? 'شکست — زمین آسیب دید'
-                        : `آماده برای موج ${toFa(activeWaveNum)}`}
-                </span>
-                {waveState === 'active' && (
-                  <span className="defense-enemy-count">
-                    <Crosshair size={12} />
-                    دشمنان باقی‌مانده: <b>{toFa((snap?.enemiesAlive || 0) + (snap?.queueLeft || 0))}</b>
+            <div className="defense-status">
+              <div className="defense-status__left">
+                <span className="defense-pill">
+                  <Sparkles size={12} />
+                  <span className="defense-pill__label">
+                    {currentLevel.challenge ? 'چالش' : `مرحلهٔ ${toFa(currentLevel.index)}`}
+                    <span className="defense-pill__name"> • {currentLevel.name}</span>
                   </span>
-                )}
-              </div>
-            </div>
-
-            <div className="lab-canvas-wrap defense-stage">
-              <div className="defense-canvas-host scene-container" ref={setHost}>
-                {webglError && (
-                  <div className="scene-fallback">
-                    <div>
-                      <h3 style={{ color: 'var(--ink)', marginBottom: 8 }}>مرورگر شما WebGL را اجرا نکرد</h3>
-                      <p>
-                        برای دیدن صحنهٔ سه‌بعدی سپر زمین، سخت‌افزار گرافیکی مرورگر را فعال کنید یا با مرورگر
-                        دیگری امتحان کنید.
-                      </p>
-                    </div>
-                  </div>
-                )}
-                {!sceneReady && !webglError && (
-                  <div className="z-scene-loading">
-                    <div className="orbit-loader" />
-                    <span>در حال استقرار سکوهای مداری…</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="defense-overlay defense-overlay--top">
-                <span className="defense-overlay-chip">
-                  <Globe2 size={12} /> زمین: <b>{toFa(snap?.earthHp ?? EARTH_MAX_HP)}</b> از{' '}
-                  {toFa(EARTH_MAX_HP)} جان
-                </span>
-                <div className="defense-hpbar" aria-hidden="true">
-                  <span style={{ width: `${Math.round(hpRatio * 100)}%` }} />
-                </div>
-                {snap?.bossAlive && (
-                  <span className="defense-boss-chip">
-                    <ShieldAlert size={13} /> سیارک غول‌آسا در میدان!
-                  </span>
-                )}
-              </div>
-
-              {inBattle && waveState === 'ready' && !result && (
-                <div className="defense-overlay defense-overlay--hint">
-                  <Info size={13} />
-                  <span>
-                    {Object.keys(snap?.towers || {}).length === 0
-                      ? 'روی یکی از سکوهای آبی کلیک کن و اولین برجت را بساز، بعد «شروع موج» را بزن.'
-                      : 'برای ساخت یا ارتقای برج روی سکو کلیک کن؛ هر وقت آماده بودی «شروع موج» را بزن.'}
-                  </span>
-                </div>
-              )}
-
-              {paused && inBattle && !result && waveState === 'active' && (
-                <div className="defense-paused-overlay">
-                  <Pause size={22} />
-                  <b>نبرد متوقف شد</b>
-                  <span>برای ادامه دکمهٔ پخش را بزن</span>
-                </div>
-              )}
-            </div>
-
-            <div className="defense-controls">
-              <div className="defense-controls__main">
-                {canStartWave ? (
-                  <button type="button" className="lab-btn lab-btn--gold defense-wave-btn" onClick={handleStartWave}>
-                    <Play size={14} />
-                    شروع موج {toFa(activeWaveNum)}
-                  </button>
-                ) : (
-                  <button type="button" className="lab-btn defense-wave-btn" disabled>
-                    {waveState === 'active' ? (
-                      <>
-                        <Waves size={14} />
-                        موج {toFa(activeWaveNum)} در جریان است…
-                      </>
-                    ) : (
-                      <>
-                        <Trophy size={14} />
-                        {waveState === 'won' ? 'دفاع کامل شد' : waveState === 'lost' ? 'سپر شکست' : 'در انتظار'}
-                      </>
-                    )}
-                  </button>
-                )}
-                <div className="lab-seg" role="group" aria-label="سرعت بازی">
-                  {[1, 2].map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      className={`lab-seg__btn ${(snap?.speed || 1) === v ? 'is-active' : ''}`}
-                      onClick={() => handleSpeed(v)}
-                      aria-pressed={(snap?.speed || 1) === v}
-                      disabled={!inBattle || waveState === 'won' || waveState === 'lost'}
-                    >
-                      {v === 2 ? <FastForward size={12} /> : null}
-                      {v === 1 ? 'سرعت ۱×' : 'سرعت ۲×'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="defense-controls__next">
-                {waveState === 'active' ? (
-                  <span>
-                    <Crosshair size={12} /> دشمنان این موج:{' '}
-                    {wavePreview.map((g) => `${toFa(g.count)} ${g.fa}`).join('، ')}
-                  </span>
-                ) : activeWaveNum <= TOTAL_WAVES && waveState === 'ready' ? (
-                  <span className={nextWaveHasBoss ? 'has-boss' : ''}>
-                    <Swords size={12} /> موج بعدی: {waveTotalCount(activeWaveNum)} جرم —{' '}
-                    {wavePreview.map((g) => `${toFa(g.count)} ${g.fa}`).join('، ')}
-                  </span>
-                ) : (
-                  <span>
-                    <Trophy size={12} /> همهٔ ۱۲ موج را پشت سر گذاشتی.
-                  </span>
-                )}
-              </div>
-            </div>
-          </section>
-
-          <aside className="lab-side defense-side" aria-label="فرماندهی دفاع">
-            {selectedSlot != null && snap?.started && waveState !== 'won' && waveState !== 'lost' ? (
-              selectedTower ? (
-                <TowerDetails
-                  slotId={selectedSlot}
-                  tower={selectedTower}
-                  credits={snap.credits}
-                  onUpgrade={() => handleUpgrade(selectedSlot)}
-                  onSell={() => handleSell(selectedSlot)}
-                  onDeselect={handleDeselect}
-                />
-              ) : (
-                <>
-                  <div className="defense-selected defense-selected--empty">
-                    <span className="defense-selected__icon"><Crosshair size={20} /></span>
-                    <div className="defense-selected__text">
-                      <h3>سکوی خالی {toFa(selectedSlot + 1)}</h3>
-                      <span className="defense-selected__meta">یک برج برای استقرار انتخاب کن</span>
-                    </div>
-                    <button type="button" className="defense-deselect" onClick={handleDeselect} aria-label="لغو انتخاب سکو">
-                      <ChevronLeft size={15} />
-                    </button>
-                  </div>
-                  <div className="defense-buy-list">
-                    {TOWER_ORDER.map((type) => (
-                      <BuildOption
-                        key={type}
-                        type={type}
-                        credits={snap.credits}
-                        onBuild={(t) => handleBuild(selectedSlot, t)}
-                      />
-                    ))}
-                  </div>
-                  <div className="lab-note">
-                    <b>اعتبار تو:</b> {toFa(snap.credits)} — با منهدم‌کردن هر سیارک اعتبار تازه می‌گیری. برای دیدن
-                    جزئیات برج‌های ساخته‌شده روی همان سکو کلیک کن.
-                  </div>
-                </>
-              )
-            ) : (
-              <>
-                <h3>
-                  <Shield size={20} /> فرماندهی دفاع
-                </h3>
-                <p>
-                  {phase === 'start'
-                    ? 'برای شروع دفاع، دکمهٔ «شروع دفاع» را بزن؛ زمین سه‌بعدی و سکوهای مداری آماده‌اند.'
-                    : selectedSlot != null
-                      ? 'این نبرد تمام شده است؛ برای شروع دوباره «دفاع دوباره» را بزن.'
-                      : 'یک سکوی خالی روی مدار زمین را انتخاب کن تا برج بسازی، یا برج ساخته‌شده را برای ارتقا و فروش برگزین.'}
-                </p>
-
-                <div className="defense-wavecard">
-                  <div className="defense-wavecard__head">
-                    <span className="lab-kicker">
-                      <Waves size={12} /> موج {toFa(activeWaveNum)} از {toFa(TOTAL_WAVES)}
+                  {snap.waveIndex >= 0 ? (
+                    <span className="defense-pill__wave">
+                      موج {toFa(snap.waveIndex + 1)}/{toFa(snap.waveCount)}
                     </span>
-                    <span className="defense-wavecard__count">{toFa(waveTotalCount(activeWaveNum))} جرم</span>
-                  </div>
-                  <div className="defense-enemies">
-                    {wavePreview.map((g) => (
-                      <span key={g.type} className="defense-enemy" style={{ '--ec': g.color }}>
-                        <i aria-hidden="true" />
-                        {g.fa}
-                        <b>×{toFa(g.count)}</b>
-                      </span>
-                    ))}
-                  </div>
-                  {nextWaveHasBoss && (
-                    <div className="defense-boss-warning">
-                      <ShieldAlert size={13} /> در این موج سیارک غول‌آسا می‌رسد؛ برج‌هایت را ارتقا بده.
-                    </div>
-                  )}
-                  {waveState === 'ready' && activeWaveNum < TOTAL_WAVES && (
-                    <div className="defense-boss-warning defense-nextwave-note">
-                      <Info size={13} /> بین موج‌ها فرصت داری برج تازه بسازی یا چیدمانت را عوض کنی.
-                    </div>
-                  )}
+                  ) : null}
+                </span>
+                <span className="defense-pill defense-pill--budget">
+                  <Coins size={12} /> بودجه: <b>{toFa(snap.budget)}</b>
+                </span>
+              </div>
+              <div className="defense-health" title="سلامت زمین">
+                <Heart size={13} />
+                <span className="defense-health__label">سلامت زمین</span>
+                <div className="defense-health__bar" aria-hidden="true">
+                  <span style={{ width: `${Math.max(0, Math.min(100, snap.health))}%` }} className={snap.health >= 75 ? '' : snap.health > 35 ? 'is-warn' : 'is-bad'} />
                 </div>
+                <b>{toFa(snap.health)}٪</b>
+              </div>
+            </div>
 
-                <div className="lab-grid defense-summary">
-                  <div className="lab-stat gold"><span>اعتبار</span><b>{toFa(snap?.credits ?? START_CREDITS)}</b></div>
-                  <div className="lab-stat cyan"><span>برداشت امتیاز</span><b>{toFa(snap?.score ?? 0)}</b></div>
-                  <div className="lab-stat"><span>سیارک‌های منهدم‌شده</span><b>{toFa(snap?.kills ?? 0)}</b></div>
-                  <div className="lab-stat ok"><span>بهترین رکورد</span><b>{toFa(bestValue)}</b></div>
-                </div>
+            {paused && active && !result ? (
+              <div className="defense-paused" role="status">
+                <Pause size={13} /> موقتاً متوقف — برای اقدام یا ادامه، دکمهٔ پخش را بزن (Space)
+              </div>
+            ) : null}
 
-                <div>
-                  <span className="lab-kicker"><Shield size={12} /> چهار برج دفاعی</span>
-                  <div className="defense-legend">
-                    {TOWER_ORDER.map((type) => {
-                      const t = TOWER_TYPES[type];
-                      const Icon = TOWER_ICONS[type];
-                      const s = towerStats(type, 1);
-                      return (
-                        <div key={type} className="defense-legend__item" style={{ '--tc': t.color }}>
-                          <span className="defense-legend__icon"><Icon size={15} /></span>
-                          <div>
-                            <b>{t.fa} <small>{toFa(t.cost)} اعتبار</small></b>
-                            <span>{t.role}</span>
-                            <em>آسیب {toFa(Math.round(s.damage))} · برد {toFa(Math.round(s.range))} · {toFa(s.fireRate.toFixed(1))} شلیک/ث</em>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+            {hint && !result && !paused ? (
+              <div className="defense-hint" role="status">
+                <Info size={13} /> <span>{hint}</span>
+              </div>
+            ) : null}
 
-                <ul className="lab-facts">
-                  {DEFENSE_FACTS.slice(0, 3).map((f) => (
-                    <li key={f}><Star size={11} /> <span>{f}</span></li>
-                  ))}
-                </ul>
-              </>
+            {snap.phase === 'briefing' ? (
+              <BriefingPanel snap={snap} onStartWave={handleStartWave} onOpenShop={() => { sounds.infoOpen(); setShopOpen(true); }} />
+            ) : (
+              <ThreatPanel snap={snap} cardOpen={cardOpen} onToggleCard={() => setCardOpen((c) => !c)} onSelectTi={handleSelectTi} />
             )}
-          </aside>
-        </div>
+
+            <ToolDock snap={snap} onLaunch={handleLaunch} />
+          </>
+        ) : null}
+
+        <Toast toast={toast} />
       </div>
 
-      {phase === 'start' && (
-        <DefenseStartModal
-          onStart={handleStart}
-          onHelp={() => {
-            sounds.click();
-            setHelpOpen(true);
-          }}
-          onExit={onExit}
+      {helpOpen ? <HelpModal initialTab={helpTab} onClose={() => { sounds.panelClose(); setHelpOpen(false); }} /> : null}
+      {shopOpen && snap ? <ShopModal snap={snap} onBuy={handleBuy} onClose={() => { sounds.panelClose(); setShopOpen(false); }} /> : null}
+      {result && currentLevel ? (
+        <EndModal
+          result={result}
+          meta={resultMeta}
+          level={currentLevel}
+          nextLevel={result.won ? nextLevel : null}
+          onRetry={() => chooseLevel(currentLevel.id)}
+          onNext={() => nextLevel && chooseLevel(nextLevel.id)}
+          onMenu={toMenu}
+          quizOpen={quizOpen}
+          setQuizOpen={setQuizOpen}
+          onHelp={() => openHelp('science')}
         />
-      )}
-      {helpOpen && <DefenseHelpModal onClose={() => { sounds.panelClose(); setHelpOpen(false); }} />}
-      {result && (
-        <Modal label={result.type === 'victory' ? 'پایان بازی — پیروزی' : 'پایان بازی — شکست'} hideClose wide>
-          {result.type === 'victory' && <Confetti count={50} />}
-          <div className={`modal-icon ${result.type === 'victory' ? '' : 'defense-result-icon--bad'}`}>
-            {result.type === 'victory' ? <Trophy size={26} /> : <ShieldAlert size={26} />}
-          </div>
-          <h2 className="modal-title">
-            {result.type === 'victory' ? 'زمین نجات یافت!' : 'سپر شکست؛ زمین آسیب دید'}
-          </h2>
-          <p className="modal-sub">
-            {result.type === 'victory'
-              ? `هر ۱۲ موج را پشت سر گذاشتی و با ${toFa(result.earthHp)} واحد جان باقی‌مانده از زمین دفاع کردی.`
-              : `در موج ${toFa(result.wave)} سیارک‌ها از سپر گذشتند؛ چیدمان برج‌ها را عوض کن و دوباره تلاش کن.`}
-          </p>
-          <div className="defense-result-grid">
-            <div className="defense-result-stat defense-result-stat--main">
-              <span>امتیاز نهایی</span>
-              <b>{toFa(result.score)}</b>
-              {result.isRecord && (
-                <em className="defense-record">
-                  <Sparkles size={13} /> رکورد تازه!
-                </em>
-              )}
-            </div>
-            <div className="defense-result-stat">
-              <span>بهترین رکورد</span>
-              <b>{toFa(result.best)}</b>
-            </div>
-            <div className="defense-result-stat">
-              <span>سیارک‌های منهدم‌شده</span>
-              <b>{toFa(result.kills)}</b>
-            </div>
-            <div className="defense-result-stat">
-              <span>موج پایانی</span>
-              <b>{toFa(result.wave)} از {toFa(TOTAL_WAVES)}</b>
-            </div>
-            <div className="defense-result-stat">
-              <span>جان باقی‌ماندهٔ زمین</span>
-              <b>{toFa(result.earthHp)} از {toFa(EARTH_MAX_HP)}</b>
-            </div>
-          </div>
-          {result.type === 'victory' && (
-            <div className="lab-note gold defense-result-note">
-              <CheckCircle2 size={13} /> <b>دفاع کامل:</b> اگر دوست داری دشوارترش کنی، این بار با برج‌های کمتر یا بدون
-              تلهٔ گرانشی امتحان کن.
-            </div>
-          )}
-          <div className="modal-actions modal-actions--center">
-            <button type="button" className="btn btn-primary btn-lg" onClick={handleRestart}>
-              <RotateCcw size={17} />
-              دفاع دوباره
-            </button>
-            {onExit && (
-              <button type="button" className="btn btn-ghost" onClick={onExit}>
-                بازگشت به رصدخانه
-              </button>
-            )}
-          </div>
-        </Modal>
-      )}
-      {hitTick > 0 && <div key={hitTick} className="defense-hit-vignette" aria-hidden="true" />}
-      {toast && <Toast key={toast.id} toast={toast} />}
+      ) : null}
     </div>
   );
+}
+
+function thresholdHint(snap, sel, flags, threats) {
+  if (snap.level.id === 'L1' && !flags.launched) return 'روی «کوبشی سبک» بزن؛ هرچه زودتر پرتاب کنی، همان ضربه اثر بیشتری دارد.';
+  if (snap.level.id === 'L2' && !flags.launched) return 'این تودهٔ سست است: نشان «خطر شکستن» را ببین؛ چند ضربهٔ کوچک بهتر از یک ضربهٔ سنگین است.';
+  if (snap.level.id === 'L3' && !flags.launched) return 'تراکتور گرانشی را زودهنگام بفرست تا وقت کشیدن داشته باشد؛ جرم سیارک برایش فرقی نمی‌کند.';
+  if (threats.length > 1) return 'دو تهدید هم‌زمان‌اند؛ تهدید را از نوار بالا عوض کن و اولویت را با بودجه‌ات بسنج.';
+  if (flags.launched && sel.status !== 'safe' && snap.tools.every((t) => t.reason === 'budget')) return 'بودجه کافی برای ابزار بعدی نداری؛ به تهدید بعدی فکر کن.';
+  return null;
 }
