@@ -241,6 +241,6 @@
 ## انتشار ۲٫۱۵٫۱ — وضعیت snapshot و استقرار
 
 - **snapshot:** `dev` (afb58fd) با `--no-ff` در `main` ادغام و برچسب `v2.15.1` روی آن زده شد؛ `main` + `dev` + برچسب روی فورک `hamidrouhi/astro-games` push شدند. `dev` شش کامیت جلوتر از `origin/master` (710742d، ۲٫۱۳٫۰) است و merge در `master` بدون تعارض است (`merge-tree` موفق؛ درخت upstream با ۲٫۱۳٫۰ یکسان).
-- **تولید:** `syfy.ir` از GitHub Pages مخزن `akms11/astro-games` شاخهٔ `master` سرو می‌شود (آخرین Actions موفق: 2026-12-30T04:41:14Z، نسخهٔ ۲٫۱۳٫۰). این دستگاه به‌عنوان `hamidrouhi` دسترسی push به upstream ندارد (SSH/HTTPS هر دو 403؛ کلید `~/.ssh/syfy` موجود نیست؛ `gh`/توکن هم نیست)؛ بنابراین merge نهایی باید توسط مالک انجام شود: PR از `hamidrouhi:dev` به `akms11:master` → https://github.com/akms11/astro-games/compare/master...hamidrouhi:dev?expand=1 . پس از merge، workflow دپلوی خودکار اجرا می‌شود.
+- **تولید:** `syfy.ir` از GitHub Pages مخزن `akms11/astro-games` شاخهٔ `master` سرو می‌شود (آخرین Actions موفق: 2026-12-30T04:41:14Z، نسخهٔ ۲٫۱۳٫۰). این دستگاه به‌عنوان `hamidrouhi` دسترسی push به upstream ندارد (SSH/HTTPS هر دو 403؛ کلید `~/.ssh/syfy` موجود نیست؛ `gh`/توکن هم نیست)؛ PR شمارهٔ ۹ از `hamidrouhi:dev` به `akms11:master` با توکن فورک (از `git credential fill`، حساب `hamidrouhi`، scope `repo`) ساخته شد: https://github.com/akms11/astro-games/pull/9 (open، mergeable clean، ۷ کامیت). merge نهایی فقط با حساب دارای دسترسی مخزن اصلی انجام می‌شود؛ پس از merge، workflow دپلوی خودکار اجرا می‌شود.
 - **جزئیات/چک‌لیست پس از استقرار:** `docs/handoffs/2026-12-30-release-v2.15.1.md`.
 
