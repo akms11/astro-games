@@ -362,7 +362,12 @@ export function createDefenseScene(container, callbacks = {}) {
     const a = aspectOf();
     if (a >= 1.25) return 30;
     if (a >= 0.85) return 34;
-    return 43;
+    if (a >= 0.62) return 43;
+    return 46;
+  }
+  // روی گوشی‌های باریک و کوتاه (مثل ۳۶۰×۶۴۰) هدف دوربین کمی پایین‌تر می‌رود تا زمین بالای کارت بماند
+  function gameTarget() {
+    return aspectOf() < 0.62 ? [0, -1.5, 0] : DEFAULT_TARGET;
   }
   function applyFov() {
     camera.fov = aspectOf() < 0.9 ? 56 : 46;
@@ -375,7 +380,7 @@ export function createDefenseScene(container, callbacks = {}) {
     theta: DEFAULT_THETA,
     phi: DEFAULT_PHI,
     radius: defaultRadius,
-    target: DEFAULT_TARGET,
+    target: gameTarget(),
     minPhi: 0.35,
     maxPhi: 1.85,
     minRadius: 14,
@@ -384,7 +389,7 @@ export function createDefenseScene(container, callbacks = {}) {
     rotateSpeed: 0.0052,
     onChange: () => callbacks.onViewChange && callbacks.onViewChange(),
   });
-  orbit.set({ theta: DEFAULT_THETA, phi: DEFAULT_PHI, radius: defaultRadius, target: DEFAULT_TARGET, immediate: true });
+  orbit.set({ theta: DEFAULT_THETA, phi: DEFAULT_PHI, radius: defaultRadius, target: gameTarget(), immediate: true });
   let userTouched = false;
   const menuTarget = new THREE.Vector3().copy(planeU).multiplyScalar(8.2).addScaledVector(planeV, 0.4);
   const onOrbitDown = () => {
@@ -1675,8 +1680,8 @@ export function createDefenseScene(container, callbacks = {}) {
     if (inMenu && container.clientWidth >= 1000 && aspectOf() >= 1.2) {
       const k = 1 - Math.exp(-dt * 2.2);
       orbit.desired.target.lerp(menuTarget, k);
-      if (!userTouched) orbit.desired.theta += dt * 0.03;
-    } else if (!userTouched && inMenu) {
+      if (!userTouched && !reduceMotion) orbit.desired.theta += dt * 0.03;
+    } else if (!userTouched && inMenu && !reduceMotion) {
       orbit.desired.theta += dt * 0.03;
     }
     orbit.update(dt);
@@ -1736,7 +1741,7 @@ export function createDefenseScene(container, callbacks = {}) {
     composer.setSize(w, h);
     const nextBase = baseRadius();
     if (Math.abs(orbit.desired.radius - defaultRadius) < defaultRadius * 0.45) {
-      orbit.set({ radius: nextBase });
+      orbit.set({ radius: nextBase, target: gameTarget() });
     }
     defaultRadius = nextBase;
   }
@@ -1761,7 +1766,8 @@ export function createDefenseScene(container, callbacks = {}) {
     },
     resetView() {
       userTouched = false;
-      orbit.set({ theta: DEFAULT_THETA, phi: DEFAULT_PHI, radius: defaultRadius, target: DEFAULT_TARGET });
+      defaultRadius = baseRadius();
+      orbit.set({ theta: DEFAULT_THETA, phi: DEFAULT_PHI, radius: defaultRadius, target: gameTarget() });
     },
     getStats() {
       return {

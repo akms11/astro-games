@@ -2370,10 +2370,70 @@
   }
 }
 
+
+/* ---------- هدف‌های لمسی و نوار بالا در موبایل (پاس پرداخت ۲٫۱۵٫۱) ---------- */
+
+@media (max-width: 820px) {
+  .defense-root .topbar .iconbtn {
+    width: 35px;
+    height: 35px;
+  }
+  .defense-root .defense-speedbtn {
+    min-width: 36px;
+    height: 35px;
+  }
+  .defense-root .topbar__name {
+    font-size: 15px;
+  }
+  .defense-btn {
+    min-height: 42px;
+    padding: 10px 16px;
+  }
+  .defense-ghostbtn {
+    min-height: 40px;
+  }
+  .defense-card__toggle {
+    min-height: 40px;
+  }
+  .defense-modal__actions .defense-btn {
+    min-height: 42px;
+  }
+}
+
+/* ---------- فوکوس و هدف‌های لمسی (پاس پرداخت ۲٫۱۵٫۱) ---------- */
+
+.defense-tool:focus-visible,
+.defense-level:focus-visible {
+  outline: 2px solid #6cb8ff;
+  outline-offset: -2px;
+}
+.defense-btn:focus-visible,
+.defense-ghostbtn:focus-visible,
+.defense-card__toggle:focus-visible,
+.defense-strip__chip:focus-visible,
+.defense-tab:focus-visible,
+.defense-speedbtn:focus-visible {
+  outline: 2px solid #6cb8ff;
+  outline-offset: 2px;
+}
+@media (max-width: 820px) {
+  .defense-card__toggle {
+    min-height: 40px;
+    padding: 6px 11px;
+  }
+  .defense-strip__chip {
+    min-height: 40px;
+  }
+  .defense-tab {
+    min-height: 40px;
+    padding: 7px 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .defense-root *,
   .modal-card.defense-modal * {
     transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+    animation: none !important;
   }
 }

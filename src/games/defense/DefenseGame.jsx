@@ -63,7 +63,6 @@ import {
   monthsText,
   pctText,
   rText,
-  threatDisplayName,
   dvText,
 } from './defenseData.js';
 import {
@@ -681,7 +680,9 @@ function HelpModal({ onClose, initialTab = 'guide' }) {
             key={id}
             type="button"
             role="tab"
+            id={`defense-tab-${id}`}
             aria-selected={tab === id}
+            aria-controls="defense-help-panel"
             className={`defense-tab ${tab === id ? 'is-active' : ''}`}
             onClick={() => setTab(id)}
           >
@@ -690,6 +691,7 @@ function HelpModal({ onClose, initialTab = 'guide' }) {
         ))}
       </div>
 
+      <div id="defense-help-panel" role="tabpanel" aria-labelledby={`defense-tab-${tab}`}>
       {tab === 'guide' ? (
         <div className="defense-help">
           <h3>حلقهٔ بازی</h3>
@@ -822,6 +824,7 @@ function HelpModal({ onClose, initialTab = 'guide' }) {
           <p className="defense-help__credit">{COPY.credit}</p>
         </div>
       ) : null}
+      </div>
 
       <div className="defense-modal__actions">
         <button type="button" className="defense-btn defense-btn--primary" onClick={onClose}>
@@ -1343,7 +1346,7 @@ export default function DefenseGame({ onExit }) {
     const ti = selectedTiRef.current;
     const res = tool === 'tractor' ? launchTractor(sim, ti) : launchImpactor(sim, tool, ti);
     if (!res.ok) {
-      sounds.errorSoft();
+      sounds.defenseFail?.();
       showToast(REASON_FA[res.reason] || 'در حال حاضر ممکن نیست', 'error', 1800);
       return;
     }
@@ -1355,7 +1358,7 @@ export default function DefenseGame({ onExit }) {
     if (!sim) return;
     const res = buyUpgrade(sim, id);
     if (!res.ok) {
-      sounds.errorSoft();
+      sounds.defenseFail?.();
       showToast(REASON_FA[res.reason] || 'ارتقا ممکن نیست', 'error', 1800);
       return;
     }
