@@ -1357,9 +1357,9 @@ export function DefensePreview() {
   return (
     <svg className="pv-svg" viewBox="0 0 360 184" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
-        <radialGradient id="dfp-bg" cx="50%" cy="46%" r="78%">
-          <stop offset="0%" stopColor="#101c48" />
-          <stop offset="62%" stopColor="#060b20" />
+        <radialGradient id="dfp-bg" cx="50%" cy="46%" r="80%">
+          <stop offset="0%" stopColor="#0c1730" />
+          <stop offset="62%" stopColor="#060b1c" />
           <stop offset="100%" stopColor="#03050e" />
         </radialGradient>
         <radialGradient id="dfp-earth" cx="34%" cy="30%" r="78%">
@@ -1369,70 +1369,66 @@ export function DefensePreview() {
           <stop offset="100%" stopColor="#06152e" />
         </radialGradient>
         <radialGradient id="dfp-atmo" cx="50%" cy="50%" r="50%">
-          <stop offset="62%" stopColor="rgba(79,155,255,0)" />
-          <stop offset="80%" stopColor="rgba(79,155,255,.38)" />
+          <stop offset="58%" stopColor="rgba(79,155,255,0)" />
+          <stop offset="78%" stopColor="rgba(79,155,255,.34)" />
           <stop offset="100%" stopColor="rgba(79,155,255,0)" />
         </radialGradient>
         <radialGradient id="dfp-rock" cx="35%" cy="30%" r="75%">
-          <stop offset="0%" stopColor="#f4d9b4" />
-          <stop offset="55%" stopColor="#b08b62" />
-          <stop offset="100%" stopColor="#4c3520" />
+          <stop offset="0%" stopColor="#e8d6bd" />
+          <stop offset="55%" stopColor="#a58a6c" />
+          <stop offset="100%" stopColor="#3f3022" />
         </radialGradient>
       </defs>
       <rect width="360" height="184" fill="url(#dfp-bg)" />
-      {[[24, 26, 1], [62, 140, 0.8], [310, 22, 0.9], [334, 132, 0.9], [40, 82, 0.8], [322, 82, 0.7], [120, 20, 0.7], [252, 166, 0.8]].map(([x, y, r], i) => (
+      {[[36, 30, 1], [66, 150, 0.8], [326, 34, 0.9], [336, 126, 0.8], [46, 96, 0.8], [206, 24, 0.7], [250, 164, 0.8], [204, 108, 0.6], [306, 166, 0.7], [70, 66, 0.6]].map(([x, y, r], i) => (
         <circle key={i} cx={x} cy={y} r={r} fill="#e6eeff" className="pv-tw" style={{ animationDelay: `${i * 0.3}s` }} />
       ))}
-      {/* مدار سکوها */}
-      <ellipse cx="180" cy="96" rx="118" ry="50" fill="none" stroke="rgba(111,214,255,.24)" strokeWidth="1.4" strokeDasharray="3 6" />
-      <ellipse cx="180" cy="96" rx="86" ry="36" fill="none" stroke="rgba(111,214,255,.18)" strokeWidth="1" />
-      {/* سپر انرژی */}
-      <circle cx="180" cy="96" r="54" fill="none" stroke="rgba(111,214,255,.32)" strokeWidth="1.4" strokeDasharray="7 5" className="pv-pulse-slow" />
+      {/* حلقه‌های مرجع و حلقهٔ خطر دور زمین */}
+      <circle cx="128" cy="112" r="128" fill="none" stroke="rgba(108,184,255,.1)" strokeWidth="1" />
+      <circle cx="128" cy="112" r="90" fill="none" stroke="rgba(108,184,255,.14)" strokeWidth="1" />
+      <circle cx="128" cy="112" r="51" fill="none" stroke="rgba(255,107,94,.75)" strokeWidth="1.6" strokeDasharray="7 5" />
+      <circle cx="128" cy="112" r="52.5" fill="none" stroke="rgba(255,107,94,.2)" strokeWidth="4" />
+      {/* محور انحراف */}
+      <line x1="128" y1="112" x2="54" y2="70" stroke="rgba(108,184,255,.22)" strokeWidth="1" strokeDasharray="3 5" />
       {/* زمین */}
-      <circle cx="180" cy="96" r="65" fill="url(#dfp-atmo)" />
-      <circle cx="180" cy="96" r="34" fill="url(#dfp-earth)" />
-      <path d="M158 84 Q 170 74 184 82 Q 194 88 188 97 Q 176 104 164 98 Q 154 92 158 84 Z" fill="rgba(95,210,150,.72)" />
-      <path d="M194 102 Q 204 98 210 106 Q 208 118 196 120 Q 188 112 194 102 Z" fill="rgba(95,210,150,.6)" />
-      <path d="M160 100 Q 178 108 194 98 Q 206 92 212 100" fill="none" stroke="rgba(240,250,255,.42)" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="180" cy="96" r="34" fill="none" stroke="rgba(191,233,255,.5)" strokeWidth="1.1" />
-      {/* سکوها و برج‌ها */}
-      {[
-        [78, 76, '#6fd6ff'], [112, 132, '#ffd166'], [262, 64, '#a78bfa'], [286, 122, '#6fd6ff'], [190, 40, '#ff8a6b'],
-      ].map(([x, y, c], i) => (
-        <g key={i} transform={`translate(${x} ${y})`}>
-          <line x1="0" y1="0" x2={180 - x} y2={96 - y} stroke={c} strokeWidth="1.1" strokeDasharray="3 4" opacity="0.26" />
-          <circle r="7.5" fill="rgba(6,10,26,.78)" stroke={c} strokeWidth="1.3" />
-          <circle r="3.4" fill={c} className="pv-pulse" style={{ animationDelay: `${i * 0.4}s` }} />
-        </g>
-      ))}
-      {/* پرتو لیزر به سیارک */}
-      <line x1="78" y1="76" x2="128" y2="48" stroke="#6fd6ff" strokeWidth="2.2" strokeLinecap="round" opacity="0.85" />
-      <line x1="78" y1="76" x2="128" y2="48" stroke="#dff6ff" strokeWidth="0.9" strokeLinecap="round" />
-      <circle cx="128" cy="48" r="10" fill="rgba(111,214,255,.28)" className="pv-pulse" />
-      {/* سیارک‌ها و دنباله‌دار */}
+      <circle cx="128" cy="112" r="55" fill="url(#dfp-atmo)" />
+      <circle cx="128" cy="112" r="36" fill="url(#dfp-earth)" />
+      <path d="M106 100 Q 118 90 132 98 Q 142 104 136 113 Q 124 120 112 114 Q 102 108 106 100 Z" fill="rgba(95,210,150,.72)" />
+      <path d="M142 118 Q 152 114 158 122 Q 156 134 144 136 Q 136 128 142 118 Z" fill="rgba(95,210,150,.6)" />
+      <path d="M108 116 Q 126 124 142 114 Q 154 108 160 116" fill="none" stroke="rgba(240,250,255,.42)" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="128" cy="112" r="36" fill="none" stroke="rgba(191,233,255,.5)" strokeWidth="1.1" />
+      {/* سیارک و مخروط عدم قطعیت تا نشانگر عبور */}
       <g>
-        <path d="M132 42 L 152 30 L 158 46 Z" fill="rgba(255,180,120,.22)" />
-        <circle cx="128" cy="48" r="10.5" fill="url(#dfp-rock)" stroke="rgba(255,220,180,.45)" strokeWidth="1" />
-        <circle cx="125" cy="45" r="2.2" fill="rgba(60,40,24,.6)" /><circle cx="132" cy="51" r="1.6" fill="rgba(60,40,24,.5)" />
+        <line x1="270" y1="50" x2="69" y2="69" stroke="rgba(108,184,255,.55)" strokeWidth="1.2" />
+        <line x1="270" y1="50" x2="65" y2="60" stroke="rgba(255,180,84,.42)" strokeWidth="1" />
+        <line x1="270" y1="50" x2="53" y2="84" stroke="rgba(255,180,84,.42)" strokeWidth="1" />
       </g>
-      <g>
-        <path d="M300 38 L 332 26 L 326 44 Z" fill="rgba(159,230,255,.3)" />
-        <circle cx="298" cy="40" r="6.5" fill="#9fe6ff" stroke="rgba(220,246,255,.7)" strokeWidth="1" />
+      <path d="M280 31 L 298 37 L 292 53 L 276 57 L 266 45 Z" fill="url(#dfp-rock)" stroke="rgba(255,220,180,.45)" strokeWidth="1" />
+      <circle cx="280" cy="41" r="2.2" fill="rgba(60,40,24,.55)" />
+      <circle cx="288" cy="48" r="1.6" fill="rgba(60,40,24,.5)" />
+      <circle cx="280" cy="43" r="17" fill="rgba(255,180,84,.07)" />
+      {/* دایرهٔ خطا و نشانگر عبور */}
+      <circle cx="58" cy="76" r="14" fill="rgba(255,180,84,.1)" stroke="rgba(255,180,84,.85)" strokeWidth="1.3" strokeDasharray="4 3" />
+      <g stroke="#ffb454" strokeWidth="1.6" strokeLinecap="round">
+        <line x1="50" y1="76" x2="66" y2="76" />
+        <line x1="58" y1="68" x2="58" y2="84" />
       </g>
-      <g>
-        <path d="M58 146 L 86 158 L 72 164 Z" fill="rgba(255,180,120,.2)" />
-        <circle cx="60" cy="146" r="7.5" fill="url(#dfp-rock)" stroke="rgba(255,220,180,.4)" strokeWidth="1" />
-      </g>
-      <circle cx="324" cy="150" r="10" fill="url(#dfp-rock)" stroke="rgba(255,220,180,.4)" strokeWidth="1" />
-      <circle cx="324" cy="150" r="17" fill="rgba(255,140,107,.22)" className="pv-pulse-slow" />
+      <circle cx="58" cy="76" r="3.4" fill="#ffb454" />
+      <circle cx="58" cy="76" r="8" fill="none" stroke="rgba(255,180,84,.35)" strokeWidth="1" className="pv-pulse" />
+      {/* قوس پرواز کاوشگر کوبشی */}
+      <path d="M147 90 Q 208 28 268 48" fill="none" stroke="rgba(108,184,255,.6)" strokeWidth="1.5" strokeDasharray="5 4" />
+      <circle cx="212" cy="46" r="4.2" fill="#bfe9ff" />
+      <circle cx="212" cy="46" r="9" fill="rgba(108,184,255,.28)" className="pv-pulse" />
       {/* برچسب‌ها */}
       <g fontFamily="var(--font-body)" fontWeight="700">
-        <rect x="34" y="14" width="96" height="21" rx="10" fill="rgba(6,10,26,.74)" stroke="rgba(255,209,102,.45)" />
-        <text x="82" y="29" textAnchor="middle" fontSize="10" fill="#ffe2a0">موج ۴ از ۱۲</text>
-        <rect x="34" y="150" width="92" height="21" rx="10" fill="rgba(6,10,26,.74)" stroke="rgba(111,214,255,.4)" />
-        <text x="80" y="165" textAnchor="middle" fontSize="10" fill="#bfe9ff">اعتبار: ۳۲۰</text>
-        <rect x="222" y="14" width="96" height="21" rx="10" fill="rgba(6,10,26,.74)" stroke="rgba(95,227,168,.45)" />
-        <text x="270" y="29" textAnchor="middle" fontSize="10" fill="#9af0cf">جان زمین: ۱۴</text>
+        <rect x="28" y="10" width="100" height="22" rx="11" fill="rgba(6,10,26,.8)" stroke="rgba(108,184,255,.45)" />
+        <text x="78" y="25" textAnchor="middle" fontSize="10" fill="#bfe9ff">۱۲ ماه تا عبور</text>
+        <rect x="222" y="10" width="110" height="22" rx="11" fill="rgba(6,10,26,.8)" stroke="rgba(255,180,84,.5)" />
+        <text x="277" y="25" textAnchor="middle" fontSize="9.5" fill="#ffe2b8">احتمال برخورد ۶۸٪</text>
+        <rect x="28" y="152" width="98" height="22" rx="11" fill="rgba(6,10,26,.8)" stroke="rgba(255,180,84,.45)" />
+        <text x="77" y="167" textAnchor="middle" fontSize="10" fill="#ffe2b8">بودجه: ۵۶۰</text>
+        <rect x="214" y="152" width="118" height="22" rx="11" fill="rgba(6,10,26,.8)" stroke="rgba(92,224,168,.45)" />
+        <text x="273" y="167" textAnchor="middle" fontSize="9.5" fill="#a6f2d4">انحراف لازم: ۰٫۹۷ R⊕</text>
       </g>
     </svg>
   );

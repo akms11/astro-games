@@ -157,11 +157,11 @@ test('seven lab game routes (six 3D labs + defense) are registered, lazy-loaded,
   assert.ok(main.indexOf("styles/lab.css") > main.indexOf("styles/defense.css"));
 });
 
-test('metadata and version reflect 20 games and version 2.13.0', () => {
+test('metadata and version reflect 20 games and version 2.14.0', () => {
   const html = read('index.html');
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '2.13.0');
-  assert.equal(read('docs/VERSION').trim(), '2.13.0');
+  assert.equal(pkg.version, '2.14.0');
+  assert.equal(read('docs/VERSION').trim(), '2.14.0');
   assert.ok(html.includes('۲۰ بازی'));
   assert.ok(!html.includes('۱۹ بازی'));
   assert.ok(!html.includes('۱۳ بازی'));
