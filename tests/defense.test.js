@@ -865,3 +865,83 @@ test('art pass: NASA GLB assets, real Earth textures, credits, quality switch an
   const game = read('src/games/defense/DefenseGame.jsx');
   assert.ok(game.includes('hitFlash') && game.includes('defense-hitflash'), 'screen impact flash wired');
 });
+
+test('balance robustness: every reference plan still earns 3 stars when all launches are 1.2 s late', () => {
+  for (const lv of ALL_LEVELS) {
+    const shifted = REFERENCE_SOLUTIONS[lv.id].map((a) => ({ ...a, at: a.at + 1.2 }));
+    const { state, errors } = runLevel(lv, shifted);
+    assert.deepEqual(errors, [], `${lv.id} delayed actions ok`);
+    assert.equal(state.phase, 'won', `${lv.id} delayed still wins`);
+    assert.equal(state.result.stars, 3, `${lv.id} delayed still 3★`);
+    assert.equal(state.health, EARTH_MAX_HP, `${lv.id} no damage with 1.2 s delay`);
+  }
+});
+
+test('balance teaching: level 1 cannot be cleared with light impactors alone — the unlocked heavy is required', () => {
+  const lightOnly = [
+    { wave: 0, at: 0.5, tool: 'light', ti: 0 },
+    { wave: 1, at: 0.5, tool: 'light', ti: 0 },
+    { wave: 2, at: 0.5, tool: 'light', ti: 0 },
+    { wave: 2, at: 2.5, tool: 'light', ti: 0 },
+  ];
+  const { state } = runLevel(getLevel('L1'), lightOnly);
+  assert.equal(state.phase, 'lost', 'four light hits are not enough for the 70 m stony asteroid within budget');
+  assert.equal(state.health, 0);
+  const impact = state.log.filter((e) => e.kind === 'impact' && e.primary).pop();
+  assert.ok(impact && impact.diameter === 70, 'the 70 m stony body is the one that gets through');
+  assert.equal(impact.reason, 'insufficient');
+});
+
+test('balance: L2 payload tier 2 unlocks a cheaper six-light 3★ plan, while maxing payload over-fractures rubble', () => {
+  const sixLights = [0, 1, 2].flatMap((w) => [
+    { wave: w, at: 0.5, tool: 'light', ti: 0 },
+    { wave: w, at: 2.5, tool: 'light', ti: 0 },
+  ]);
+  const plan = [{ wave: 0, tool: 'buy', id: 'payload' }, ...sixLights];
+  const { state, errors } = runLevel(getLevel('L2'), plan);
+  assert.deepEqual(errors, [], 'payload plan actions are accepted');
+  assert.equal(state.phase, 'won');
+  assert.equal(state.result.stars, 3);
+  assert.ok(state.budget >= 80, 'payload upgrade saves lights and leaves more budget than the no-upgrade plan (40)');
+
+  // tier 3 payload lifts a light hit on 80 m rubble above the 8 cm/s fracture threshold → fracture on wave 1
+  const preview = createSim(getLevel('L2'));
+  assert.equal(buyUpgrade(preview, 'payload').ok, true);
+  assert.equal(buyUpgrade(preview, 'payload').ok, true);
+  startWave(preview);
+  const pv = getToolsPreview(preview, findPrimary(preview, 0));
+  assert.equal(pv.find((t) => t.tool === 'light').fractureRisk, true, 'payload tier 3 makes light hits fracture rubble');
+  const trap = createSim(getLevel('L2'));
+  assert.equal(buyUpgrade(trap, 'payload').ok, true);
+  assert.equal(buyUpgrade(trap, 'payload').ok, true);
+  const r = runWave(trap, [{ at: 0.5, tool: 'light', ti: 0 }]);
+  assert.deepEqual(r.errors, []);
+  assert.ok(trap.stats.fractures >= 1, 'the hit actually fractures the 80 m rubble pile');
+});
+
+test('audio wiring: every new defense sound and enriched ambience exists in the engine', () => {
+  const audio = read('src/engine/audio.js');
+  for (const name of [
+    'defenseLaunch',
+    'defenseKinetic',
+    'defenseFracture',
+    'defenseTractorArrive',
+    'defensePdShot',
+    'defensePdPop',
+    'defenseMeteor',
+    'defenseEarthHit',
+    'defenseLock',
+    'defenseDetect',
+    'defenseTick',
+    'defenseFail',
+    'defenseTractorOn',
+    'defenseTractorOff',
+    'shimmerEvery: 4800',
+  ]) {
+    assert.ok(audio.includes(name), `audio engine has ${name}`);
+  }
+  const game = read('src/games/defense/DefenseGame.jsx');
+  for (const call of ['sounds.defenseLaunch', 'sounds.defenseKinetic', 'sounds.defenseFracture', 'sounds.defenseEarthHit', 'sounds.defenseTractorOn', 'sounds.defenseTractorOff', 'sounds.defenseLock', 'sounds.defensePdShot', 'sounds.defensePdPop', 'sounds.defenseMeteor', 'sounds.defenseVictory', 'sounds.defenseDefeat', 'sounds.defenseFail']) {
+    assert.ok(game.includes(call), `game calls ${call}`);
+  }
+});
