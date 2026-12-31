@@ -45,3 +45,7 @@
 
 ## گره‌های باز
 - انتشار production (PR از `hamidrouhi:dev` به `akms11:master`)، ادغام در `main` و برچسب نسخه نیازمند تأیید مالک است.
+
+## ثبت انتشار
+- `dev` (`144c32f`) به فورک push شد و Pull Request شمارهٔ ۱۱ باز شد: https://github.com/akms11/astro-games/pull/11 (مالک merge و استقرار را انجام می‌دهد).
+
