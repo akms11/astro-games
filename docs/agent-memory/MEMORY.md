@@ -275,3 +275,8 @@
 - **تست/QA:** ۱۳۷ آزمون سبز؛ typecheck/build موفق؛ همهٔ بازی‌های تغییریافته در دسکتاپ/موبایل/افقی بدون خطای کنسول آزموده شدند. **نکته:** اگر در آزمون Playwright روی چند صفحه پشت‌سرهم WebGL Error دیدید، اجرای مجدد تک‌صفحه‌ای را امتحان کنید (محدودیت GPUHeadless).
 - **باز:** انتشار production (PR به `akms11:master`)، ادغام در `main` و برچسب نسخه نیازمند تأیید مالک است.
 
+## PR #11 — نسخهٔ ۲٫۱۷٫۰
+
+- شاخهٔ `feat-024-games-fixes-and-solar-defaults` در `dev` ادغام (`144c32f`) و به فورک push شد؛ Pull Request شمارهٔ ۱۱ از `hamidrouhi:dev` به `akms11:master` باز شد: https://github.com/akms11/astro-games/pull/11
+- merge نهایی و استقرار production توسط مالک (`akms11`) انجام می‌شود؛ پس از آن نتیجه و اجرای Actions ثبت شود. snapshot به `main` فورک و برچسب `v2.17.0` پس از تأیید مالک.
+
