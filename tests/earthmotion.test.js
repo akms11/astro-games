@@ -120,3 +120,15 @@ test('earth quiz questions are well-formed and cover all six motions', () => {
   assert.ok(joined.includes('کهکشان'));
   assert.ok(joined.includes('خوشه'));
 });
+
+test('earth-motion viewport is enlarged on desktop and mobile with opt-in info panel and wide-view toggle', () => {
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  const game = read('src/games/earthmotion/EarthMotionGame.jsx');
+  const css = read('src/styles/earthmotion.css');
+  assert.ok(game.includes('earth-widebtn') && game.includes('wideView'));
+  assert.ok(game.includes('earth-info-toggle') && game.includes('earth-side__body'));
+  assert.ok(css.includes('grid-template-columns: minmax(0, 2.35fr) minmax(260px, 0.62fr)'));
+  assert.ok(css.includes('height: min(50vh, 470px)'));
+  assert.ok(css.includes('height: min(47vh, 420px)'));
+  assert.ok(css.includes('.earth-root .earth-side__body') && css.includes('display: none'));
+});

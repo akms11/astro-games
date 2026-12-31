@@ -613,6 +613,44 @@ export const KUIPER_OBJECTS = BODIES.filter((b) => b.shape === 'kuiper');
 export const PLANETS = BODIES.filter((b) => b.id !== 'sun' && b.shape !== 'asteroid' && b.shape !== 'kuiper');
 
 /* ============================================================
+   قمرهای اصلی سیارات برای دکمهٔ «قمرها» در صحنهٔ کاوش
+   orbit و radius در واحد صحنه (نمایشی و فشرده برای دیده‌شدن)؛ period دورهٔ نمایشی به ثانیه
+============================================================ */
+export const PLANET_MOONS = {
+  earth: [
+    { id: 'moon', fa: 'ماه', en: 'Moon', radius: 0.13, orbit: 0.98, period: 5.2, phase: 0.6, inc: 0.09, color: '#cfd6e2' },
+  ],
+  mars: [
+    { id: 'phobos', fa: 'فوبوس', en: 'Phobos', radius: 0.045, orbit: 0.62, period: 1.9, phase: 1.2, inc: 0.05, color: '#b8a898' },
+    { id: 'deimos', fa: 'دیموس', en: 'Deimos', radius: 0.035, orbit: 0.9, period: 3.4, phase: 4.1, inc: 0.08, color: '#c4b6a6' },
+  ],
+  jupiter: [
+    { id: 'io', fa: 'آیو', en: 'Io', radius: 0.085, orbit: 1.86, period: 3.1, phase: 0.4, inc: 0.03, color: '#e8d27a' },
+    { id: 'europa', fa: 'اروپا', en: 'Europa', radius: 0.078, orbit: 2.22, period: 4.5, phase: 2.0, inc: 0.04, color: '#d9cdb4' },
+    { id: 'ganymede', fa: 'گانیمد', en: 'Ganymede', radius: 0.11, orbit: 2.62, period: 6.4, phase: 3.3, inc: 0.03, color: '#b8ac9a' },
+    { id: 'callisto', fa: 'کالیستو', en: 'Callisto', radius: 0.1, orbit: 3.05, period: 8.8, phase: 5.0, inc: 0.05, color: '#8a8275' },
+  ],
+  saturn: [
+    { id: 'enceladus', fa: 'انسلادوس', en: 'Enceladus', radius: 0.045, orbit: 3.6, period: 2.8, phase: 0.3, inc: 0.04, color: '#eef2f6' },
+    { id: 'rhea', fa: 'رئا', en: 'Rhea', radius: 0.062, orbit: 4.05, period: 3.8, phase: 1.7, inc: 0.05, color: '#d8d4ca' },
+    { id: 'titan', fa: 'تیتان', en: 'Titan', radius: 0.105, orbit: 4.75, period: 5.6, phase: 3.0, inc: 0.04, color: '#e2b978' },
+    { id: 'iapetus', fa: 'یاپتوس', en: 'Iapetus', radius: 0.06, orbit: 5.5, period: 8.2, phase: 4.6, inc: 0.09, color: '#a89c8c' },
+  ],
+  uranus: [
+    { id: 'miranda', fa: 'میراندا', en: 'Miranda', radius: 0.04, orbit: 1.55, period: 2.6, phase: 0.8, inc: 0.22, color: '#c8d0d6' },
+    { id: 'ariel', fa: 'آریل', en: 'Ariel', radius: 0.062, orbit: 1.9, period: 3.8, phase: 2.2, inc: 0.2, color: '#d2dae0' },
+    { id: 'umbriel', fa: 'آمبریل', en: 'Umbriel', radius: 0.056, orbit: 2.22, period: 4.4, phase: 3.7, inc: 0.2, color: '#8d939c' },
+    { id: 'titania', fa: 'تیتانیا', en: 'Titania', radius: 0.07, orbit: 2.6, period: 4.9, phase: 5.1, inc: 0.21, color: '#c2c6cc' },
+    { id: 'oberon', fa: 'اوبرون', en: 'Oberon', radius: 0.066, orbit: 2.98, period: 5.7, phase: 0.2, inc: 0.21, color: '#aeb2b8' },
+  ],
+  neptune: [
+    { id: 'proteus', fa: 'پروتئوس', en: 'Proteus', radius: 0.045, orbit: 1.45, period: 2.7, phase: 0.5, inc: 0.06, color: '#8f949c' },
+    { id: 'triton', fa: 'تریتون', en: 'Triton', radius: 0.095, orbit: 1.95, period: 4.6, phase: 1.9, inc: 0.28, color: '#d4d8dc', retrograde: true },
+    { id: 'nereid', fa: 'نرید', en: 'Nereid', radius: 0.035, orbit: 2.75, period: 7.6, phase: 3.6, inc: 0.3, color: '#b0b4ba' },
+  ],
+};
+
+/* ============================================================
    کمربند کویپر، ابر اورت و دنباله‌دارها
    ============================================================ */
 
@@ -1031,14 +1069,14 @@ export const SOLAR_MODES = {
 ============================================================ */
 
 export const REAL_PLANETS = [
-  { id: 'mercury', periodDays: 87.97, orbitalSpeedKms: 47.4, rotationHours: 1407.6, retrograde: false, tiltDeg: 0.03 },
-  { id: 'venus', periodDays: 224.7, orbitalSpeedKms: 35.0, rotationHours: 5832.5, retrograde: true, tiltDeg: 177.4 },
-  { id: 'earth', periodDays: 365.25, orbitalSpeedKms: 29.8, rotationHours: 23.93, retrograde: false, tiltDeg: 23.44 },
-  { id: 'mars', periodDays: 686.98, orbitalSpeedKms: 24.1, rotationHours: 24.62, retrograde: false, tiltDeg: 25.19 },
-  { id: 'jupiter', periodDays: 4332.6, orbitalSpeedKms: 13.1, rotationHours: 9.93, retrograde: false, tiltDeg: 3.13 },
-  { id: 'saturn', periodDays: 10759.2, orbitalSpeedKms: 9.7, rotationHours: 10.66, retrograde: false, tiltDeg: 26.73 },
-  { id: 'uranus', periodDays: 30688.5, orbitalSpeedKms: 6.8, rotationHours: 17.24, retrograde: true, tiltDeg: 97.77 },
-  { id: 'neptune', periodDays: 60182, orbitalSpeedKms: 5.4, rotationHours: 16.11, retrograde: false, tiltDeg: 28.32 },
+  { id: 'mercury', periodDays: 87.97, orbitalSpeedKms: 47.4, rotationHours: 1407.6, retrograde: false, tiltDeg: 0.03, eccentricity: 0.2056, perihelionDeg: 77.46, meanAnomalyDeg: 174.8, displayRadius: 0.24 },
+  { id: 'venus', periodDays: 224.7, orbitalSpeedKms: 35.0, rotationHours: 5832.5, retrograde: true, tiltDeg: 177.4, eccentricity: 0.0068, perihelionDeg: 131.56, meanAnomalyDeg: 50.4, displayRadius: 0.37 },
+  { id: 'earth', periodDays: 365.25, orbitalSpeedKms: 29.8, rotationHours: 23.93, retrograde: false, tiltDeg: 23.44, eccentricity: 0.0167, perihelionDeg: 102.94, meanAnomalyDeg: 357.5, displayRadius: 0.4 },
+  { id: 'mars', periodDays: 686.98, orbitalSpeedKms: 24.1, rotationHours: 24.62, retrograde: false, tiltDeg: 25.19, eccentricity: 0.0934, perihelionDeg: 336.06, meanAnomalyDeg: 19.4, displayRadius: 0.28 },
+  { id: 'jupiter', periodDays: 4332.6, orbitalSpeedKms: 13.1, rotationHours: 9.93, retrograde: false, tiltDeg: 3.13, eccentricity: 0.0484, perihelionDeg: 14.75, meanAnomalyDeg: 20.0, displayRadius: 1.42 },
+  { id: 'saturn', periodDays: 10759.2, orbitalSpeedKms: 9.7, rotationHours: 10.66, retrograde: false, tiltDeg: 26.73, eccentricity: 0.0539, perihelionDeg: 92.43, meanAnomalyDeg: 317.0, displayRadius: 1.18 },
+  { id: 'uranus', periodDays: 30688.5, orbitalSpeedKms: 6.8, rotationHours: 17.24, retrograde: true, tiltDeg: 97.77, eccentricity: 0.0473, perihelionDeg: 170.96, meanAnomalyDeg: 142.2, displayRadius: 0.64 },
+  { id: 'neptune', periodDays: 60182, orbitalSpeedKms: 5.4, rotationHours: 16.11, retrograde: false, tiltDeg: 28.32, eccentricity: 0.0086, perihelionDeg: 44.97, meanAnomalyDeg: 256.2, displayRadius: 0.62 },
 ];
 
 export const REAL_PLANET_BY_ID = Object.fromEntries(REAL_PLANETS.map((p) => [p.id, p]));
@@ -1048,26 +1086,27 @@ export const REAL_MODEL = {
   // جهت نمایشی حرکت منظومه در فضا (به سوی اوج خورشیدی در صورت فلکی هرکول)
   motionDir: [0.82, 0.34, -0.46],
   motionSpeed: 1.35, // واحد صحنه بر ثانیه در سرعت ۱× (نمایشی)
-  flowSpeed: 3.7, // سرعت نمایشی گذر غبار نزدیک از کنار منظومه (واحد بر ثانیه)
-  fieldSpeed: 1.8, // سرعت نمایشی گذر ستاره‌های میدان (واحد بر ثانیه)
-  earthOrbitSeconds: 9.5, // دورهٔ مداری نمایشی زمین در سرعت ۱×
-  periodExponent: 0.42, // فشرده‌سازی دوره‌های مداری برای خوانایی
-  trailSeconds: 12, // طول ردّ مارپیچ پشت سیاره‌ها (ثانیهٔ شبیه‌سازی)
+  flowSpeed: 4.2, // سرعت نمایشی گذر غبار نزدیک از کنار منظومه (واحد بر ثانیه)
+  fieldSpeed: 2.0, // سرعت نمایشی گذر ستاره‌های میدان (واحد بر ثانیه)
+  earthOrbitSeconds: 11, // دورهٔ مداری نمایشی زمین در سرعت ۱×
+  periodExponent: 0.55, // فشرده‌سازی دوره‌های مداری؛ نسبت سرعت‌ها به واقعیت نزدیک‌تر است
+  trailSeconds: 14, // طول ردّ مارپیچ پشت سیاره‌ها (ثانیهٔ شبیه‌سازی)
   wakeLength: 10, // طول دنبالهٔ نورانی پشت خورشید (نمایشی)
   earthSpinRadPerSec: 0.6,
   spinExponent: 0.35,
   sunGalacticSpeedKms: 230,
   sunLocalSpeedKms: 20,
   galacticYearMyr: 230,
+  // نیم‌محور بزرگ بیضی نمایشی (واحد صحنه) — فاصله‌ها فشرده‌اند اما ترتیب و نسبت‌ها واقعی‌تر است
   displayOrbits: {
-    mercury: 4.6,
-    venus: 6.0,
-    earth: 7.4,
-    mars: 9.0,
-    jupiter: 12.6,
-    saturn: 16.0,
-    uranus: 19.4,
-    neptune: 22.6,
+    mercury: 4.4,
+    venus: 6.1,
+    earth: 7.9,
+    mars: 9.8,
+    jupiter: 15.0,
+    saturn: 19.8,
+    uranus: 24.0,
+    neptune: 28.0,
   },
   displayInclDeg: {
     mercury: 7.0,
@@ -1093,12 +1132,16 @@ export const REAL_MODEL = {
       text: 'هر سیاره هم دور خورشید می‌گردد، هم به دور خودش می‌چرخد (شبانه‌روز) و هم همراه خورشید در فضا سفر می‌کند؛ به همین دلیل مسیر واقعی‌شان در فضا مارپیچ است نه دایره.',
     },
     {
+      title: 'مدارهای بیضوی و سرعت متغیر',
+      text: 'مدار هر سیاره بیضی است و خورشید در یکی از کانون‌های آن قرار دارد؛ هرچه سیاره به خورشید نزدیک‌تر باشد تندتر حرکت می‌کند (قانون دوم کپلر). عطارد با خروج از مرکز ۰٫۲۰۶ محسوس‌ترین بیضی و بیشترین تغییر سرعت را دارد.',
+    },
+    {
       title: 'مارپیچ‌ها را ببین',
       text: 'خط‌های رنگی پشت سر سیاره‌ها مسیر گذشتهٔ آن‌ها در فضاست: سیاره‌های نزدیک‌تر مثل عطارد حلقه‌های مارپیچ بیشتری می‌سازند و سیاره‌های دورتر کمان‌های بلندتری دارند.',
     },
     {
       title: 'این نمایش چه چیزی را ساده کرده؟',
-      text: 'اندازه‌ها، فاصله‌ها، دوره‌های مداری و سرعت حرکت خورشید برای خوانایی فشرده یا نمایشی شده‌اند؛ سرعت‌های واقعی مداری هر سیاره در کارت آن آمده است.',
+      text: 'اندازه‌ها، فاصله‌ها، دوره‌های مداری و سرعت حرکت خورشید برای خوانایی فشرده یا نمایشی شده‌اند؛ اما خروج از مرکز و کجی مدارها، جهت چرخش‌ها و ترتیب سرعت‌ها واقعی است. سرعت‌های واقعی مداری هر سیاره در کارت آن آمده است.',
     },
   ],
 };
@@ -1114,19 +1157,25 @@ export function realMotionVec() {
   return REAL_V;
 }
 
-/** شعاع مدار نمایشی یک سیاره در مدل واقعی */
+/** نیم‌محور بزرگ مدار نمایشی یک سیاره در مدل واقعی */
 export function realPlanetDisplayOrbit(id) {
   return REAL_MODEL.displayOrbits[id] ?? 0;
 }
 
-/** دورهٔ مداری نمایشی (ثانیه در سرعت ۱×) با فشرده‌سازی ملایم نسبت به دورهٔ واقعی */
+/** شعاع نمایشی سیاره در مدل واقعی (نسبت اندازه‌ها به واقعیت نزدیک‌تر است) */
+export function realPlanetDisplayRadius(id) {
+  const p = REAL_PLANET_BY_ID[id];
+  return p ? p.displayRadius : (BODY_BY_ID[id] ? BODY_BY_ID[id].radius : 0.3);
+}
+
+/** دورهٔ مداری نمایشی (ثانیه در سرعت ۱×) با فشرده‌سازی نسبت به دورهٔ واقعی */
 export function realOrbitPeriodSeconds(id) {
   const p = REAL_PLANET_BY_ID[id];
   if (!p) return 0;
   return REAL_MODEL.earthOrbitSeconds * Math.pow(p.periodDays / 365.25, REAL_MODEL.periodExponent);
 }
 
-/** سرعت زاویه‌ای مداری (رادیان بر ثانیهٔ شبیه‌سازی) */
+/** سرعت زاویه‌ای متوسط مداری (رادیان بر ثانیهٔ شبیه‌سازی) */
 export function realAngularSpeed(id) {
   const T = realOrbitPeriodSeconds(id);
   return T > 0 ? (Math.PI * 2) / T : 0;
@@ -1140,25 +1189,54 @@ export function realSpinSpeed(id) {
   return (p.retrograde ? -1 : 1) * mag;
 }
 
-/** موقعیت سیاره نسبت به خورشید در دستگاه منظومه (واحد صحنه) */
+/**
+ * موقعیت سیاره روی بیضی واقعی (خورشید در کانون) در زمان t.
+ * از معادلهٔ کپلر M = E − e·sinE استفاده می‌شود؛ در نتیجه سرعت سیاره نزدیک حضیض بیشتر است.
+ */
 export function realOrbitPosition(id, t, out = null) {
-  const b = BODY_BY_ID[id];
-  const r = realPlanetDisplayOrbit(id);
+  const p = REAL_PLANET_BY_ID[id];
+  const a = realPlanetDisplayOrbit(id);
   const o = out || { x: 0, y: 0, z: 0 };
-  if (!b || !r) {
+  if (!p || !a) {
     o.x = 0;
     o.y = 0;
     o.z = 0;
     return o;
   }
-  const ang = (b.startAngle ?? 0) + t * realAngularSpeed(id);
+  const e = p.eccentricity || 0;
+  const M = ((p.meanAnomalyDeg ?? 0) * Math.PI) / 180 + t * realAngularSpeed(id);
+  const E = solveKepler(M, e);
+  const r = a * (1 - e * Math.cos(E));
+  const nu = Math.atan2(Math.sqrt(1 - e * e) * Math.sin(E), Math.cos(E) - e);
+  const u = nu + ((p.perihelionDeg ?? 0) * Math.PI) / 180;
   const incl = ((REAL_MODEL.displayInclDeg[id] ?? 0) * Math.PI) / 180;
-  const x = Math.cos(ang) * r;
-  const s = Math.sin(ang) * r;
+  const x = Math.cos(u) * r;
+  const s = Math.sin(u) * r;
   o.x = x;
   o.y = s * Math.sin(incl);
   o.z = s * Math.cos(incl);
   return o;
+}
+
+/** مسیر کامل بیضوی نمایشی سیاره (برای رسم خط مدار) */
+export function realOrbitPath(id, segments = 180) {
+  const p = REAL_PLANET_BY_ID[id];
+  const a = realPlanetDisplayOrbit(id);
+  const out = [];
+  if (!p || !a) return out;
+  const e = p.eccentricity || 0;
+  const omega = (p.perihelionDeg * Math.PI) / 180;
+  const incl = ((REAL_MODEL.displayInclDeg[id] ?? 0) * Math.PI) / 180;
+  for (let i = 0; i <= segments; i++) {
+    const E = (i / segments) * Math.PI * 2;
+    const r = a * (1 - e * Math.cos(E));
+    const nu = Math.atan2(Math.sqrt(1 - e * e) * Math.sin(E), Math.cos(E) - e);
+    const u = nu + omega;
+    const x = Math.cos(u) * r;
+    const s = Math.sin(u) * r;
+    out.push({ x, y: s * Math.sin(incl), z: s * Math.cos(incl) });
+  }
+  return out;
 }
 
 /**

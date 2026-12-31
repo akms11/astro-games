@@ -37,7 +37,8 @@ import {
   realHelixPoint,
   realSpinSpeed,
   realMotionVec,
-  realPlanetDisplayOrbit,
+  realPlanetDisplayRadius,
+  realOrbitPath,
 } from './solarData.js';
 import { clamp } from '../../utils/math.js';
 
@@ -182,8 +183,8 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
   function overviewRadius() {
     const a = aspectOf();
     const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
-    const need = 25.5 / (tanHalf * Math.min(a, 1.65));
-    return clamp(Math.max(need, 48), 48, 175);
+    const need = 31.5 / (tanHalf * Math.min(a, 1.65));
+    return clamp(Math.max(need, 50), 50, 200);
   }
   let defaultRadius = overviewRadius();
   const orbit = new SmoothOrbit(camera, renderer.domElement, {
@@ -194,7 +195,7 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
     minPhi: 0.16,
     maxPhi: 1.53,
     minRadius: 2.6,
-    maxRadius: 180,
+    maxRadius: 200,
     damping: reduceMotion ? 40 : 5.5,
     rotateSpeed: 0.005,
     onChange: () => callbacks.onViewChange && callbacks.onViewChange(),
@@ -474,6 +475,7 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
     if (!b) return;
     const group = new THREE.Group();
     scene.add(group);
+    const radius = realPlanetDisplayRadius(rp.id);
     let mesh;
     let planetMat = null;
 
@@ -487,7 +489,7 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
         nightBoost: 1.5,
         normalScale: 0.8,
       });
-      mesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius, highQ ? 96 : 64, highQ ? 64 : 44), planetMat);
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, highQ ? 96 : 64, highQ ? 64 : 44), planetMat);
       earthMat = planetMat;
     } else {
       const rocky = ROCKY.includes(rp.id);
@@ -499,17 +501,17 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
         metalness: 0,
         envMapIntensity: 0.07,
       });
-      mesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius, highQ ? 72 : 48, highQ ? 48 : 32), planetMat);
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, highQ ? 72 : 48, highQ ? 48 : 32), planetMat);
     }
     group.add(mesh);
 
     if (rp.id === 'earth') {
       cloudMat = createCloudMaterial(earthMaps.clouds, [0, 0, 1], 0.86);
-      const cm = new THREE.Mesh(new THREE.SphereGeometry(b.radius * 1.012, 72, 48), cloudMat);
+      const cm = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.012, 72, 48), cloudMat);
       group.add(cm);
       earthCloud = { mesh: cm, mat: cloudMat };
       const atmoMat = createAtmosphereMaterial(0x4b9bff, 2.7, 1.2);
-      const am = new THREE.Mesh(new THREE.SphereGeometry(b.radius * 1.06, 64, 44), atmoMat);
+      const am = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.06, 64, 44), atmoMat);
       group.add(am);
       earthAtmo = { mesh: am, mat: atmoMat };
     }
@@ -537,7 +539,7 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
         tex.needsUpdate = true;
         ringMat = new THREE.MeshBasicMaterial({ map: tex, color: 0x9fd8e6, transparent: true, opacity: b.ring.opacity, side: THREE.DoubleSide, depthWrite: false });
       }
-      const ringMesh = new THREE.Mesh(radialRingGeometry(b.radius * b.ring.inner, b.radius * b.ring.outer, 128), ringMat);
+      const ringMesh = new THREE.Mesh(radialRingGeometry(radius * b.ring.inner, radius * b.ring.outer, 128), ringMat);
       mesh.add(ringMesh);
     }
 
@@ -546,21 +548,15 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
 
     // کرهٔ نامرئی برای کلیک/لمس راحت‌تر
     const hit = new THREE.Mesh(
-      new THREE.SphereGeometry(Math.max(0.95, b.radius * 1.9), 12, 10),
+      new THREE.SphereGeometry(Math.max(0.82, radius * 1.9), 12, 10),
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
     );
     hit.userData.bodyId = rp.id;
     scene.add(hit);
     hitMeshes.push(hit);
 
-    // مدار بسته دور خورشید (صفحهٔ مایل واقعی)
-    const r = realPlanetDisplayOrbit(rp.id);
-    const incl = ((REAL_MODEL.displayInclDeg[rp.id] ?? 0) * Math.PI) / 180;
-    const pts = [];
-    for (let i = 0; i <= 160; i++) {
-      const a = (i / 160) * TAU;
-      pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r * Math.sin(incl), Math.sin(a) * r * Math.cos(incl)));
-    }
+    // مدار بیضوی واقعی دور خورشید (خورشید در کانون؛ صفحهٔ مایل واقعی)
+    const pts = realOrbitPath(rp.id, 200).map((q) => new THREE.Vector3(q.x, q.y, q.z));
     const orbitMat = new THREE.LineBasicMaterial({ color: new THREE.Color(b.color), transparent: true, opacity: 0.17, depthWrite: false });
     const orbitLine = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), orbitMat);
     scene.add(orbitLine);
@@ -573,6 +569,7 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
       mesh,
       hit,
       orbitLine,
+      displayRadius: radius,
       pos: new THREE.Vector3(),
       rgb: new THREE.Color(b.color),
       spin: realSpinSpeed(rp.id),
@@ -645,7 +642,7 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
         cy[k] = p.y;
         cz[k] = p.z;
       }
-      const br = bodies[id].data.radius;
+      const br = bodies[id].displayRadius || bodies[id].data.radius;
       const c = tr.baseColor;
       for (let k = 0; k <= n; k++) {
         const k0 = Math.max(0, k - 1);
@@ -787,8 +784,9 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
   function focusRadiusFor(b) {
     if (!b) return overviewRadius();
     if (b.id === 'sun') return 13.5;
-    const ext = b.ring ? b.ring.outer * b.radius : b.radius;
-    return Math.max(4.4, ext * 3.1 + 1.5);
+    const dr = b.displayRadius || b.radius;
+    const ext = b.ring ? b.ring.outer * dr : dr;
+    return Math.max(3.9, ext * 3.3 + 1.5);
   }
 
 

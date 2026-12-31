@@ -210,12 +210,23 @@ export function createStarLifeScene(container, callbacks = {}) {
   const nebula = createNebula({ textures: { halo: haloTex }, radius: 120, seed: 69 });
   sky.add(nebula);
 
-  /* ---------- ریشهٔ مرحلهٔ جاری ---------- */
-  const stageRoot = new THREE.Group();
-  scene.add(stageRoot);
+  /* ---------- ریشهٔ مرحلهٔ جاری و گذار نرم میان مراحل ---------- */
+  const stageRootWrap = new THREE.Group();
+  scene.add(stageRootWrap);
   let stageUpdate = null;
   let currentStage = null;
   let activeFlare = null;
+  let activeStage = null; // { group, update, kind, stage }
+  let outgoing = null; // { group, update, kind }
+  let trans = null; // { age, dur, fadeOut, fadeIn, spec }
+  const transFxMat = new THREE.SpriteMaterial({ map: haloTex, color: 0xfff0d0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const transFx = new THREE.Sprite(transFxMat);
+  transFx.visible = false;
+  scene.add(transFx);
+  const transFx2Mat = new THREE.SpriteMaterial({ map: glowTex, color: 0xffe0a8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const transFx2 = new THREE.Sprite(transFx2Mat);
+  transFx2.visible = false;
+  scene.add(transFx2);
   const localTextures = [];
   const localMaterials = [];
 
@@ -232,23 +243,103 @@ export function createStarLifeScene(container, callbacks = {}) {
     activeFlare = { flare, strength };
   }
 
+  /** آزادسازی گروه یک مرحله بدون دست‌زدن به بافت‌های مشترک (بافت‌ها در پایان صحنه آزاد می‌شوند) */
+  function disposeStageGroup(group) {
+    if (!group) return;
+    group.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      mats.forEach((m) => { if (m && m.dispose) m.dispose(); });
+    });
+    if (group.parent) group.parent.remove(group);
+  }
+
   function clearStage() {
-    while (stageRoot.children.length) {
-      const c = stageRoot.children[0];
-      stageRoot.remove(c);
-      disposeObjectTree(c);
+    if (outgoing) {
+      disposeStageGroup(outgoing.group);
+      outgoing = null;
     }
-    while (localTextures.length) {
-      const t = localTextures.pop();
-      if (t && t.dispose) t.dispose();
+    if (activeStage) {
+      disposeStageGroup(activeStage.group);
+      activeStage = null;
     }
-    while (localMaterials.length) {
-      const m = localMaterials.pop();
-      if (m && m.dispose) m.dispose();
+    while (stageRootWrap.children.length) {
+      const c = stageRootWrap.children[0];
+      stageRootWrap.remove(c);
+      disposeStageGroup(c);
     }
     removeFlare();
     stageUpdate = null;
+    trans = null;
+    transFx.visible = false;
+    transFx2.visible = false;
+    transFxMat.opacity = 0;
+    transFx2Mat.opacity = 0;
   }
+
+  /** ثبت شفافیت اولیهٔ متریال‌ها برای محوشدن/ظاهرشدن نرم در گذار */
+  function collectFade(group) {
+    const list = [];
+    const seen = new Set();
+    group.traverse((o) => {
+      const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      mats.forEach((m) => {
+        if (!m || m.isShaderMaterial || seen.has(m)) return;
+        seen.add(m);
+        const base = m.opacity;
+        const wasTransparent = m.transparent;
+        m.transparent = true;
+        m.needsUpdate = true;
+        list.push({ m, base, wasTransparent });
+      });
+    });
+    return list;
+  }
+  function applyFade(list, k) {
+    for (const it of list) it.m.opacity = it.base * k;
+  }
+  function restoreFade(list) {
+    for (const it of list) {
+      it.m.opacity = it.base;
+      if (!it.wasTransparent) {
+        it.m.transparent = false;
+        it.m.needsUpdate = true;
+      }
+    }
+  }
+
+  /** مشخصات گذار میان دو مرحله: مقیاس پایانی مرحلهٔ قبلی، مقیاس شروع مرحلهٔ جدید و شدت flash */
+  function transitionSpec(fromKind, toKind) {
+    const base = { dur: 1.7, outScale: 0.55, inScale: 0.55, flash: 0.7, color: 0xffe4b8, glow: 5.0 };
+    if (toKind === 'supernova') return { dur: 2.3, outScale: 0.12, inScale: 0.22, flash: 2.0, color: 0xfff0c8, glow: 7.5 };
+    if (fromKind === 'nebula' && toKind === 'protostar') return { dur: 2.4, outScale: 0.3, inScale: 0.35, flash: 0.8, color: 0xffcf9a, glow: 5.0 };
+    if (fromKind === 'protostar' && toKind === 'main') return { dur: 2.2, outScale: 0.5, inScale: 0.4, flash: 1.1, color: 0xffe6b0, glow: 5.5 };
+    if (fromKind === 'main' && (toKind === 'giant' || toKind === 'supergiant')) return { dur: 2.5, outScale: 0.5, inScale: 0.4, flash: 0.9, color: 0xffb070, glow: 6.0 };
+    if ((fromKind === 'giant' || fromKind === 'supergiant') && toKind === 'planetary') return { dur: 2.7, outScale: 1.85, inScale: 0.45, flash: 0.85, color: 0xffb8e0, glow: 6.5 };
+    if (fromKind === 'planetary' && (toKind === 'white-dwarf' || toKind === 'black-dwarf')) return { dur: 2.5, outScale: 1.5, inScale: 1.7, flash: 0.95, color: 0xcfe8ff, glow: 4.5 };
+    if (fromKind === 'planetary' && (toKind === 'main' || toKind === 'giant' || toKind === 'supergiant')) return { dur: 2.2, outScale: 1.5, inScale: 0.6, flash: 0.75, color: 0xbfe4ff, glow: 5.0 };
+    if (fromKind === 'supernova' && (toKind === 'neutron' || toKind === 'blackhole')) return { dur: 2.4, outScale: 1.7, inScale: 0.25, flash: 0.95, color: 0xbfe4ff, glow: 5.5 };
+    if (fromKind === 'main' && (toKind === 'white-dwarf' || toKind === 'black-dwarf')) return { dur: 2.1, outScale: 0.5, inScale: 0.5, flash: 0.9, color: 0xcfe8ff, glow: 4.5 };
+    return base;
+  }
+
+  function startTransition(prev, next) {
+    const spec = transitionSpec(prev.kind, next.kind);
+    const fadeOut = collectFade(prev.group);
+    const fadeIn = collectFade(next.group);
+    applyFade(fadeIn, 0);
+    next.group.scale.setScalar(spec.inScale);
+    outgoing = { group: prev.group, update: prev.update, kind: prev.kind };
+    activeStage = next;
+    trans = { age: 0, dur: spec.dur, fadeOut, fadeIn, spec };
+    transFxMat.color.set(spec.color);
+    transFx2Mat.color.set(spec.color);
+    transFxMat.opacity = 0;
+    transFx2Mat.opacity = 0;
+    transFx.visible = true;
+    transFx2.visible = true;
+  }
+
   function trackTex(t) {
     localTextures.push(t);
     return t;
@@ -284,10 +375,10 @@ export function createStarLifeScene(container, callbacks = {}) {
   const ringNebTexB = makeNebulaTexture({ size: 320, seed: 31, palette: ['#9fd8ff', '#ffb46a', '#ff8fc8'], density: 0.58, ring: true });
   [nebulaTexA, nebulaTexB, ringNebTexA, ringNebTexB].forEach((t) => localTextures.push(t));
 
-  function buildStage(stage, mass, trackId) {
-    clearStage();
-    currentStage = stage;
+  function buildStageGroup(stage, mass, trackId) {
     const kind = stage.visual;
+    const stageRoot = new THREE.Group();
+    stageRootWrap.add(stageRoot);
 
     if (kind === 'nebula') {
       // ابرهای مولکولی با بافت‌های سحابی رشته‌ای و ستارگان جوان
@@ -741,6 +832,9 @@ export function createStarLifeScene(container, callbacks = {}) {
     label.position.set(0, kind === 'giant' || kind === 'supergiant' ? 4.2 : kind === 'supernova' ? 4.4 : 3.5, 0);
     stageRoot.add(label);
     void trackId;
+    const update = stageUpdate;
+    stageUpdate = null;
+    return { group: stageRoot, update, kind, stage };
   }
 
   /* ---------- حلقهٔ انیمیشن ---------- */
@@ -757,8 +851,44 @@ export function createStarLifeScene(container, callbacks = {}) {
     field.material.uniforms.uTime.value = tAcc;
     milky.material.uniforms.uTime.value = tAcc;
     if (fxPass) fxPass.uniforms.uTime.value = tAcc;
-    if (stageUpdate) stageUpdate(tAcc, dt);
-    stageRoot.rotation.y = Math.sin(tAcc * 0.07) * 0.1;
+    if (activeStage && activeStage.update) activeStage.update(tAcc, dt);
+    if (outgoing && outgoing.update) outgoing.update(tAcc, dt);
+    if (trans) {
+      trans.age += dt;
+      const p = Math.min(1, trans.age / trans.dur);
+      const eIn = 1 - Math.pow(1 - Math.min(1, p / 0.62), 3);
+      const eOut = Math.min(1, p / 0.72);
+      const spec = trans.spec;
+      // مرحلهٔ قبلی به‌آرامی جمع/باز می‌شود و محو می‌گردد و مرحلهٔ تازه از دل آن بیرون می‌آید
+      if (outgoing) outgoing.group.scale.setScalar(1 + (spec.outScale - 1) * (eOut * eOut * (3 - 2 * eOut)));
+      // مرحلهٔ قبلی سریع‌تر محو می‌شود و مرحلهٔ تازه کمی بعدتر ظاهر می‌شود تا برچسب‌ها هم‌زمان روی هم نیفتند
+      applyFade(trans.fadeOut, Math.max(0, 1 - Math.min(1, p / 0.4)));
+      if (activeStage) activeStage.group.scale.setScalar(spec.inScale + (1 - spec.inScale) * eIn);
+      applyFade(trans.fadeIn, Math.min(1, Math.max(0, (p - 0.16) / 0.52)));
+      // هاله و فلاش گذار
+      const fk = Math.sin(Math.min(1, p * 1.1) * Math.PI);
+      transFxMat.opacity = fk * 0.5 * spec.flash;
+      transFx2Mat.opacity = fk * 0.78 * spec.flash;
+      const sc = 0.9 + p * spec.glow * 1.9;
+      transFx.scale.set(sc * 1.45, sc, 1);
+      transFx2.scale.setScalar(sc * 0.55);
+      transFxMat.rotation += dt * 0.32;
+      transFx2Mat.rotation -= dt * 0.46;
+      if (p >= 1) {
+        if (outgoing) {
+          disposeStageGroup(outgoing.group);
+          outgoing = null;
+        }
+        restoreFade(trans.fadeIn);
+        if (activeStage) activeStage.group.scale.setScalar(1);
+        trans = null;
+        transFx.visible = false;
+        transFx2.visible = false;
+        transFxMat.opacity = 0;
+        transFx2Mat.opacity = 0;
+      }
+    }
+    stageRootWrap.rotation.y = Math.sin(tAcc * 0.07) * 0.1;
     skybox.rotation.y += dt * 0.002;
     orbit.update(dt);
     if (activeFlare) {
@@ -788,7 +918,29 @@ export function createStarLifeScene(container, callbacks = {}) {
   return {
     setStage(stage, mass = 1, trackId = 'solar') {
       if (!stage) return;
-      buildStage(stage, mass, trackId);
+      if (outgoing) {
+        disposeStageGroup(outgoing.group);
+        outgoing = null;
+      }
+      // اگر گذاری در جریان بود، مرحلهٔ جاری را نهایی کن
+      if (trans) {
+        if (activeStage) {
+          restoreFade(trans.fadeIn);
+          activeStage.group.scale.setScalar(1);
+        }
+        trans = null;
+        transFx.visible = false;
+        transFx2.visible = false;
+      }
+      const prev = activeStage;
+      const next = buildStageGroup(stage, mass, trackId);
+      currentStage = stage;
+      if (!prev || (prev.stage && prev.stage.id === stage.id)) {
+        if (prev) disposeStageGroup(prev.group);
+        activeStage = next;
+        return;
+      }
+      startTransition(prev, next);
     },
     resetView() {
       orbit.set({ theta: 0.5, phi: 1.08, radius: fitRadius(), target: [0, 0.4, 0] });

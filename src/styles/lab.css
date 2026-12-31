@@ -842,3 +842,37 @@
   background: linear-gradient(165deg, rgba(9, 15, 38, 0.74), rgba(4, 7, 20, 0.66));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 14px rgba(0, 0, 0, 0.25);
 }
+
+/* ---------- ۲٫۱۷٫۰: همهٔ اجرام کارگاه بدون اسکرول پنهان دیده شوند و لمس راحت‌تری داشته باشند ---------- */
+@media (max-width: 920px) {
+  .workshop-root .workshop-shelf {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 5px;
+    padding: 6px 8px;
+  }
+  .workshop-root .workshop-body {
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+  .workshop-root .workshop-body__orb {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .workshop-root .workshop-shelf {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 4px;
+    padding: 4px 7px;
+  }
+  .workshop-root .workshop-body {
+    min-height: 30px;
+    padding: 2px 7px;
+    font-size: 10px;
+  }
+}

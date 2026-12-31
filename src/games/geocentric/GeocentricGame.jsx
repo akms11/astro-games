@@ -125,9 +125,9 @@ function GeoHelpModal({ onClose }) {
             <li><span><strong>فلک حامل:</strong> دایرهٔ بزرگ دور زمین؛ مرکز فلک تدویر روی آن می‌چرخد (نقطهٔ طلایی).</span></li>
             <li><span><strong>فلک تدویر:</strong> دایرهٔ کوچک‌تر دور نقطهٔ طلایی که سیاره روی آن می‌چرخد.</span></li>
             <li><span><strong>مسیر درخشان:</strong> مسیری که سیارهٔ انتخاب‌شده در یک دور کامل می‌پیماید؛ خط کم‌رنگ کل مسیر و خط درخشان بخش پیموده‌شده است.</span></li>
-            <li><span><strong>نمایش مدارها:</strong> با چیپ «همهٔ مدارها» پنج سیارهٔ کلاسیک و خورشید با فلک‌هایشان هم‌زمان دور زمین دیده می‌شوند؛ با انتخاب هر سیاره فقط مدار، فلک تدویر و مسیر همان سیاره نمایش داده می‌شود تا حلقه‌های رجعتش را راحت‌تر دنبال کنی.</span></li>
-            <li><span><strong>مدار خورشید:</strong> خورشید هم مثل بقیه در نوار بالا چیپ جدا دارد؛ با زدن آن فقط فلک حاملِ سادهٔ خورشید (بدون تدویر) نمایش داده می‌شود. خورشید در مدل زمین‌مرکزی فلک تدویر ندارد و روی دایره‌ای دور زمین می‌گردد.</span></li>
-            <li><span><strong>انتخاب سیاره:</strong> با انتخاب هر سیاره یا خورشید (از چیپ‌ها یا کلیک روی نامش در صحنه) فقط مدار، فلک و مسیر همان جسم نمایش داده می‌شود و مدار خورشید و بقیهٔ سیارات پنهان می‌مانند؛ برای دیدن همهٔ مدارها دوباره «همهٔ مدارها» را بزن. صحنه را بچرخان تا عمق لایه‌ها را ببینی.</span></li>
+            <li><span><strong>نمایش مدارها:</strong> با چیپ «همهٔ مدارها» پنج سیارهٔ کلاسیک با فلک‌هایشان هم‌زمان دور زمین دیده می‌شوند؛ با انتخاب هر سیاره فقط مدار، فلک تدویر و مسیر همان سیاره نمایش داده می‌شود تا حلقه‌های رجعتش را راحت‌تر دنبال کنی.</span></li>
+            <li><span><strong>خورشید:</strong> خورشید همیشه به‌عنوان جسم مرکزی صحنه دیده می‌شود، اما مدار و فلک آن در هیچ حالتی رسم نمی‌شود؛ با زدن روی برچسبش می‌توانی اطلاعاتش را ببینی.</span></li>
+            <li><span><strong>انتخاب سیاره:</strong> با انتخاب هر سیاره (از چیپ‌ها یا کلیک روی نامش در صحنه) فقط مدار، فلک و مسیر همان سیاره نمایش داده می‌شود و بقیه پنهان می‌مانند؛ برای دیدن مدار همهٔ سیارات دوباره «همهٔ مدارها» را بزن. صحنه را بچرخان تا عمق لایه‌ها را ببینی.</span></li>
           </ul>
         </div>
         <div>
@@ -236,8 +236,8 @@ export default function GeocentricGame({ onExit }) {
 
   const [phase, setPhase] = useState('start'); // start | playing
   const [mode, setMode] = useState('model'); // model | rotation
-  const [planetId, setPlanetId] = useState('mars');
-  const [orbitFocus, setOrbitFocus] = useState('all'); // all | planet id
+  const [planetId, setPlanetId] = useState('mercury');
+  const [orbitFocus, setOrbitFocus] = useState('mercury'); // all | planet id (پیش‌فرض: عطارد)
   const [rotationPlanetId, setRotationPlanetId] = useState('earth');
   const [running, setRunning] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -356,9 +356,9 @@ export default function GeocentricGame({ onExit }) {
 
   const handlePlanet = useCallback(
     (id, opts = {}) => {
-      // انتخاب هر سیاره (یا خورشید) همیشه فقط مدار همان جسم را نشان می‌دهد؛
-      // در این حالت مدار خورشید و بقیهٔ سیارات پنهان می‌مانند. «همهٔ مدارها» همه را برمی‌گرداند.
-      const nextFocus = id;
+      // انتخاب هر سیاره فقط مدار همان سیاره را نشان می‌دهد؛ خورشید فقط به‌عنوان جسم قابل انتخاب است
+      // و مدار ندارد. «همهٔ مدارها» مدار همهٔ سیارات (بدون خورشید) را برمی‌گرداند.
+      const nextFocus = id === 'sun' ? orbitFocus : id;
       const focusChanged = nextFocus !== orbitFocus;
       const planetChanged = id !== planetId;
       if (!focusChanged && !planetChanged) return;
@@ -681,13 +681,13 @@ export default function GeocentricGame({ onExit }) {
                     className={`geo-planet geo-planet--all ${orbitFocus === 'all' ? 'active' : ''}`}
                     aria-pressed={orbitFocus === 'all'}
                     onClick={handleOrbitAll}
-                    title="نمایش هم‌زمان مدار همهٔ سیارات و خورشید"
+                    title="نمایش هم‌زمان مدار همهٔ سیارات"
                   >
                     <Layers size={12} />
                     همهٔ مدارها
                   </button>
                   <span className="geo-planets__sep" aria-hidden="true" />
-                  {GEO_BODIES.map((p) => (
+                  {GEO_BODIES.filter((p) => !p.isSun).map((p) => (
                     <button
                       key={p.id}
                       type="button"

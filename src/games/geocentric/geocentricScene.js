@@ -246,10 +246,12 @@ export function createGeocentricScene(container, callbacks = {}) {
     const R = p.deferentR * MODEL_SCALE;
     const er = p.epicycleR * MODEL_SCALE;
 
+    const orbitParts = [];
     // فلک حامل (دایرهٔ بزرگ)
     const deferentMat = new THREE.LineBasicMaterial({ color: new THREE.Color(p.color), transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending });
     const deferent = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(circlePointsXZ(R, 0, 144)), deferentMat);
     sys.add(deferent);
+    orbitParts.push(deferent);
 
     // حلقهٔ کم‌نور بیرونی برای عمق
     const deferentHalo = new THREE.LineLoop(
@@ -277,6 +279,7 @@ export function createGeocentricScene(container, callbacks = {}) {
     }
     epiGroup.visible = hasEpicycle;
     sys.add(epiGroup);
+    orbitParts.push(deferentHalo, epiCenter, epiGroup);
 
     // مسیر کامل (کم‌رنگ) و مسیر پیموده‌شده (درخشان برای سیارهٔ انتخاب‌شده)
     const trace = tracePoints(p, 360);
@@ -289,6 +292,7 @@ export function createGeocentricScene(container, callbacks = {}) {
     const brightLine = new THREE.Line(brightGeo, brightMat);
     brightLine.frustumCulled = false;
     sys.add(brightLine);
+    orbitParts.push(fullLine, brightLine);
 
     // سیاره (خورشید با شیدر درخشان خودش)
     const planetR = PLANET_MODEL_R[p.id] || 0.2;
@@ -355,6 +359,7 @@ export function createGeocentricScene(container, callbacks = {}) {
       glowMat,
       glow,
       isSun: !!p.isSun,
+      orbitParts,
       sightGeo,
       sightMat,
       sightLine,
@@ -535,8 +540,8 @@ export function createGeocentricScene(container, callbacks = {}) {
   /* ---------- وضعیت ---------- */
   const state = {
     mode: 'model', // model | rotation
-    selectedPlanet: 'mars',
-    orbitFocus: 'all', // all | planet id → فقط مدار همان سیاره
+    selectedPlanet: 'mercury',
+    orbitFocus: 'mercury', // all | planet id → فقط مدار همان سیاره (پیش‌فرض: عطارد)
     selectedRotation: 'earth',
     phaseT: 0,
     spinT: 0,
@@ -552,6 +557,13 @@ export function createGeocentricScene(container, callbacks = {}) {
   function applyOrbitFocus() {
     GEO_BODIES.forEach((p) => {
       const s = systems[p.id];
+      if (p.isSun) {
+        // خورشید همیشه به‌عنوان جسم مرکزی دیده می‌شود، اما مدار/فلک و خط دید آن هرگز رسم نمی‌شود
+        s.sys.visible = true;
+        s.sightLine.visible = false;
+        s.orbitParts.forEach((o) => { o.visible = false; });
+        return;
+      }
       const vis = orbitVisible(state.orbitFocus, p.id);
       s.sys.visible = vis;
       s.sightLine.visible = vis;
