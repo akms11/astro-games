@@ -4,6 +4,7 @@ import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { canvasTexture, getGlowCanvas, getSoftParticleCanvas } from './textures';
 import type { QualityProfile } from './quality';
 
@@ -43,6 +44,66 @@ export function createPlasmaSystem(scene: Scene, quality: QualityProfile): Parti
   ps.preWarmCycles = 0;
   let started = false;
 
+  return {
+    system: ps,
+    start() {
+      if (started) return;
+      started = true;
+      ps.start();
+    },
+    stop() {
+      started = false;
+      ps.stop();
+    },
+    dispose() {
+      try {
+        ps.stop();
+        ps.dispose();
+      } catch {
+        /* بی‌صدا */
+      }
+      try {
+        tex.dispose();
+      } catch {
+        /* بی‌صدا */
+      }
+    },
+  };
+}
+
+/** فواره‌های پلاسما از یک ناحیهٔ فعال روی لبهٔ خورشید (شراره/زبانه) */
+export function createSunEjectaSystem(scene: Scene, quality: QualityProfile, emitter: AbstractMesh, dir: Vector3): ParticleHandle {
+  const cap = quality.tier === 'low' ? 70 : quality.tier === 'mid' ? 120 : 180;
+  const ps = new ParticleSystem('sun-ejecta', cap, scene);
+  const tex = canvasTexture(scene, 'sun-ejecta-tex', getGlowCanvas(), { hasAlpha: true, wrap: false });
+  ps.particleTexture = tex;
+  ps.emitter = emitter;
+  ps.minEmitBox = new Vector3(-0.06, -0.06, -0.06);
+  ps.maxEmitBox = new Vector3(0.06, 0.06, 0.06);
+  ps.color1 = new Color4(1, 0.9, 0.62, 0.95);
+  ps.color2 = new Color4(1, 0.46, 0.14, 0.82);
+  ps.colorDead = new Color4(0.6, 0.1, 0.02, 0);
+  ps.minSize = 0.05;
+  ps.maxSize = 0.17;
+  ps.minLifeTime = 0.9;
+  ps.maxLifeTime = 2.3;
+  ps.emitRate = quality.tier === 'low' ? 16 : quality.tier === 'mid' ? 28 : 42;
+  ps.blendMode = ParticleSystem.BLENDMODE_ADD;
+  ps.gravity = new Vector3(0, 0.05, 0);
+  const d = dir.clone().normalize();
+  const up = Math.abs(d.y) > 0.92 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0);
+  const t1 = Vector3.Cross(d, up).normalize();
+  const t2 = Vector3.Cross(d, t1).normalize();
+  const spread = 0.24;
+  ps.direction1 = d.scale(0.45).add(t1.scale(-spread)).add(t2.scale(-spread));
+  ps.direction2 = d.scale(0.85).add(t1.scale(spread)).add(t2.scale(spread));
+  ps.minEmitPower = 0.4;
+  ps.maxEmitPower = 1.05;
+  ps.updateSpeed = 0.016;
+  ps.minAngularSpeed = -1.6;
+  ps.maxAngularSpeed = 1.6;
+  ps.preWarmCycles = 0;
+  let started = false;
   return {
     system: ps,
     start() {

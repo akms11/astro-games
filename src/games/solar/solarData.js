@@ -1012,9 +1012,164 @@ export const SOLAR_MODES = {
     name: 'کاوش آزاد',
     desc: 'آزادانه در منظومه بچرخ، به هر سیاره یا سیارک کمربند نزدیک شو و اطلاعاتش را بخوان.',
   },
+  real: {
+    id: 'real',
+    name: 'مدل واقعی منظومه شمسی',
+    desc: 'خورشید در دل کهکشان در حرکت است و سیاره‌ها هم دور آن می‌چرخند و هم همراه آن در فضا پیش می‌روند؛ سه‌بعدی، زنده و با مسیرهای مارپیچ.',
+  },
   quiz: {
     id: 'quiz',
     name: 'چالش کارآگاه',
     desc: 'نوزده معمای نجومی؛ از روی نشانه‌ها سیاره، سیارک، سیارهٔ کوتوله یا جسم کویپر درست را در صحنه پیدا کن.',
   },
 };
+
+
+/* ============================================================
+   مدل واقعی منظومه شمسی: خورشید در حرکت + سیاره‌ها دور آن و همراه آن
+   (اعداد واقعی برای آموزش؛ فاصله‌ها و سرعت‌های صحنه برای خوانایی فشرده شده‌اند)
+============================================================ */
+
+export const REAL_PLANETS = [
+  { id: 'mercury', periodDays: 87.97, orbitalSpeedKms: 47.4, rotationHours: 1407.6, retrograde: false, tiltDeg: 0.03 },
+  { id: 'venus', periodDays: 224.7, orbitalSpeedKms: 35.0, rotationHours: 5832.5, retrograde: true, tiltDeg: 177.4 },
+  { id: 'earth', periodDays: 365.25, orbitalSpeedKms: 29.8, rotationHours: 23.93, retrograde: false, tiltDeg: 23.44 },
+  { id: 'mars', periodDays: 686.98, orbitalSpeedKms: 24.1, rotationHours: 24.62, retrograde: false, tiltDeg: 25.19 },
+  { id: 'jupiter', periodDays: 4332.6, orbitalSpeedKms: 13.1, rotationHours: 9.93, retrograde: false, tiltDeg: 3.13 },
+  { id: 'saturn', periodDays: 10759.2, orbitalSpeedKms: 9.7, rotationHours: 10.66, retrograde: false, tiltDeg: 26.73 },
+  { id: 'uranus', periodDays: 30688.5, orbitalSpeedKms: 6.8, rotationHours: 17.24, retrograde: true, tiltDeg: 97.77 },
+  { id: 'neptune', periodDays: 60182, orbitalSpeedKms: 5.4, rotationHours: 16.11, retrograde: false, tiltDeg: 28.32 },
+];
+
+export const REAL_PLANET_BY_ID = Object.fromEntries(REAL_PLANETS.map((p) => [p.id, p]));
+
+export const REAL_MODEL = {
+  name: 'مدل واقعی منظومه شمسی',
+  // جهت نمایشی حرکت منظومه در فضا (به سوی اوج خورشیدی در صورت فلکی هرکول)
+  motionDir: [0.82, 0.34, -0.46],
+  motionSpeed: 1.35, // واحد صحنه بر ثانیه در سرعت ۱× (نمایشی)
+  flowSpeed: 3.7, // سرعت نمایشی گذر غبار نزدیک از کنار منظومه (واحد بر ثانیه)
+  fieldSpeed: 1.8, // سرعت نمایشی گذر ستاره‌های میدان (واحد بر ثانیه)
+  earthOrbitSeconds: 9.5, // دورهٔ مداری نمایشی زمین در سرعت ۱×
+  periodExponent: 0.42, // فشرده‌سازی دوره‌های مداری برای خوانایی
+  trailSeconds: 12, // طول ردّ مارپیچ پشت سیاره‌ها (ثانیهٔ شبیه‌سازی)
+  wakeLength: 10, // طول دنبالهٔ نورانی پشت خورشید (نمایشی)
+  earthSpinRadPerSec: 0.6,
+  spinExponent: 0.35,
+  sunGalacticSpeedKms: 230,
+  sunLocalSpeedKms: 20,
+  galacticYearMyr: 230,
+  displayOrbits: {
+    mercury: 4.6,
+    venus: 6.0,
+    earth: 7.4,
+    mars: 9.0,
+    jupiter: 12.6,
+    saturn: 16.0,
+    uranus: 19.4,
+    neptune: 22.6,
+  },
+  displayInclDeg: {
+    mercury: 7.0,
+    venus: 3.4,
+    earth: 0,
+    mars: 1.85,
+    jupiter: 1.3,
+    saturn: 2.49,
+    uranus: 0.77,
+    neptune: 1.77,
+  },
+  facts: [
+    {
+      title: 'خورشید ساکن نیست',
+      text: 'خورشید با سرعت حدود ۲۳۰ کیلومتر بر ثانیه (بیش از ۸۰۰ هزار کیلومتر بر ساعت) دور مرکز کهکشان راه شیری می‌چرخد؛ یک دور کامل حدود ۲۳۰ میلیون سال طول می‌کشد.',
+    },
+    {
+      title: 'سفر به سوی هرکول',
+      text: 'نسبت به ستاره‌های همسایه، خورشید و منظومه‌اش با حدود ۲۰ کیلومتر بر ثانیه به سوی «اوج خورشیدی» در صورت فلکی هرکول پیش می‌روند.',
+    },
+    {
+      title: 'دو حرکت هم‌زمان سیاره‌ها',
+      text: 'هر سیاره هم دور خورشید می‌گردد، هم به دور خودش می‌چرخد (شبانه‌روز) و هم همراه خورشید در فضا سفر می‌کند؛ به همین دلیل مسیر واقعی‌شان در فضا مارپیچ است نه دایره.',
+    },
+    {
+      title: 'مارپیچ‌ها را ببین',
+      text: 'خط‌های رنگی پشت سر سیاره‌ها مسیر گذشتهٔ آن‌ها در فضاست: سیاره‌های نزدیک‌تر مثل عطارد حلقه‌های مارپیچ بیشتری می‌سازند و سیاره‌های دورتر کمان‌های بلندتری دارند.',
+    },
+    {
+      title: 'این نمایش چه چیزی را ساده کرده؟',
+      text: 'اندازه‌ها، فاصله‌ها، دوره‌های مداری و سرعت حرکت خورشید برای خوانایی فشرده یا نمایشی شده‌اند؛ سرعت‌های واقعی مداری هر سیاره در کارت آن آمده است.',
+    },
+  ],
+};
+
+const REAL_V = (() => {
+  const [x, y, z] = REAL_MODEL.motionDir;
+  const l = Math.hypot(x, y, z) || 1;
+  return [x / l, y / l, z / l];
+})();
+
+/** بردار یکهٔ جهت حرکت منظومه در فضا (نمایشی) */
+export function realMotionVec() {
+  return REAL_V;
+}
+
+/** شعاع مدار نمایشی یک سیاره در مدل واقعی */
+export function realPlanetDisplayOrbit(id) {
+  return REAL_MODEL.displayOrbits[id] ?? 0;
+}
+
+/** دورهٔ مداری نمایشی (ثانیه در سرعت ۱×) با فشرده‌سازی ملایم نسبت به دورهٔ واقعی */
+export function realOrbitPeriodSeconds(id) {
+  const p = REAL_PLANET_BY_ID[id];
+  if (!p) return 0;
+  return REAL_MODEL.earthOrbitSeconds * Math.pow(p.periodDays / 365.25, REAL_MODEL.periodExponent);
+}
+
+/** سرعت زاویه‌ای مداری (رادیان بر ثانیهٔ شبیه‌سازی) */
+export function realAngularSpeed(id) {
+  const T = realOrbitPeriodSeconds(id);
+  return T > 0 ? (Math.PI * 2) / T : 0;
+}
+
+/** سرعت چرخش محوری نمایشی (رادیان بر ثانیهٔ شبیه‌سازی، با علامت جهت؛ ناهید و اورانوس برعکس) */
+export function realSpinSpeed(id) {
+  const p = REAL_PLANET_BY_ID[id];
+  if (!p) return 0;
+  const mag = REAL_MODEL.earthSpinRadPerSec * Math.pow(24 / p.rotationHours, REAL_MODEL.spinExponent);
+  return (p.retrograde ? -1 : 1) * mag;
+}
+
+/** موقعیت سیاره نسبت به خورشید در دستگاه منظومه (واحد صحنه) */
+export function realOrbitPosition(id, t, out = null) {
+  const b = BODY_BY_ID[id];
+  const r = realPlanetDisplayOrbit(id);
+  const o = out || { x: 0, y: 0, z: 0 };
+  if (!b || !r) {
+    o.x = 0;
+    o.y = 0;
+    o.z = 0;
+    return o;
+  }
+  const ang = (b.startAngle ?? 0) + t * realAngularSpeed(id);
+  const incl = ((REAL_MODEL.displayInclDeg[id] ?? 0) * Math.PI) / 180;
+  const x = Math.cos(ang) * r;
+  const s = Math.sin(ang) * r;
+  o.x = x;
+  o.y = s * Math.sin(incl);
+  o.z = s * Math.cos(incl);
+  return o;
+}
+
+/**
+ * نقطهٔ ردّ مارپیچ: موقعیت سیاره در «tau» ثانیهٔ پیش، در دستگاه متحرک کنونی.
+ * چون منظومه با سرعت V در فضای ثابت پیش می‌رود، مسیر گذشته در قاب کنونی به اندازهٔ V×tau عقب می‌افتد.
+ */
+export function realHelixPoint(id, t, tau, out = null) {
+  const o = realOrbitPosition(id, t - tau, out);
+  const k = REAL_MODEL.motionSpeed * tau;
+  o.x -= REAL_V[0] * k;
+  o.y -= REAL_V[1] * k;
+  o.z -= REAL_V[2] * k;
+  return o;
+}

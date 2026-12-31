@@ -480,6 +480,7 @@ export function getPlanetCanvas(kind: string): HTMLCanvasElement {
    خورشید: دانه‌های همرفتی، لکه‌ها و شراره‌ها
 ============================================================ */
 let _sunCache: HTMLCanvasElement | null = null;
+/** بافت شیدسپهر خورشید: دانه‌های همرفتی ریز، شبکهٔ روشن، لکه‌های خورشیدی با نیم‌سایه و رگه‌های شعاعی */
 export function getSunCanvas(): HTMLCanvasElement {
   if (_sunCache) return _sunCache;
   const W = 1024;
@@ -488,43 +489,81 @@ export function getSunCanvas(): HTMLCanvasElement {
   const ctx = c.getContext('2d')!;
   const img = ctx.createImageData(W, H);
   const d = img.data;
+  // لکه‌های خورشیدی: [x, y, شعاع] در پیکسل بافت (شعاع نیم‌سایه حدود ۱٫۹ برابر شعاع لکه است)
+  const spots: Array<[number, number, number]> = [
+    [122, 188, 21],
+    [142, 203, 9],
+    [318, 314, 33],
+    [350, 297, 12],
+    [524, 178, 19],
+    [548, 193, 8],
+    [626, 350, 15],
+    [234, 404, 12],
+    [668, 232, 11],
+    [430, 420, 10],
+  ];
   for (let y = 0; y < H; y++) {
     const v = y / (H - 1);
+    // نزدیک قطب‌ها دانه‌ها فشرده‌تر دیده می‌شوند
+    const polar = 0.72 + 0.28 * Math.cos((v - 0.5) * Math.PI);
     for (let x = 0; x < W; x++) {
       const u = x / (W - 1);
       const wx = fbm(u * 8, v * 8, 113, 3, 8);
       const wy = fbm(u * 8 + 3.7, v * 8 + 2.1, 127, 3, 8);
-      const flow = fbm(u * 10 + (wx - 0.5) * 1.3, v * 10 + (wy - 0.5) * 1.3, 139, 4, 10);
-      // دانه‌های ریز همرفتی در دو مقیاس
-      const g1 = vnoise(u * 150 + flow * 14, v * 150, 151, 150);
-      const g2 = vnoise(u * 64 + flow * 6, v * 64, 163, 64);
-      const cells = g1 * 0.55 + g2 * 0.45;
-      let heat = clamp01(0.46 + (flow - 0.5) * 0.95 + (cells - 0.5) * 0.42);
-      // لکه‌های خورشیدی
-      const spotN = fbm(u * 6 + 1.3, v * 6 + 0.4, 173, 3, 6);
-      const spotMask = smoothstep(0.6, 0.7, spotN) * smoothstep(0.32, 0.68, 1 - Math.abs(v - 0.45) * 1.3);
-      const penumbra = smoothstep(0.56, 0.66, spotN) * smoothstep(0.3, 0.64, 1 - Math.abs(v - 0.45) * 1.3);
-      heat = clamp01(heat * (1 - penumbra * 0.35) * (1 - spotMask * 0.55) + 0.04);
+      const flow = fbm(u * 9 + (wx - 0.5) * 1.5, v * 9 + (wy - 0.5) * 1.5, 139, 4, 9);
+      const flow2 = fbm(u * 22 - (wy - 0.5) * 1.8, v * 22 + (wx - 0.5) * 1.8, 149, 3, 22);
+      // دانه‌های همرفتی در سه مقیاس (سلول‌های روشن با مرزهای تیره)
+      const g1 = vnoise(u * 176 + wx * 22, v * 176 + wy * 22, 151, 176);
+      const g2 = vnoise(u * 82 + flow * 9, v * 82, 163, 82);
+      const g3 = vnoise(u * 310 + flow * 26, v * 310, 167, 310);
+      const cells = g1 * 0.48 + g2 * 0.34 + g3 * 0.18;
+      const granules = smoothstep(0.4, 0.72, cells);
+      let heat = 0.43 + (flow - 0.5) * 0.92 + (cells - 0.5) * 0.56 * polar + (granules - 0.5) * 0.16;
+      // شبکهٔ روشن (فاکولا) و رگه‌های فعال
+      const fac = smoothstep(0.6, 0.73, fbm(u * 17 + flow * 2.4, v * 17 + 2.3, 181, 3, 17));
+      heat += fac * 0.08 + (flow2 - 0.5) * 0.1;
+      // لکه‌های خورشیدی: نیم‌سایه با رشته‌های شعاعی و مرکز تیره (بیشینه)
+      let darken = 1;
+      let rim = 0;
+      for (let k = 0; k < spots.length; k++) {
+        const spot = spots[k];
+        const dx = (x - spot[0]) / spot[2];
+        const dy = (y - spot[1]) / spot[2];
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 5.3) continue;
+        const dist = Math.sqrt(d2);
+        const ang = Math.atan2(dy, dx);
+        const fil = 0.6 + 0.4 * vnoise(ang * 4.6 + 7, dist * 5.5, 311 + k * 17);
+        const pen = 1 - smoothstep(0.9, 2.1, dist);
+        const umb = 1 - smoothstep(0.4, 0.66, dist);
+        darken *= 1 - pen * 0.5 * fil;
+        darken *= 1 - umb * 0.8;
+        rim += smoothstep(0.85, 1.5, dist) * (1 - smoothstep(1.5, 2.45, dist));
+      }
+      // لکه‌های کوچک پراکنده (منافذ) در جاهای دیگر
+      const poreN = fbm(u * 34 + flow * 2.1, v * 34, 201, 2, 34);
+      const pores = smoothstep(0.71, 0.79, poreN);
+      heat = clamp01(heat * darken + fac * 0.09 + Math.min(0.1, rim * 0.07) - pores * 0.16);
       // نقشهٔ رنگ داغ
       let r: number, g: number, b: number;
-      if (heat < 0.35) {
-        const t = heat / 0.35;
-        [r, g, b] = mixRgb([120, 26, 4], [232, 86, 16], t);
-      } else if (heat < 0.68) {
-        const t = (heat - 0.35) / 0.33;
-        [r, g, b] = mixRgb([232, 86, 16], [255, 160, 46], t);
-      } else if (heat < 0.9) {
-        const t = (heat - 0.68) / 0.22;
-        [r, g, b] = mixRgb([255, 160, 46], [255, 216, 130], t);
+      if (heat < 0.34) {
+        const t = heat / 0.34;
+        [r, g, b] = mixRgb([108, 20, 3], [226, 78, 12], t);
+      } else if (heat < 0.66) {
+        const t = (heat - 0.34) / 0.32;
+        [r, g, b] = mixRgb([226, 78, 12], [255, 158, 42], t);
+      } else if (heat < 0.89) {
+        const t = (heat - 0.66) / 0.23;
+        [r, g, b] = mixRgb([255, 158, 42], [255, 216, 128], t);
       } else {
-        const t = (heat - 0.9) / 0.1;
-        [r, g, b] = mixRgb([255, 216, 130], [255, 246, 214], t);
+        const t = (heat - 0.89) / 0.11;
+        [r, g, b] = mixRgb([255, 216, 128], [255, 248, 220], t);
       }
-      // رگه‌های روشن (فاکولا)
-      const fac = smoothstep(0.62, 0.78, fbm(u * 14 + 2.1, v * 14, 181, 3, 14));
-      r = Math.min(255, r + fac * 28);
-      g = Math.min(255, g + fac * 26);
-      b = Math.min(255, b + fac * 12);
+      // رگه‌های روشن‌تر روی دانه‌ها
+      const fleck = smoothstep(0.7, 0.86, g3 * 0.6 + g1 * 0.4);
+      r = Math.min(255, r + fac * 20 + fleck * 14);
+      g = Math.min(255, g + fac * 20 + fleck * 14);
+      b = Math.min(255, b + fac * 10 + fleck * 8);
       const i = (y * W + x) * 4;
       d[i] = Math.round(r);
       d[i + 1] = Math.round(g);
@@ -534,6 +573,42 @@ export function getSunCanvas(): HTMLCanvasElement {
   }
   ctx.putImageData(img, 0, 0);
   _sunCache = c;
+  return c;
+}
+
+let _sunGranuleCache: HTMLCanvasElement | null = null;
+/** لایهٔ نازک و نیمه‌شفاف دانه‌های همرفتی برای پوستهٔ متحرک روی شیدسپهر (آلفا در کانال شفافیت) */
+export function getSunGranuleCanvas(): HTMLCanvasElement {
+  if (_sunGranuleCache) return _sunGranuleCache;
+  const W = 512;
+  const H = 256;
+  const c = makeCanvas(W, H);
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(W, H);
+  const d = img.data;
+  for (let y = 0; y < H; y++) {
+    const v = y / (H - 1);
+    for (let x = 0; x < W; x++) {
+      const u = x / (W - 1);
+      const flow = fbm(u * 10, v * 10, 211, 3, 10);
+      const g1 = vnoise(u * 148 + flow * 18, v * 148, 223, 148);
+      const g2 = vnoise(u * 68 + flow * 7, v * 68, 227, 68);
+      const cell = g1 * 0.56 + g2 * 0.44;
+      const heat = smoothstep(0.5, 0.8, cell);
+      const [r, g, b] =
+        heat < 0.58
+          ? mixRgb([255, 148, 38], [255, 204, 96], heat / 0.58)
+          : mixRgb([255, 204, 96], [255, 246, 206], (heat - 0.58) / 0.42);
+      const alpha = clamp01(Math.pow(heat, 1.4) * 0.92);
+      const i = (y * W + x) * 4;
+      d[i] = Math.round(r);
+      d[i + 1] = Math.round(g);
+      d[i + 2] = Math.round(b);
+      d[i + 3] = Math.round(alpha * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  _sunGranuleCache = c;
   return c;
 }
 
