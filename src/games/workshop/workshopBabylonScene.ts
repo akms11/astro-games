@@ -42,9 +42,10 @@ import {
   getRingCanvas,
   getRockyMaps,
   getSunCanvas,
+  getSunGranuleCanvas,
   makeLabelCanvas,
 } from '../../engine/babylon/textures';
-import { createPlasmaSystem, createStardust } from '../../engine/babylon/particles';
+import { createPlasmaSystem, createStardust, createSunEjectaSystem } from '../../engine/babylon/particles';
 import type { ParticleHandle } from '../../engine/babylon/particles';
 import { loadGlb } from '../../engine/babylon/assets';
 import { CriticalSpring, damp, pulse } from '../../engine/babylon/motion';
@@ -206,6 +207,308 @@ function buildRing(rIn: number, rOut: number, seg = 96): GeoData {
   return { positions, normals, uvs, indices };
 }
 
+
+/* ============================================================
+   جزئیات مدل خورشید: لکه‌ها، زبانه‌ها، پرتوهای تاج، سلول‌های همرفتی
+============================================================ */
+
+/** نقطهٔ یکه روی کره بر پایهٔ آزیموت و عرض جغرافیایی (درجه) */
+function sunDir(azDeg: number, latDeg: number): Vector3 {
+  const az = (azDeg * Math.PI) / 180;
+  const lat = (latDeg * Math.PI) / 180;
+  const cl = Math.cos(lat);
+  return new Vector3(Math.cos(az) * cl, Math.sin(lat), Math.sin(az) * cl);
+}
+
+/** وصلهٔ کروی (لکهٔ خورشیدی) با مرکز dir و شعاع زاویه‌ای داده‌شده روی کره‌ای به شعاع radius */
+function buildSpherePatch(dir: Vector3, angularRadius: number, radius: number, rings = 4, seg = 20): GeoData {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const n = dir.clone().normalize();
+  const ref = Math.abs(n.y) > 0.92 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0);
+  const t1 = Vector3.Cross(n, ref).normalize();
+  const t2 = Vector3.Cross(n, t1).normalize();
+  positions.push(n.x * radius, n.y * radius, n.z * radius);
+  normals.push(n.x, n.y, n.z);
+  uvs.push(0.5, 0.5);
+  for (let iy = 1; iy <= rings; iy++) {
+    const th = (iy / rings) * angularRadius;
+    const st = Math.sin(th);
+    const ct = Math.cos(th);
+    for (let ix = 0; ix < seg; ix++) {
+      const ph = (ix / seg) * TAU;
+      const cp = Math.cos(ph);
+      const sp = Math.sin(ph);
+      const x = n.x * ct + (t1.x * cp + t2.x * sp) * st;
+      const y = n.y * ct + (t1.y * cp + t2.y * sp) * st;
+      const z = n.z * ct + (t1.z * cp + t2.z * sp) * st;
+      positions.push(x * radius, y * radius, z * radius);
+      normals.push(x, y, z);
+      uvs.push(0.5 + cp * (iy / rings) * 0.5, 0.5 + sp * (iy / rings) * 0.5);
+    }
+  }
+  for (let ix = 0; ix < seg; ix++) {
+    indices.push(0, 1 + ix, 1 + ((ix + 1) % seg));
+  }
+  for (let iy = 1; iy < rings; iy++) {
+    const r0 = 1 + (iy - 1) * seg;
+    const r1 = 1 + iy * seg;
+    for (let ix = 0; ix < seg; ix++) {
+      const a = r0 + ix;
+      const b = r0 + ((ix + 1) % seg);
+      const c = r1 + ix;
+      const d = r1 + ((ix + 1) % seg);
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  return { positions, normals, uvs, indices };
+}
+
+/** لولهٔ باریک در امتداد یک مسیر سه‌بعدی (زبانه‌های خورشیدی) */
+function buildTubePath(points: Vector3[], radiusFn: (u: number) => number, sides = 6): GeoData {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const n = points.length;
+  const tangent = new Vector3();
+  const e1 = new Vector3();
+  const e2 = new Vector3();
+  const prevE1 = new Vector3(0, 1, 0);
+  for (let i = 0; i < n; i++) {
+    const p = points[i];
+    const a = points[Math.max(0, i - 1)];
+    const b = points[Math.min(n - 1, i + 1)];
+    tangent.copyFrom(b).subtractInPlace(a);
+    if (tangent.lengthSquared() < 1e-8) tangent.set(1, 0, 0);
+    tangent.normalize();
+    const ref = i === 0 ? (Math.abs(tangent.y) > 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)) : prevE1;
+    e1.copyFrom(ref).subtractInPlace(tangent.scale(Vector3.Dot(ref, tangent)));
+    if (e1.lengthSquared() < 1e-6) {
+      e1.set(1, 0, 0).subtractInPlace(tangent.scale(tangent.x));
+    }
+    e1.normalize();
+    e2.copyFrom(Vector3.Cross(tangent, e1)).normalize();
+    prevE1.copyFrom(e1);
+    const u = i / (n - 1);
+    const rad = Math.max(0.001, radiusFn(u));
+    for (let j = 0; j <= sides; j++) {
+      const ang = (j / sides) * TAU;
+      const cx = Math.cos(ang);
+      const sx = Math.sin(ang);
+      const nx = e1.x * cx + e2.x * sx;
+      const ny = e1.y * cx + e2.y * sx;
+      const nz = e1.z * cx + e2.z * sx;
+      positions.push(p.x + nx * rad, p.y + ny * rad, p.z + nz * rad);
+      normals.push(nx, ny, nz);
+      uvs.push(j / sides, u);
+    }
+  }
+  for (let i = 0; i < n - 1; i++) {
+    for (let j = 0; j < sides; j++) {
+      const a = i * (sides + 1) + j;
+      const b = a + sides + 1;
+      indices.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+  return { positions, normals, uvs, indices };
+}
+
+/** حلقه‌های سلول‌های همرفتی روی صفحه‌های برش (هر دو طرف صفحه تا از هر زاویه دیده شوند) */
+function buildCutConvectionRings(): GeoData {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const thickness = 0.018;
+  const rows: Array<{ r: number; angles: number[]; size: number }> = [
+    { r: 1.49, angles: [0.68, 1.0, 1.32], size: 0.1 },
+    { r: 1.605, angles: [0.6, 0.8, 0.95, 1.1, 1.25, 1.4], size: 0.095 },
+    { r: 1.715, angles: [0.65, 0.88, 1.12, 1.35], size: 0.09 },
+    { r: 1.8, angles: [0.78, 1.22], size: 0.075 },
+  ];
+  const addDisc = (cx: number, cy: number, rIn: number, rOut: number, plane: 0 | 1, off: number, seg = 22) => {
+    const base = positions.length / 3;
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * TAU;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      for (let j = 0; j < 2; j++) {
+        const rr = j === 0 ? rIn : rOut;
+        const px = cx + ca * rr;
+        const py = cy + sa * rr;
+        if (plane === 0) {
+          positions.push(px, py, off);
+          normals.push(0, 0, 1);
+        } else {
+          positions.push(off, py, px);
+          normals.push(1, 0, 0);
+        }
+        uvs.push(i / seg, j);
+      }
+    }
+    for (let i = 0; i < seg; i++) {
+      const a = base + i * 2;
+      indices.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+    }
+  };
+  for (const plane of [0, 1] as const) {
+    for (const off of [-0.013, 0.013]) {
+      for (const row of rows) {
+        for (const ang of row.angles) {
+          const a = ang * Math.PI;
+          const cx = Math.cos(a) * row.r;
+          const cy = Math.sin(a) * row.r;
+          addDisc(cx, cy, row.size - thickness, row.size, plane, off);
+          addDisc(cx, cy, 0.001, row.size * 0.24, plane, off, 12);
+        }
+      }
+    }
+  }
+  return { positions, normals, uvs, indices };
+}
+
+/** مسیرهای زیگزاگی فوتون‌ها در منطقهٔ تابشی روی صفحه‌های برش */
+function buildPhotonPaths(): GeoData {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const pushQuad = (plane: 0 | 1, off: number, ax: number, ay: number, bx: number, by: number, w: number) => {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = (-dy / len) * w;
+    const ny = (dx / len) * w;
+    const base = positions.length / 3;
+    const corners: Array<[number, number]> = [
+      [ax + nx, ay + ny],
+      [ax - nx, ay - ny],
+      [bx + nx, by + ny],
+      [bx - nx, by - ny],
+    ];
+    for (const [px, py] of corners) {
+      if (plane === 0) {
+        positions.push(px, py, off);
+        normals.push(0, 0, 1);
+      } else {
+        positions.push(off, py, px);
+        normals.push(1, 0, 0);
+      }
+      uvs.push(0, 0);
+    }
+    indices.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+  };
+  for (const plane of [0, 1] as const) {
+    for (const off of [-0.013, 0.013]) {
+      for (let path = 0; path < 4; path++) {
+        const baseAng = Math.PI * (0.66 + path * 0.226);
+        const steps = 11;
+        let prevR = 0.56;
+        let prevA = baseAng;
+        const phase = path * 1.7 + plane * 0.9;
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          const rr = 0.56 + t * (1.38 - 0.56);
+          const a = baseAng + Math.sin(i * 2.15 + phase) * 0.26 * (1 - t * 0.35) + Math.sin(i * 0.7 + phase * 2) * 0.08;
+          pushQuad(plane, off, Math.cos(prevA) * prevR, Math.sin(prevA) * prevR, Math.cos(a) * rr, Math.sin(a) * rr, 0.011);
+          prevR = rr;
+          prevA = a;
+        }
+      }
+    }
+  }
+  return { positions, normals, uvs, indices };
+}
+
+/** پرتوهای تاج خورشیدی: گلبرگ‌های باریک و نوک‌تیز در صفحهٔ استوا */
+function buildCoronaRays(rBase: number, seed = 7): GeoData {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  let s = seed >>> 0;
+  const rnd = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  const pushRay = (az: number, length: number, width: number, lift: number) => {
+    const ca = Math.cos(az);
+    const sa = Math.sin(az);
+    const levels: Array<{ R: number; w: number; y: number }> = [
+      { R: rBase, w: width, y: 0 },
+      { R: rBase + length * 0.42, w: width * 0.62, y: lift * 0.35 },
+      { R: rBase + length * 0.78, w: width * 0.26, y: lift * 0.78 },
+      { R: rBase + length, w: 0, y: lift },
+    ];
+    const base = positions.length / 3;
+    for (const p of levels) {
+      positions.push(ca * p.R - sa * p.w, p.y, sa * p.R + ca * p.w);
+      positions.push(ca * p.R + sa * p.w, p.y, sa * p.R - ca * p.w);
+      normals.push(0, 1, 0, 0, 1, 0);
+      uvs.push(0, 0, 0, 0);
+    }
+    indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    indices.push(base + 2, base + 3, base + 4, base + 3, base + 5, base + 4);
+    indices.push(base + 4, base + 5, base + 6);
+  };
+  // ۱۶ پرتو روی دو کمان موجود پوسته (ربع برش‌خوردهٔ ۱۸۰° تا ۲۷۰° خالی می‌ماند)
+  const rayAz: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    rayAz.push((98 + (i / 7) * 76 + (rnd() - 0.5) * 9) * (Math.PI / 180));
+    rayAz.push((278 + (i / 7) * 76 + (rnd() - 0.5) * 9) * (Math.PI / 180));
+  }
+  rayAz.forEach((az, i) => {
+    const long = i % 4 === 0;
+    const length = long ? 0.48 + rnd() * 0.34 : 0.2 + rnd() * 0.28;
+    const width = 0.045 + rnd() * 0.07;
+    const lift = (rnd() - 0.35) * 0.16;
+    pushRay(az, length, width, lift);
+  });
+  return { positions, normals, uvs, indices };
+}
+
+/** نیزه‌های نور شراره روی یک ناحیهٔ فعال */
+function buildFlareSpikes(normal: Vector3, centerR: number, size: number): GeoData {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const n = normal.clone().normalize();
+  const ref = Math.abs(n.y) > 0.92 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0);
+  const t1 = Vector3.Cross(n, ref).normalize();
+  const t2 = Vector3.Cross(n, t1).normalize();
+  const center = n.scale(centerR);
+  const spike = (axis: Vector3, len: number, width: number, perp: Vector3) => {
+    const base = positions.length / 3;
+    const pts = [
+      center.add(axis.scale(len * 0.12)).subtract(perp.scale(width)),
+      center.add(axis.scale(len * 0.12)).add(perp.scale(width)),
+      center.add(axis.scale(len * 0.55)).add(perp.scale(width * 0.45)),
+      center.add(axis.scale(len * 0.55)).subtract(perp.scale(width * 0.45)),
+      center.add(axis.scale(len)),
+    ];
+    for (const p of pts) {
+      positions.push(p.x, p.y, p.z);
+      normals.push(n.x, n.y, n.z);
+      uvs.push(0, 0);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3, base + 3, base + 2, base + 4);
+  };
+  spike(t1, size * 1.05, size * 0.2, t2);
+  spike(t1.scale(-1), size * 0.85, size * 0.17, t2);
+  spike(t2, size, size * 0.19, t1);
+  spike(t2.scale(-1), size * 0.9, size * 0.17, t1);
+  spike(n, size * 1.85, size * 0.2, t1);
+  const d1 = t1.add(t2).normalize();
+  const d2 = t1.subtract(t2).normalize();
+  spike(d1, size * 0.62, size * 0.13, d2);
+  spike(d1.scale(-1), size * 0.58, size * 0.13, d2);
+  return { positions, normals, uvs, indices };
+}
+
 function mergeGeo(list: GeoData[]): GeoData {
   const out: GeoData = { positions: [], normals: [], uvs: [], indices: [] };
   let offset = 0;
@@ -274,6 +577,22 @@ interface BodyTextures {
   albedo?: BaseTexture;
   normal?: BaseTexture;
   clouds?: BaseTexture;
+}
+
+interface SunPulse {
+  mat: StandardMaterial;
+  base: number;
+  amp: number;
+  speed: number;
+  phase: number;
+}
+
+interface SunFx {
+  pulse: SunPulse[];
+  granuleTex: DynamicTexture | null;
+  granuleMat: PBRMaterial | null;
+  rayMesh: Mesh | null;
+  ejecta: ParticleHandle | null;
 }
 
 function loadHdrEnvironment(scene: Scene, url: string, size: number): Promise<HDRCubeTexture | null> {
@@ -427,6 +746,7 @@ class WorkshopImpl {
   private boostSpring = new CriticalSpring(0, 5);
   private sunShellMat: PBRMaterial | null = null;
   private sunTex: DynamicTexture | null = null;
+  private sunFx: SunFx | null = null;
   private selectPulse = 0;
 
   static async create(container: HTMLElement, callbacks: WorkshopSceneCallbacks, isCancelled: () => boolean): Promise<WorkshopImpl> {
@@ -858,13 +1178,18 @@ class WorkshopImpl {
         baseEmissive = m.emissiveIntensity;
       } else {
         const metal = (id === 'jupiter' || id === 'saturn') && (layer.id === 'metallic-hydrogen' || layer.id === 'liquid-hydrogen');
+        const isCore = id === 'sun' && layer.id === 'core';
         const m = createPbrMaterial(scene, `layer-${id}-${layer.id}`, {
-          albedoColor: metal ? Color3.Lerp(col, new Color3(0.72, 0.78, 0.88), 0.55) : col.scale(0.86),
-          roughness: metal ? 0.22 : 0.64,
-          metallic: metal ? 0.88 : 0.06,
-          environmentIntensity: metal ? 1.45 : 0.65,
-          emissiveColor: col,
-          emissiveIntensity: (id === 'sun' ? 0.06 : 0.04) + depth * (id === 'sun' ? 0.3 : 0.2),
+          albedoColor: isCore
+            ? Color3.FromHexString('#fff3d2')
+            : metal
+              ? Color3.Lerp(col, new Color3(0.72, 0.78, 0.88), 0.55)
+              : col.scale(0.86),
+          roughness: isCore ? 0.5 : metal ? 0.22 : 0.64,
+          metallic: isCore ? 0 : metal ? 0.88 : 0.06,
+          environmentIntensity: metal ? 1.45 : isCore ? 0.06 : 0.65,
+          emissiveColor: isCore ? Color3.FromHexString('#ffe6a8') : col,
+          emissiveIntensity: isCore ? 1.7 : (id === 'sun' ? 0.06 : 0.04) + depth * (id === 'sun' ? 0.3 : 0.2),
           doubleSided: true,
         });
         shellMat = m;
@@ -874,19 +1199,21 @@ class WorkshopImpl {
 
       // صفحه‌های برش (دو نیم‌حلقه، یک مش)
       const heat = (id === 'sun' ? 0.34 : 0.26) + depth * (id === 'sun' ? 0.72 : 0.78);
-      const cutColor =
-        isTex && id === 'sun'
+      const isCoreCut = id === 'sun' && layer.id === 'core';
+      const cutColor = isCoreCut
+        ? Color3.FromHexString('#fff3cf')
+        : isTex && id === 'sun'
           ? Color3.FromHexString('#ffc247')
           : id === 'earth' && layer.id === 'atmosphere'
             ? Color3.FromHexString('#4f9bff')
             : col;
       const cutMat = createPbrMaterial(scene, `cut-${id}-${layer.id}`, {
-        albedoColor: cutColor.scale(isHaze ? 0.35 : 0.16),
-        roughness: 0.78,
-        metallic: 0.04,
-        emissiveColor: col,
-        emissiveIntensity: isHaze ? 0.07 : (id === 'sun' ? 0.34 + depth * 0.72 : 0.26 + depth * 0.78),
-        environmentIntensity: 0.18,
+        albedoColor: isCoreCut ? Color3.FromHexString('#fff0c4') : cutColor.scale(isHaze ? 0.35 : 0.16),
+        roughness: isCoreCut ? 0.5 : 0.78,
+        metallic: isCoreCut ? 0 : 0.04,
+        emissiveColor: isCoreCut ? Color3.FromHexString('#ffefbf') : col,
+        emissiveIntensity: isHaze ? 0.07 : isCoreCut ? 1.7 : (id === 'sun' ? 0.34 + depth * 0.72 : 0.26 + depth * 0.78),
+        environmentIntensity: isCoreCut ? 0.06 : 0.18,
         doubleSided: true,
       });
       cutMat.twoSidedLighting = true;
@@ -961,6 +1288,9 @@ class WorkshopImpl {
       this.haloMat = haloMat;
     }
 
+    // جزئیات مدل خورشید: لکه‌ها، دانه‌های متحرک، سلول‌های همرفتی، زبانه‌ها، تاج و شراره
+    if (id === 'sun') this.buildSunDetail();
+
     // حلقه‌های کیوان
     if (id === 'saturn') {
       const ringMat = createPbrMaterial(scene, 'saturn-rings-mat', {
@@ -1005,7 +1335,147 @@ class WorkshopImpl {
     this.refreshLabel();
   }
 
+  /* ---------- جزئیات مدل خورشید ---------- */
+  private buildSunDetail(): void {
+    const group = this.currentGroup;
+    if (!group) return;
+    const scene = this.scene;
+    const fx: SunFx = { pulse: [], granuleTex: null, granuleMat: null, rayMesh: null, ejecta: null };
+    const addMesh = (name: string, geo: GeoData, mat: StandardMaterial | PBRMaterial): Mesh => {
+      const mesh = makeMesh(name, geo, scene);
+      mesh.parent = group;
+      mesh.material = mat;
+      mesh.isPickable = false;
+      mesh.receiveShadows = false;
+      return mesh;
+    };
+    const rPhoto = BODY_R * 1.035;
+
+    // ۱) لکه‌های خورشیدی سه‌بعدی: نیم‌سایهٔ گرم و مرکز تیره
+    const penMat = new PBRMaterial('sun-spot-pen', scene);
+    penMat.unlit = true;
+    penMat.albedoColor = Color3.FromHexString('#6e2b0c');
+    penMat.backFaceCulling = false;
+    penMat.environmentIntensity = 0;
+    const umbMat = new PBRMaterial('sun-spot-umb', scene);
+    umbMat.unlit = true;
+    umbMat.albedoColor = Color3.FromHexString('#170502');
+    umbMat.backFaceCulling = false;
+    umbMat.environmentIntensity = 0;
+    // آزیموت‌ها در دستگاه محلی گروه‌اند؛ ربع برش‌خورده (۱۸۰° تا ۲۷۰°) خالی است و لکه‌ها روی پوستهٔ موجودند
+    const spots: Array<{ az: number; lat: number; umb: number; pen: number }> = [
+      { az: 112, lat: 18, umb: 2.2, pen: 3.9 },
+      { az: 136, lat: -20, umb: 2.8, pen: 4.7 },
+      { az: 162, lat: 8, umb: 2.1, pen: 3.6 },
+      { az: 288, lat: 12, umb: 2.3, pen: 4.0 },
+      { az: 314, lat: -18, umb: 2.7, pen: 4.5 },
+      { az: 338, lat: 26, umb: 1.9, pen: 3.3 },
+      { az: 96, lat: -8, umb: 1.7, pen: 3.0 },
+    ];
+    const spotPen: GeoData[] = [];
+    const spotUmb: GeoData[] = [];
+    for (const s of spots) {
+      const d = sunDir(s.az, s.lat);
+      spotPen.push(buildSpherePatch(d, (s.pen * Math.PI) / 180, rPhoto + 0.007, 4, 22));
+      spotUmb.push(buildSpherePatch(d, (s.umb * Math.PI) / 180, rPhoto + 0.013, 3, 18));
+    }
+    addMesh('sun-spots-pen', mergeGeo(spotPen), penMat);
+    addMesh('sun-spots-umb', mergeGeo(spotUmb), umbMat);
+
+    // ۲) پوستهٔ نازک و متحرک دانه‌های همرفتی روی شیدسپهر
+    const granTex = canvasTexture(scene, 'sun-granule-tex', getSunGranuleCanvas(), {
+      hasAlpha: true,
+      anisotropy: this.quality.anisotropy,
+    });
+    const granMat = new PBRMaterial('sun-granule-mat', scene);
+    granMat.unlit = true;
+    granMat.albedoTexture = granTex;
+    granMat.albedoColor = new Color3(1, 1, 1);
+    granMat.useAlphaFromAlbedoTexture = true;
+    granMat.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    granMat.alpha = 0.55;
+    granMat.backFaceCulling = false;
+    granMat.disableDepthWrite = true;
+    granMat.environmentIntensity = 0;
+    addMesh('sun-granule-shell', buildSphereShell(rPhoto + 0.004, PHI_LEN, 72, 46), granMat);
+    fx.granuleTex = granTex;
+    fx.granuleMat = granMat;
+
+    // ۳) سلول‌های همرفتی و مسیر زیگزاگی فوتون‌ها روی صفحه‌های برش
+    const convMat = createAdditiveMaterial(scene, 'sun-conv-mat', '#ffd28c', 0.72, true);
+    addMesh('sun-conv-cells', buildCutConvectionRings(), convMat);
+    fx.pulse.push({ mat: convMat, base: 0.68, amp: 0.16, speed: 1.5, phase: 0 });
+    const photonMat = createAdditiveMaterial(scene, 'sun-photon-mat', '#ffe8ae', 0.42, true);
+    addMesh('sun-photon-paths', buildPhotonPaths(), photonMat);
+    fx.pulse.push({ mat: photonMat, base: 0.36, amp: 0.16, speed: 2.1, phase: 1.3 });
+
+    // ۴) درخشش هسته
+    const coreGlowMat = createAdditiveMaterial(scene, 'sun-core-glow', '#fff0c2', 0.2, true);
+    addMesh('sun-core-glow-mesh', buildSphereShell(BODY_R * 0.33, TAU, 28, 18), coreGlowMat);
+    fx.pulse.push({ mat: coreGlowMat, base: 0.19, amp: 0.06, speed: 1.8, phase: 0.5 });
+
+    // ۵) زبانه‌های خورشیدی: کمان‌های پلاسما روی لبهٔ خورشید
+    const loopDefs: Array<{ az: number; lat: number; span: number; height: number; color: string; phase: number }> = [
+      { az: 122, lat: 16, span: 9, height: 0.36, color: '#ff6a3a', phase: 0.2 },
+      { az: 150, lat: -27, span: 10, height: 0.44, color: '#ff8a4a', phase: 1.1 },
+      { az: 163, lat: 30, span: 7, height: 0.28, color: '#ffb35c', phase: 2.3 },
+      { az: 292, lat: -14, span: 9, height: 0.36, color: '#ff5a2e', phase: 3.0 },
+      { az: 318, lat: 22, span: 10, height: 0.4, color: '#ff7a40', phase: 4.1 },
+      { az: 44, lat: 4, span: 9, height: 0.33, color: '#ff6f3c', phase: 5.2 },
+    ];
+    const footR = BODY_R * 1.037;
+    loopDefs.forEach((lp, idx) => {
+      const dA = sunDir(lp.az - lp.span, lp.lat);
+      const dB = sunDir(lp.az + lp.span, lp.lat);
+      const pts: Vector3[] = [];
+      const samples = 26;
+      for (let i = 0; i <= samples; i++) {
+        const u = i / samples;
+        const dir = dA.scale(1 - u).addInPlace(dB.scale(u)).normalize();
+        const r = footR + lp.height * Math.pow(Math.sin(Math.PI * u), 0.85);
+        pts.push(dir.scale(r));
+      }
+      const geo = buildTubePath(pts, (u) => 0.015 + 0.036 * Math.pow(Math.sin(Math.PI * u), 0.7), 6);
+      const mat = createAdditiveMaterial(scene, `sun-loop-mat-${idx}`, lp.color, 0.72, true);
+      addMesh(`sun-loop-${idx}`, geo, mat);
+      fx.pulse.push({ mat, base: 0.62, amp: 0.2, speed: 1.1 + idx * 0.17, phase: lp.phase });
+    });
+
+    // ۶) پرتوهای تاج خورشیدی
+    const rayMat = createAdditiveMaterial(scene, 'sun-corona-rays-mat', '#ffdca0', 0.3, true);
+    const rayMesh = addMesh('sun-corona-rays', buildCoronaRays(BODY_R * 1.115, 7), rayMat);
+    fx.rayMesh = rayMesh;
+    fx.pulse.push({ mat: rayMat, base: 0.26, amp: 0.09, speed: 0.9, phase: 0.8 });
+
+    // ۷) شراره و فوارهٔ پلاسما روی ناحیهٔ فعال
+    const flareDir = sunDir(132, 14);
+    const flareMat = createAdditiveMaterial(scene, 'sun-flare-mat', '#fff1c8', 0.85, true);
+    addMesh('sun-flare', buildFlareSpikes(flareDir, BODY_R * 1.05, 0.34), flareMat);
+    fx.pulse.push({ mat: flareMat, base: 0.68, amp: 0.28, speed: 5.1, phase: 0.6 });
+    const anchor = makeMesh('sun-ejecta-anchor', buildSphereShell(0.02, TAU, 4, 2), scene);
+    anchor.parent = group;
+    anchor.position.copyFrom(flareDir.scale(BODY_R * 1.065));
+    anchor.isVisible = false;
+    anchor.isPickable = false;
+    try {
+      fx.ejecta = createSunEjectaSystem(scene, this.quality, anchor, flareDir);
+      fx.ejecta.start();
+    } catch {
+      fx.ejecta = null;
+    }
+
+    this.sunFx = fx;
+  }
+
   private disposeCurrentBody(): void {
+    if (this.sunFx) {
+      try {
+        this.sunFx.ejecta?.dispose();
+      } catch {
+        /* بی‌صدا */
+      }
+      this.sunFx = null;
+    }
     if (this.currentGroup) {
       if (this.haloMesh) {
         this.haloMesh.dispose();
@@ -1210,10 +1680,28 @@ class WorkshopImpl {
     if (this.sunShellMat) {
       const tex = (this.sunShellMat.emissiveTexture ?? this.sunShellMat.albedoTexture) as Texture | null;
       if (tex) {
-        tex.uOffset = (t * 0.006) % 1;
+        tex.uOffset = (t * 0.008) % 1;
         tex.vOffset = Math.sin(t * 0.17) * 0.01;
       }
       this.sunShellMat.emissiveIntensity = 1.88 + Math.sin(t * 1.7) * 0.12 + Math.sin(t * 4.3) * 0.03;
+    }
+
+    // جزئیات زندهٔ خورشید: دانه‌های متحرک، تپش لکه‌ها/زبانه‌ها/شراره و چرخش آرام پرتوهای تاج
+    if (this.sunFx) {
+      const fx = this.sunFx;
+      for (const p of fx.pulse) {
+        p.mat.alpha = Math.max(0, Math.min(1, p.base + Math.sin(t * p.speed + p.phase) * p.amp));
+      }
+      if (fx.granuleTex) {
+        fx.granuleTex.uOffset = (t * 0.013) % 1;
+        fx.granuleTex.vOffset = Math.sin(t * 0.21) * 0.006;
+      }
+      if (fx.granuleMat) {
+        fx.granuleMat.alpha = Math.min(0.85, Math.max(0.25, 0.52 + Math.sin(t * 1.9) * 0.1 + Math.sin(t * 4.7) * 0.04));
+      }
+      if (fx.rayMesh) {
+        fx.rayMesh.rotation.y = Math.sin(t * 0.23) * 0.045;
+      }
     }
 
     // درخشش انتخاب/هاور با میرایی نرم
