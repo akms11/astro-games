@@ -618,35 +618,35 @@ export const PLANETS = BODIES.filter((b) => b.id !== 'sun' && b.shape !== 'aster
 ============================================================ */
 export const PLANET_MOONS = {
   earth: [
-    { id: 'moon', fa: 'ماه', en: 'Moon', radius: 0.13, orbit: 0.98, period: 5.2, phase: 0.6, inc: 0.09, color: '#cfd6e2' },
+    { id: 'moon', fa: 'ماه', en: 'Moon', radius: 0.13, orbit: 0.98, period: 12.0, phase: 0.6, inc: 0.09, color: '#cfd6e2' },
   ],
   mars: [
-    { id: 'phobos', fa: 'فوبوس', en: 'Phobos', radius: 0.045, orbit: 0.62, period: 1.9, phase: 1.2, inc: 0.05, color: '#b8a898' },
-    { id: 'deimos', fa: 'دیموس', en: 'Deimos', radius: 0.035, orbit: 0.9, period: 3.4, phase: 4.1, inc: 0.08, color: '#c4b6a6' },
+    { id: 'phobos', fa: 'فوبوس', en: 'Phobos', radius: 0.045, orbit: 0.62, period: 4.6, phase: 1.2, inc: 0.05, color: '#b8a898' },
+    { id: 'deimos', fa: 'دیموس', en: 'Deimos', radius: 0.035, orbit: 0.9, period: 8.0, phase: 4.1, inc: 0.08, color: '#c4b6a6' },
   ],
   jupiter: [
-    { id: 'io', fa: 'آیو', en: 'Io', radius: 0.085, orbit: 1.86, period: 3.1, phase: 0.4, inc: 0.03, color: '#e8d27a' },
-    { id: 'europa', fa: 'اروپا', en: 'Europa', radius: 0.078, orbit: 2.22, period: 4.5, phase: 2.0, inc: 0.04, color: '#d9cdb4' },
-    { id: 'ganymede', fa: 'گانیمد', en: 'Ganymede', radius: 0.11, orbit: 2.62, period: 6.4, phase: 3.3, inc: 0.03, color: '#b8ac9a' },
-    { id: 'callisto', fa: 'کالیستو', en: 'Callisto', radius: 0.1, orbit: 3.05, period: 8.8, phase: 5.0, inc: 0.05, color: '#8a8275' },
+    { id: 'io', fa: 'آیو', en: 'Io', radius: 0.085, orbit: 1.86, period: 7.2, phase: 0.4, inc: 0.03, color: '#e8d27a' },
+    { id: 'europa', fa: 'اروپا', en: 'Europa', radius: 0.078, orbit: 2.22, period: 10.5, phase: 2.0, inc: 0.04, color: '#d9cdb4' },
+    { id: 'ganymede', fa: 'گانیمد', en: 'Ganymede', radius: 0.11, orbit: 2.62, period: 14.5, phase: 3.3, inc: 0.03, color: '#b8ac9a' },
+    { id: 'callisto', fa: 'کالیستو', en: 'Callisto', radius: 0.1, orbit: 3.05, period: 19.5, phase: 5.0, inc: 0.05, color: '#8a8275' },
   ],
   saturn: [
-    { id: 'enceladus', fa: 'انسلادوس', en: 'Enceladus', radius: 0.045, orbit: 3.6, period: 2.8, phase: 0.3, inc: 0.04, color: '#eef2f6' },
-    { id: 'rhea', fa: 'رئا', en: 'Rhea', radius: 0.062, orbit: 4.05, period: 3.8, phase: 1.7, inc: 0.05, color: '#d8d4ca' },
-    { id: 'titan', fa: 'تیتان', en: 'Titan', radius: 0.105, orbit: 4.75, period: 5.6, phase: 3.0, inc: 0.04, color: '#e2b978' },
-    { id: 'iapetus', fa: 'یاپتوس', en: 'Iapetus', radius: 0.06, orbit: 5.5, period: 8.2, phase: 4.6, inc: 0.09, color: '#a89c8c' },
+    { id: 'enceladus', fa: 'انسلادوس', en: 'Enceladus', radius: 0.045, orbit: 3.6, period: 7.0, phase: 0.3, inc: 0.04, color: '#eef2f6' },
+    { id: 'rhea', fa: 'رئا', en: 'Rhea', radius: 0.062, orbit: 4.05, period: 9.2, phase: 1.7, inc: 0.05, color: '#d8d4ca' },
+    { id: 'titan', fa: 'تیتان', en: 'Titan', radius: 0.105, orbit: 4.75, period: 13.0, phase: 3.0, inc: 0.04, color: '#e2b978' },
+    { id: 'iapetus', fa: 'یاپتوس', en: 'Iapetus', radius: 0.06, orbit: 5.5, period: 18.5, phase: 4.6, inc: 0.09, color: '#a89c8c' },
   ],
   uranus: [
-    { id: 'miranda', fa: 'میراندا', en: 'Miranda', radius: 0.04, orbit: 1.55, period: 2.6, phase: 0.8, inc: 0.22, color: '#c8d0d6' },
-    { id: 'ariel', fa: 'آریل', en: 'Ariel', radius: 0.062, orbit: 1.9, period: 3.8, phase: 2.2, inc: 0.2, color: '#d2dae0' },
-    { id: 'umbriel', fa: 'آمبریل', en: 'Umbriel', radius: 0.056, orbit: 2.22, period: 4.4, phase: 3.7, inc: 0.2, color: '#8d939c' },
-    { id: 'titania', fa: 'تیتانیا', en: 'Titania', radius: 0.07, orbit: 2.6, period: 4.9, phase: 5.1, inc: 0.21, color: '#c2c6cc' },
-    { id: 'oberon', fa: 'اوبرون', en: 'Oberon', radius: 0.066, orbit: 2.98, period: 5.7, phase: 0.2, inc: 0.21, color: '#aeb2b8' },
+    { id: 'miranda', fa: 'میراندا', en: 'Miranda', radius: 0.04, orbit: 1.55, period: 6.2, phase: 0.8, inc: 0.22, color: '#c8d0d6' },
+    { id: 'ariel', fa: 'آریل', en: 'Ariel', radius: 0.062, orbit: 1.9, period: 8.8, phase: 2.2, inc: 0.2, color: '#d2dae0' },
+    { id: 'umbriel', fa: 'آمبریل', en: 'Umbriel', radius: 0.056, orbit: 2.22, period: 10.2, phase: 3.7, inc: 0.2, color: '#8d939c' },
+    { id: 'titania', fa: 'تیتانیا', en: 'Titania', radius: 0.07, orbit: 2.6, period: 11.2, phase: 5.1, inc: 0.21, color: '#c2c6cc' },
+    { id: 'oberon', fa: 'اوبرون', en: 'Oberon', radius: 0.066, orbit: 2.98, period: 12.8, phase: 0.2, inc: 0.21, color: '#aeb2b8' },
   ],
   neptune: [
-    { id: 'proteus', fa: 'پروتئوس', en: 'Proteus', radius: 0.045, orbit: 1.45, period: 2.7, phase: 0.5, inc: 0.06, color: '#8f949c' },
-    { id: 'triton', fa: 'تریتون', en: 'Triton', radius: 0.095, orbit: 1.95, period: 4.6, phase: 1.9, inc: 0.28, color: '#d4d8dc', retrograde: true },
-    { id: 'nereid', fa: 'نرید', en: 'Nereid', radius: 0.035, orbit: 2.75, period: 7.6, phase: 3.6, inc: 0.3, color: '#b0b4ba' },
+    { id: 'proteus', fa: 'پروتئوس', en: 'Proteus', radius: 0.045, orbit: 1.45, period: 6.4, phase: 0.5, inc: 0.06, color: '#8f949c' },
+    { id: 'triton', fa: 'تریتون', en: 'Triton', radius: 0.095, orbit: 1.95, period: 10.5, phase: 1.9, inc: 0.28, color: '#d4d8dc', retrograde: true },
+    { id: 'nereid', fa: 'نرید', en: 'Nereid', radius: 0.035, orbit: 2.75, period: 16.5, phase: 3.6, inc: 0.3, color: '#b0b4ba' },
   ],
 };
 
@@ -1084,14 +1084,15 @@ export const REAL_PLANET_BY_ID = Object.fromEntries(REAL_PLANETS.map((p) => [p.i
 export const REAL_MODEL = {
   name: 'مدل واقعی منظومه شمسی',
   // جهت نمایشی حرکت منظومه در فضا (به سوی اوج خورشیدی در صورت فلکی هرکول)
-  motionDir: [0.82, 0.34, -0.46],
-  motionSpeed: 1.35, // واحد صحنه بر ثانیه در سرعت ۱× (نمایشی)
-  flowSpeed: 4.2, // سرعت نمایشی گذر غبار نزدیک از کنار منظومه (واحد بر ثانیه)
-  fieldSpeed: 2.0, // سرعت نمایشی گذر ستاره‌های میدان (واحد بر ثانیه)
+  // جهت حرکت منظومه تقریباً در راستای صفحهٔ مدارها و افقی روی صفحه (به سوی اوج خورشیدی/هرکول)
+  motionDir: [0.94, 0.16, -0.3],
+  motionSpeed: 2.3, // واحد صحنه بر ثانیه در سرعت ۱× (نمایشی)
+  flowSpeed: 6.2, // سرعت نمایشی گذر غبار نزدیک از کنار منظومه (واحد بر ثانیه)
+  fieldSpeed: 2.3, // ستاره‌های میدان هم‌گام با حرکت واقعی منظومه در فضا عقب می‌روند
   earthOrbitSeconds: 11, // دورهٔ مداری نمایشی زمین در سرعت ۱×
   periodExponent: 0.55, // فشرده‌سازی دوره‌های مداری؛ نسبت سرعت‌ها به واقعیت نزدیک‌تر است
-  trailSeconds: 14, // طول ردّ مارپیچ پشت سیاره‌ها (ثانیهٔ شبیه‌سازی)
-  wakeLength: 10, // طول دنبالهٔ نورانی پشت خورشید (نمایشی)
+  trailSeconds: 16, // طول ردّ مارپیچ پشت سیاره‌ها (ثانیهٔ شبیه‌سازی)
+  wakeLength: 20, // طول دنبالهٔ نورانی پشت خورشید (نمایشی)
   earthSpinRadPerSec: 0.6,
   spinExponent: 0.35,
   sunGalacticSpeedKms: 230,
@@ -1108,15 +1109,27 @@ export const REAL_MODEL = {
     uranus: 24.0,
     neptune: 28.0,
   },
+  // کجی مدارها نسبت به صفحهٔ مرجع: در واقعیت چند درجه است؛ برای دیده‌شدن صفحه‌های جداگانه کمی بزرگ‌نمایی شده
   displayInclDeg: {
-    mercury: 7.0,
-    venus: 3.4,
-    earth: 0,
-    mars: 1.85,
-    jupiter: 1.3,
-    saturn: 2.49,
-    uranus: 0.77,
-    neptune: 1.77,
+    mercury: 14.5,
+    venus: 8.5,
+    earth: 5.5,
+    mars: 9.0,
+    jupiter: 6.5,
+    saturn: 10.0,
+    uranus: 13.0,
+    neptune: 7.5,
+  },
+  // طول گرهٔ صعودی (درجه) — جهت کج‌شدن هر مدار در فضا متفاوت است
+  displayNodeDeg: {
+    mercury: 48.3,
+    venus: 76.7,
+    earth: 104.0,
+    mars: 49.6,
+    jupiter: 100.5,
+    saturn: 113.7,
+    uranus: 74.0,
+    neptune: 131.8,
   },
   facts: [
     {
@@ -1140,8 +1153,12 @@ export const REAL_MODEL = {
       text: 'خط‌های رنگی پشت سر سیاره‌ها مسیر گذشتهٔ آن‌ها در فضاست: سیاره‌های نزدیک‌تر مثل عطارد حلقه‌های مارپیچ بیشتری می‌سازند و سیاره‌های دورتر کمان‌های بلندتری دارند.',
     },
     {
+      title: 'هر سیاره در صفحهٔ خودش می‌چرخد',
+      text: 'مدار سیاره‌ها در یک صفحهٔ واحد نیست: هر مدار کجی و جهت گرهٔ متفاوتی دارد و صفحه‌اش با بقیه زاویه می‌سازد. در واقعیت این کجی‌ها چند درجه است و در این صحنه برای دیده‌شدن کمی بزرگ‌تر شده‌اند.',
+    },
+    {
       title: 'این نمایش چه چیزی را ساده کرده؟',
-      text: 'اندازه‌ها، فاصله‌ها، دوره‌های مداری و سرعت حرکت خورشید برای خوانایی فشرده یا نمایشی شده‌اند؛ اما خروج از مرکز و کجی مدارها، جهت چرخش‌ها و ترتیب سرعت‌ها واقعی است. سرعت‌های واقعی مداری هر سیاره در کارت آن آمده است.',
+      text: 'اندازه‌ها، فاصله‌ها، دوره‌های مداری و سرعت حرکت خورشید برای خوانایی فشرده یا نمایشی شده‌اند؛ اما خروج از مرکز، ترتیب کجی مدارها، جهت چرخش‌ها و ترتیب سرعت‌ها واقعی است. سرعت‌های واقعی مداری هر سیاره در کارت آن آمده است.',
     },
   ],
 };
@@ -1210,11 +1227,15 @@ export function realOrbitPosition(id, t, out = null) {
   const nu = Math.atan2(Math.sqrt(1 - e * e) * Math.sin(E), Math.cos(E) - e);
   const u = nu + ((p.perihelionDeg ?? 0) * Math.PI) / 180;
   const incl = ((REAL_MODEL.displayInclDeg[id] ?? 0) * Math.PI) / 180;
-  const x = Math.cos(u) * r;
-  const s = Math.sin(u) * r;
-  o.x = x;
-  o.y = s * Math.sin(incl);
-  o.z = s * Math.cos(incl);
+  const node = ((REAL_MODEL.displayNodeDeg[id] ?? 0) * Math.PI) / 180;
+  // مختصات در صفحهٔ مدار، سپس کج‌کردن حول محور گره و چرخاندن صفحه به اندازهٔ طول گره
+  const xo = Math.cos(u) * r;
+  const so = Math.sin(u) * r;
+  const yi = so * Math.sin(incl);
+  const zi = so * Math.cos(incl);
+  o.x = xo * Math.cos(node) + zi * Math.sin(node);
+  o.y = yi;
+  o.z = -xo * Math.sin(node) + zi * Math.cos(node);
   return o;
 }
 
@@ -1227,14 +1248,19 @@ export function realOrbitPath(id, segments = 180) {
   const e = p.eccentricity || 0;
   const omega = (p.perihelionDeg * Math.PI) / 180;
   const incl = ((REAL_MODEL.displayInclDeg[id] ?? 0) * Math.PI) / 180;
+  const node = ((REAL_MODEL.displayNodeDeg[id] ?? 0) * Math.PI) / 180;
+  const cn = Math.cos(node);
+  const sn = Math.sin(node);
   for (let i = 0; i <= segments; i++) {
     const E = (i / segments) * Math.PI * 2;
     const r = a * (1 - e * Math.cos(E));
     const nu = Math.atan2(Math.sqrt(1 - e * e) * Math.sin(E), Math.cos(E) - e);
     const u = nu + omega;
-    const x = Math.cos(u) * r;
-    const s = Math.sin(u) * r;
-    out.push({ x, y: s * Math.sin(incl), z: s * Math.cos(incl) });
+    const xo = Math.cos(u) * r;
+    const so = Math.sin(u) * r;
+    const yi = so * Math.sin(incl);
+    const zi = so * Math.cos(incl);
+    out.push({ x: xo * cn + zi * sn, y: yi, z: -xo * sn + zi * cn });
   }
   return out;
 }

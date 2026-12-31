@@ -202,11 +202,11 @@ test('skydome keeps only the yellow Sun daily path and drops planet/moon/eclipti
   assert.ok(game.includes('DEFAULT_LAYERS = { constellations: true, zodiac: false, sun: true }'));
 });
 
-test('metadata and version reflect 20 games and version 2.17.0', () => {
+test('metadata and version reflect 20 games and version 2.18.0', () => {
   const html = read('index.html');
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '2.17.0');
-  assert.equal(read('docs/VERSION').trim(), '2.17.0');
+  assert.equal(pkg.version, '2.18.0');
+  assert.equal(read('docs/VERSION').trim(), '2.18.0');
   assert.ok(html.includes('۲۰ بازی'));
   assert.ok(!html.includes('۱۹ بازی'));
   assert.ok(!html.includes('۱۳ بازی'));

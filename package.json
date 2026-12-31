@@ -1,7 +1,7 @@
 {
   "name": "astro-games",
   "private": true,
-  "version": "2.17.0",
+  "version": "2.18.0",
   "type": "module",
   "description": "رصدخانه بازی‌های آموزشی نجوم — بیست بازی تعاملی سه‌بعدی و دوبعدی برای یادگیری نجوم",
   "license": "MIT",
@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "assets": "node scripts/build-babylon-assets.mjs",
     "assets:solar": "node scripts/build-solar-assets.mjs",
+    "assets:workshop": "node scripts/build-workshop-assets.mjs",
     "assets:defense": "node scripts/build-defense-assets.mjs"
   },
   "dependencies": {

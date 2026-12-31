@@ -363,3 +363,104 @@ test('real model realism: varied real sizes, eccentric orbits and steeper real-l
   const model = read('src/games/solar/RealSolarModel.jsx');
   assert.ok(model.includes('خروج از مرکز مدار (بیضی)'));
 });
+
+test('real model: every planet orbit lies in its own tilted plane (no single flat disc)', () => {
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  const normals = {};
+  const incls = [];
+  for (const rp of REAL_PLANETS) {
+    const incl = REAL_MODEL.displayInclDeg?.[rp.id];
+    const node = REAL_MODEL.displayNodeDeg?.[rp.id];
+    assert.ok(incl > 3 && incl < 30, `${rp.id} display inclination ${incl}`);
+    assert.ok(node >= 0 && node < 360, `${rp.id} ascending node ${node}`);
+    incls.push(incl);
+    const path = realOrbitPath(rp.id, 360);
+    assert.ok(path.length > 100);
+    const a = path[0];
+    const b = path[Math.floor(path.length / 3)];
+    const c = path[Math.floor((path.length * 2) / 3)];
+    const ab = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
+    const ac = { x: c.x - a.x, y: c.y - a.y, z: c.z - a.z };
+    const nx = ab.y * ac.z - ab.z * ac.y;
+    const ny = ab.z * ac.x - ab.x * ac.z;
+    const nz = ab.x * ac.y - ab.y * ac.x;
+    const len = Math.hypot(nx, ny, nz);
+    const n = { x: nx / len, y: ny / len, z: nz / len };
+    normals[rp.id] = n;
+    // همهٔ نقاط مسیر در همان صفحهٔ کج‌شده‌اند (فاصله از صفحه تقریباً صفر)
+    for (const p of path) {
+      assert.ok(Math.abs(p.x * n.x + p.y * n.y + p.z * n.z) < 1e-9, `${rp.id} path point off its plane`);
+    }
+    // کجی واقعی صفحه با incl هم‌خوان است: مؤلفهٔ عمودی نرمال برابر cos(incl) است
+    assert.ok(Math.abs(Math.abs(n.y) - Math.cos((incl * Math.PI) / 180)) < 1e-6, `${rp.id} plane tilt`);
+  }
+  assert.equal(new Set(incls).size, REAL_PLANETS.length, 'each planet has its own inclination');
+  let angledPairs = 0;
+  const ids = REAL_PLANETS.map((p) => p.id);
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const a = normals[ids[i]];
+      const b = normals[ids[j]];
+      const ang = (Math.acos(Math.min(1, Math.abs(a.x * b.x + a.y * b.y + a.z * b.z))) * 180) / Math.PI;
+      if (ang > 5) angledPairs++;
+    }
+  }
+  assert.ok(angledPairs >= 10, `orbit planes visibly differ (${angledPairs} pairs above 5°)`);
+  // واقعیت: ترتیب کجی عطارد > ناهید > زمین نیست؛ فقط باید داده برای همهٔ سیارات موجود باشد
+  assert.ok(REAL_MODEL.facts.some((f) => f.title.includes('صفحهٔ خودش')));
+  const scene = read('src/games/solar/realSolarSystemScene.js');
+  assert.ok(scene.includes('realOrbitPath(rp.id, 200)'));
+  const data = read('src/games/solar/solarData.js');
+  assert.ok(data.includes('displayNodeDeg'));
+});
+
+test('real model: Sun motion through space is obvious with streaming star layers and long wake', () => {
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  assert.ok(REAL_MODEL.motionSpeed >= 2.2, 'faster travel through space');
+  assert.ok(REAL_MODEL.fieldSpeed >= 2.0, 'field stars stream at comparable pace');
+  assert.ok(REAL_MODEL.wakeLength >= 16, 'longer glowing wake behind the Sun');
+  assert.ok(REAL_MODEL.trailSeconds >= 15, 'longer helical trails');
+  const v = realMotionVec();
+  assert.ok(Math.abs(v[0]) > 0.8, 'motion mostly sideways on screen so the Sun leads the frame');
+  const scene = read('src/games/solar/realSolarSystemScene.js');
+  for (const token of [
+    'createStreamLayer',
+    'streamLayers',
+    'updateStream(t, camPos)',
+    'nearFade',
+    'overviewOffset',
+    'refreshOverviewTarget',
+    'motionLabel',
+  ]) {
+    assert.ok(scene.includes(token), `real scene motion token ${token}`);
+  }
+  // ستاره‌های جاری در لایه‌های نزدیک و دور جداگانه‌اند و از کنار دوربین نرم محو می‌شوند
+  assert.ok(scene.includes('uMin: -82') && scene.includes('uMin: -155'));
+  assert.ok(scene.includes('wakeSprites'));
+});
+
+test('solar moons layer: slower orbits and clickable name labels beside each moon', () => {
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  const all = Object.values(PLANET_MOONS).flat();
+  assert.ok(all.length >= 18);
+  for (const m of all) assert.ok(m.period >= 4, `${m.id} period ${m.period} is slow enough to follow`);
+  assert.ok(PLANET_MOONS.earth[0].period >= 10, 'Moon takes its time');
+  assert.ok(PLANET_MOONS.saturn.find((m) => m.id === 'titan').period >= 12);
+  assert.ok(PLANET_MOONS.neptune.find((m) => m.id === 'triton').period >= 10);
+  const scene = read('src/games/solar/SolarScene.js');
+  for (const token of [
+    "kind: 'moon'",
+    'fa: mo.data.fa',
+    'parentR,',
+    'mo.mesh.rotation.y += dt * 0.12',
+    'if (state.layers.moons && PLANET_MOONS[b.id])',
+  ]) {
+    assert.ok(scene.includes(token), `SolarScene moon token ${token}`);
+  }
+  const game = read('src/games/solar/SolarGame.jsx');
+  for (const token of ["s.kind === 'moon'", 's-label--moon', 'selectedBody === s.parent', 'onSelect(s.parent)', '{s.fa}']) {
+    assert.ok(game.includes(token), `SolarGame moon label token ${token}`);
+  }
+  const css = read('src/styles/solar.css');
+  assert.ok(css.includes('.s-label--moon'));
+});
