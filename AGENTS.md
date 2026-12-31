@@ -18,6 +18,7 @@ npm test          # آزمون‌های واحد Node برای داده‌ها،
 npm run typecheck # بررسی نوع‌های TypeScript (tsc --noEmit) برای موتور Babylon و صحنهٔ کارگاه
 npm run assets    # بازتولید assets/env/astro_space_1k.hdr و assets/models/workshop_probe.glb
 npm run assets:solar # بازتولید بافت‌های WebP منظومهٔ شمسی در public/assets/solar (Solar System Scope، CC BY 4.0)
+npm run assets:workshop # ساخت بافت‌های واقعی WebP کارگاه (ناسا + Solar System Scope) در public/assets/workshop همراه CREDITS.md
 npm run assets:defense # دانلود و بررسی مدل‌های NASA 3D Resources در public/assets/defense (کاوشگر Deep Impact، تراکتور Deep Space 1، سیارک RQ36) همراه CREDITS.md
 ```
 
@@ -31,8 +32,9 @@ npm run assets:defense # دانلود و بررسی مدل‌های NASA 3D Reso
 - `src/games/<game>/` — هر بازی: کامپوننت اصلی، صحنه، داده و اجزای همان بازی (در `constellation/` پوشهٔ `art/` تصویرهای Free Art License و `constellationArtData.js` نگاشت آن‌هاست). `workshop/workshopBabylonScene.ts` صحنهٔ پایلوت Babylon.js است.
 - `scripts/build-babylon-assets.mjs` — سازندهٔ دارایی‌های رویه‌ای Babylon: محیط HDR فضایی (RGBE) و مدل GLB کاوشگر با انیمیشن؛ خروجی در `public/assets/`.
 - `src/games/defense/` — بازی «سپر زمین» (از ۲٫۱۴٫۰، هنر/صدا ۲٫۱۵٫۰): `defenseConfig.js` تنها منبع اعداد تعادل و مراحل، `defenseData.js` ریاضیات/نما/متن‌های خالص، `defenseSim.js` شبیه‌سازی قطعی گام‌ثابت (بدون DOM/Three)، `defenseScene.js` صحنهٔ سه‌بعدی (بافت واقعی زمین از `public/assets/solar/`، مدل‌های GLB از `public/assets/defense/` با `GLTFLoader`، کیفیت `?quality=low|mid|high`، آسمان تمیز بدون `createSkybox`) و `DefenseGame.jsx` رابط. منطق بازی را در فایل‌های خالص نگه دارید تا در `tests/defense.test.js` بدون مرورگر آزمون شود. نکته: `defenseScene.js` عمداً در فهرست صحنه‌های نیازمند اسکای‌باکس در `tests/engine.test.js` نیست، اما همچنان باید `createSpaceEnvironment`، `createLensFlare`، `env.dispose()` و `disposeScene` داشته باشد و از `lab3d.js` استفاده کند.
+- `scripts/build-workshop-assets.mjs` — سازندهٔ بافت‌های واقعی WebP بازی «ساختار اجرام منظومه شمسی» از NASA SVS (Blue Marble و LROC Moon)، NASA 3D Resources و Solar System Scope (CC BY 4.0)؛ خروجی در `public/assets/workshop/` همراه `CREDITS.md`. صحنهٔ کارگاه در `bootstrap()` این بافت‌ها را با `loadWorkshopTextures` بارگذاری می‌کند و در صورت خطا بافت رویه‌ای قبلی را نگه می‌دارد؛ `normalCanvasFromAlbedo` در `textures.ts` نقشهٔ برجستگی ماه/عطارد/مریخ را از روشنایی همان عکس واقعی می‌سازد. هنگام `disposeCurrentBody` فقط متریال‌ها آزاد می‌شوند و بافت‌های کش‌شده (`nasaTex`/`texCache`) می‌مانند.
 - `scripts/build-solar-assets.mjs` — سازندهٔ بافت‌های WebP بازی «کارآگاه منظومهٔ شمسی» از Solar System Scope (CC BY 4.0) در دو کیفیت 2K/1K؛ خروجی در `public/assets/solar/` همراه `CREDITS.md`. هیچ دانلودی در زمان اجرا انجام نمی‌شود.
-- `public/assets/` — دارایی‌های همراه‌بسته‌شدهٔ Babylon (HDR و GLB)؛ هیچ دارایی از CDN بارگذاری نمی‌شود.
+- `public/assets/` — دارایی‌های همراه‌بسته‌شدهٔ Babylon (HDR و GLB) و پوشه‌های `solar/`، `workshop/` (بافت‌های واقعی WebP با CREDITS.md) و `defense/`؛ هیچ دارایی از CDN بارگذاری نمی‌شود.
 - `src/components/ui.jsx` — اجزای مشترک (TopBar، IconButton، Modal، Toast، StarRating، ScoreRing، Confetti، GameLoader، ErrorBoundary)؛ `src/components/MiniQuiz.jsx` آزمون کوتاه مشترک بازی‌های تازه.
 - `src/styles/` — `tokens.css`، `base.css`، `ui.css`، `landing.css`، `lab.css` (استایل مشترک آزمایشگاه‌های تازه؛ در `main.jsx` باید پس از CSS بازی‌ها import شود) و یک فایل برای هر بازی.
 - `src/utils/` — `format.js`، `math.js`، `storage.js`، `noise.js`، `jalali.js` (تبدیل و قالب‌بندی تاریخ هجری شمسی).

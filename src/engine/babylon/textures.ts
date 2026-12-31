@@ -481,6 +481,25 @@ export function getPlanetCanvas(kind: string): HTMLCanvasElement {
 ============================================================ */
 let _sunCache: HTMLCanvasElement | null = null;
 /** بافت شیدسپهر خورشید: دانه‌های همرفتی ریز، شبکهٔ روشن، لکه‌های خورشیدی با نیم‌سایه و رگه‌های شعاعی */
+const _albedoNormalCache = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+/** ساخت نقشهٔ نرمال (برجستگی) از روشنایی یک عکس واقعی برای اجسام سنگی مانند ماه، عطارد و مریخ */
+export function normalCanvasFromAlbedo(canvas: HTMLCanvasElement, strength = 3.2): HTMLCanvasElement {
+  const hit = _albedoNormalCache.get(canvas);
+  if (hit) return hit;
+  const W = canvas.width;
+  const H = canvas.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx || !W || !H) return canvas;
+  const src = ctx.getImageData(0, 0, W, H).data;
+  const height = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    height[i] = (src[i * 4] * 0.299 + src[i * 4 + 1] * 0.587 + src[i * 4 + 2] * 0.114) / 255;
+  }
+  const out = heightToNormalCanvas(height, W, H, strength, true);
+  _albedoNormalCache.set(canvas, out);
+  return out;
+}
+
 export function getSunCanvas(): HTMLCanvasElement {
   if (_sunCache) return _sunCache;
   const W = 1024;

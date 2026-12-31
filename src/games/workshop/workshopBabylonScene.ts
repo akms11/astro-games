@@ -44,6 +44,7 @@ import {
   getSunCanvas,
   getSunGranuleCanvas,
   makeLabelCanvas,
+  normalCanvasFromAlbedo,
 } from '../../engine/babylon/textures';
 import { createPlasmaSystem, createStardust, createSunEjectaSystem } from '../../engine/babylon/particles';
 import type { ParticleHandle } from '../../engine/babylon/particles';
@@ -55,6 +56,60 @@ const BODY_R = 2.0;
 const PHI_LEN = Math.PI * 1.5;
 const CAM_FOV = 0.74;
 const ASSET_BASE = import.meta.env.BASE_URL || './';
+
+/* ============================================================
+   بافت‌های واقعی ناسا برای اجرام کارگاه (public/assets/workshop)
+   ============================================================ */
+const WORKSHOP_TEX_FILES = {
+  sun: 'sun.webp',
+  moon: 'moon.webp',
+  mercury: 'mercury.webp',
+  venus: 'venus.webp',
+  earth_day: 'earth_day.webp',
+  earth_clouds: 'earth_clouds.webp',
+  earth_normal: 'earth_normal.webp',
+  mars: 'mars.webp',
+  jupiter: 'jupiter.webp',
+  saturn: 'saturn.webp',
+  saturn_ring: 'saturn_ring.webp',
+  uranus: 'uranus.webp',
+  neptune: 'neptune.webp',
+} as const;
+type NasaTexKey = keyof typeof WORKSHOP_TEX_FILES;
+const _nasaCanvasCache: Partial<Record<NasaTexKey, HTMLCanvasElement>> = {};
+
+function loadImageCanvas(url: string): Promise<HTMLCanvasElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth || 1024;
+        c.height = img.naturalHeight || 512;
+        const ctx = c.getContext('2d');
+        if (!ctx) {
+          reject(new Error('canvas 2d unavailable'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0);
+        resolve(c);
+      } catch (err) {
+        reject(err);
+      }
+    };
+    img.onerror = () => reject(new Error(`image load failed: ${url}`));
+    img.src = url;
+  });
+}
+
+async function loadNasaCanvas(key: NasaTexKey): Promise<HTMLCanvasElement> {
+  const cached = _nasaCanvasCache[key];
+  if (cached) return cached;
+  const c = await loadImageCanvas(`${ASSET_BASE}assets/workshop/${WORKSHOP_TEX_FILES[key]}`);
+  _nasaCanvasCache[key] = c;
+  return c;
+}
 
 const TEXTURE_LAYER: Record<string, string> = {
   sun: 'photosphere',
@@ -702,6 +757,7 @@ class WorkshopImpl {
   private texCache: Record<string, BodyTextures> = {};
   private ringTexture: DynamicTexture | null = null;
   private glowTexture: DynamicTexture | null = null;
+  private nasaTex: Partial<Record<NasaTexKey, DynamicTexture>> = {};
 
   private keyLight!: DirectionalLight;
   private shadowGen: ShadowGenerator | null = null;
@@ -860,6 +916,9 @@ class WorkshopImpl {
       scene.environmentTexture = hdr;
       scene.environmentIntensity = 0.95;
     }
+
+    /* ---------- بافت‌های واقعی ناسا (اگر بارگذاری نشد، بافت رویه‌ای جایگزین می‌شود) ---------- */
+    await this.loadWorkshopTextures();
 
     /* ---------- آسمان عمیق ---------- */
     scene.fogMode = Scene.FOGMODE_NONE;
@@ -1061,27 +1120,67 @@ class WorkshopImpl {
     return c;
   }
 
+  /** بارگذاری موازی عکس‌های واقعی ناسا به‌صورت DynamicTexture برای هر صحنه */
+  private async loadWorkshopTextures(): Promise<void> {
+    const keys = Object.keys(WORKSHOP_TEX_FILES) as NasaTexKey[];
+    await Promise.all(
+      keys.map(async (key) => {
+        try {
+          const canvas = await loadNasaCanvas(key);
+          if (this.disposed) return;
+          const linear = key === 'earth_normal';
+          const alpha = key === 'earth_clouds' || key === 'saturn_ring';
+          this.nasaTex[key] = this.track(
+            canvasTexture(this.scene, `nasa-${key}`, canvas, {
+              anisotropy: this.quality.anisotropy,
+              hasAlpha: alpha,
+              gammaSpace: !linear,
+            })
+          );
+        } catch (err) {
+          if (import.meta.env?.DEV) console.warn(`[workshop] بافت واقعی ${key} بارگذاری نشد؛ نسخهٔ رویه‌ای جایگزین می‌شود:`, err);
+        }
+      })
+    );
+  }
+
   /* ---------- بافت‌های هر جسم (تولید تنبل + کش) ---------- */
   private texturesForBody(id: string): BodyTextures {
     if (this.texCache[id]) return this.texCache[id];
     const scene = this.scene;
     const aniso = this.quality.anisotropy;
     const out: BodyTextures = {};
+    const fallbackTex = (
+      name: string,
+      canvas: HTMLCanvasElement | null | undefined,
+      opts: { gammaSpace?: boolean; hasAlpha?: boolean } = {}
+    ): DynamicTexture | undefined => {
+      if (!canvas) return undefined;
+      return this.track(canvasTexture(scene, name, canvas, { anisotropy: aniso, ...opts }));
+    };
     if (id === 'earth') {
       const maps = getEarthMaps();
-      out.albedo = this.track(canvasTexture(scene, 'earth-albedo', maps.albedo, { anisotropy: aniso }));
-      if (maps.normal) out.normal = this.track(canvasTexture(scene, 'earth-normal', maps.normal, { gammaSpace: false, anisotropy: aniso }));
-      if (maps.clouds) out.clouds = this.track(canvasTexture(scene, 'earth-clouds', maps.clouds, { hasAlpha: true, anisotropy: aniso }));
+      out.albedo = this.nasaTex.earth_day || fallbackTex('earth-albedo', maps.albedo);
+      out.normal = this.nasaTex.earth_normal || fallbackTex('earth-normal', maps.normal, { gammaSpace: false });
+      out.clouds = this.nasaTex.earth_clouds || fallbackTex('earth-clouds', maps.clouds, { hasAlpha: true });
     } else if (id === 'moon' || id === 'mercury' || id === 'mars') {
       const maps = getRockyMaps(id);
-      out.albedo = this.track(canvasTexture(scene, `${id}-albedo`, maps.albedo, { anisotropy: aniso }));
-      if (maps.normal) out.normal = this.track(canvasTexture(scene, `${id}-normal`, maps.normal, { gammaSpace: false, anisotropy: aniso }));
+      const real = this.nasaTex[id as NasaTexKey];
+      out.albedo = real || fallbackTex(`${id}-albedo`, maps.albedo);
+      if (real) {
+        // نقشهٔ برجستگی از روشنایی همان عکس واقعی ساخته می‌شود تا گودال‌ها و ناهمواری‌ها برجسته شوند
+        const srcCanvas = _nasaCanvasCache[id as NasaTexKey] || maps.albedo;
+        const norm = normalCanvasFromAlbedo(srcCanvas, id === 'moon' ? 3.8 : 2.8);
+        out.normal = fallbackTex(`${id}-normal-real`, norm, { gammaSpace: false });
+      } else if (maps.normal) {
+        out.normal = fallbackTex(`${id}-normal`, maps.normal, { gammaSpace: false });
+      }
     } else if (id === 'sun') {
-      this.sunTex = this.track(canvasTexture(scene, 'sun-photosphere', getSunCanvas(), { anisotropy: aniso }));
+      this.sunTex = this.nasaTex.sun || this.track(canvasTexture(scene, 'sun-photosphere', getSunCanvas(), { anisotropy: aniso }));
       out.albedo = this.sunTex;
     } else {
-      const canvas = getPlanetCanvas(id);
-      out.albedo = this.track(canvasTexture(scene, `${id}-albedo`, canvas, { anisotropy: aniso }));
+      const real = this.nasaTex[id as NasaTexKey];
+      out.albedo = real || fallbackTex(`${id}-albedo`, getPlanetCanvas(id));
     }
     this.texCache[id] = out;
     return out;
@@ -1089,7 +1188,8 @@ class WorkshopImpl {
 
   private ringTex(): DynamicTexture {
     if (this.ringTexture) return this.ringTexture;
-    this.ringTexture = this.track(canvasTexture(this.scene, 'saturn-ring', getRingCanvas(), { hasAlpha: true, anisotropy: this.quality.anisotropy }));
+    const real = this.nasaTex.saturn_ring;
+    this.ringTexture = real || this.track(canvasTexture(this.scene, 'saturn-ring', getRingCanvas(), { hasAlpha: true, anisotropy: this.quality.anisotropy }));
     return this.ringTexture;
   }
 
@@ -1525,7 +1625,22 @@ class WorkshopImpl {
       this.selArcNode?.dispose();
       this.selArcNode = null;
       this.cloudsMesh = null;
-      this.currentGroup.dispose(false, true);
+      // متریال‌ها آزاد می‌شوند اما بافت‌های کش‌شده (ناسا/رویه‌ای) برای بازگشت دوباره به جسم نگه داشته می‌شوند
+      const groupRef = this.currentGroup;
+      const mats = new Set<{ dispose: (forceEffect?: boolean, forceTextures?: boolean) => void }>();
+      groupRef.getDescendants(false).forEach((o) => {
+        const mat = (o as unknown as { material?: unknown }).material;
+        if (Array.isArray(mat)) mat.forEach((m) => m && mats.add(m as { dispose: (a?: boolean, b?: boolean) => void }));
+        else if (mat) mats.add(mat as { dispose: (a?: boolean, b?: boolean) => void });
+      });
+      groupRef.dispose(false, false);
+      mats.forEach((m) => {
+        try {
+          m.dispose(false, false);
+        } catch {
+          /* بی‌صدا */
+        }
+      });
       this.currentGroup = null;
       this.layerEntries.clear();
     }

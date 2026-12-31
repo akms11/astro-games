@@ -3063,3 +3063,31 @@ body:has(.solar-modal) .modal-overlay {
   }
 }
 
+
+/* ---------- ۲٫۱۸٫۰: برچسب نام قمرها کنار قمر ---------- */
+.solar-root .s-label--moon {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 7px 1px 6px;
+  gap: 4px;
+  border-radius: 8px;
+  background: rgba(6, 10, 22, 0.66);
+  border-color: rgba(150, 178, 255, 0.16);
+  color: #dbe4f7;
+  pointer-events: auto;
+}
+.solar-root .s-label--moon .s-label__dot {
+  width: 5px;
+  height: 5px;
+  box-shadow: 0 0 6px var(--bc);
+}
+.solar-root .s-label--moon:hover {
+  border-color: var(--bc);
+  color: #fff;
+}
+@media (max-width: 860px) {
+  .solar-root .s-label--moon {
+    font-size: 9.5px;
+    padding: 1px 6px;
+  }
+}

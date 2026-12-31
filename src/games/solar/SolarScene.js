@@ -888,7 +888,13 @@ export function createSolarScene(container, callbacks = {}) {
     if (b.shape === 'asteroid') return Math.max(2.3, b.radius * 9 + 1.5);
     if (b.shape === 'kuiper') return Math.max(2.1, b.radius * 8 + 1.2);
     const ext = b.ring ? b.ring.outer * b.radius : b.radius;
-    return Math.max(4.4, ext * 3.3 + 2.1);
+    const base = Math.max(4.4, ext * 3.3 + 2.1);
+    // وقتی لایهٔ قمرها روشن است، دوربین کمی عقب‌تر می‌ایستد تا مدار همهٔ قمرهای سیاره در کادر جا شود
+    if (state.layers.moons && PLANET_MOONS[b.id]) {
+      const maxOrb = Math.max(...PLANET_MOONS[b.id].map((mm) => mm.orbit));
+      return Math.max(base, maxOrb * 2.6 + 1.2);
+    }
+    return base;
   }
 
   // شروع اولیه: اجرام کویپر، ابر اورت و دنباله‌دارها
@@ -1039,7 +1045,7 @@ export function createSolarScene(container, callbacks = {}) {
         const ang = (m.phase || 0) + t * (TAU / Math.max(0.5, m.period || 4)) * mo.dir;
         const s = Math.sin(ang) * m.orbit;
         mo.mesh.position.set(Math.cos(ang) * m.orbit, s * Math.sin(mo.inc), s * Math.cos(mo.inc));
-        mo.mesh.rotation.y += dt * 0.35;
+        mo.mesh.rotation.y += dt * 0.12;
       }
     }
 
@@ -1289,6 +1295,35 @@ export function createSolarScene(container, callbacks = {}) {
           const s = projectToScreen(p, camera, w, h);
           out.push({ id: c.id, x: s.x, y: s.y, r: 10, visible: s.visible, z: s.z, kind: 'comet' });
         });
+      }
+      if (L.moons) {
+        // قمرها با نام برای نمایش کنار قمر (وقتی سیارهٔ مادر فوکوس است یا دوربین نزدیک شده)
+        for (const mo of moonObjs) {
+          const parent = bodies[mo.planetId];
+          if (!parent) continue;
+          const anchor = moonAnchors[mo.planetId];
+          tmpV.copy(anchor.position).add(mo.mesh.position);
+          const s = projectToScreen(tmpV, camera, w, h);
+          const pp = parent.mesh.position;
+          const dist = camera.position.distanceTo(pp);
+          const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
+          const parentR = dist > 0.001 ? ((parent.data.radius * 1.05) / dist / (2 * tanHalf)) * h : 0;
+          const inView = s.visible && s.x > -80 && s.x < w + 80 && s.y > -60 && s.y < h + 60;
+          out.push({
+            id: `moon:${mo.planetId}:${mo.data.id}`,
+            kind: 'moon',
+            parent: mo.planetId,
+            moId: mo.data.id,
+            fa: mo.data.fa,
+            color: mo.data.color || '#cfd6e2',
+            x: s.x,
+            y: s.y,
+            r: 6,
+            visible: inView,
+            z: s.z,
+            parentR,
+          });
+        }
       }
       return out;
     },

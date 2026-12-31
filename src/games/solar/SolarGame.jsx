@@ -85,6 +85,27 @@ function SolarOverlay({
     <div className="scene-overlay s-overlay">
       {screens.map((s) => {
         if (!s.visible) return null;
+        if (s.kind === 'moon') {
+          // نام قمرها کنار خودشان؛ در نمای کلی فقط وقتی سیارهٔ مادر فوکوس شده یا دوربین نزدیک است
+          if (!(selectedBody === s.parent || (selectedBody === null && s.parentR > 26))) return null;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              className="s-label s-label--moon"
+              style={{ left: s.x, top: s.y - 15, '--bc': s.color }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect(s.parent);
+              }}
+              tabIndex={-1}
+            >
+              <span className="s-label__dot" />
+              {s.fa}
+            </button>
+          );
+        }
         const b = INFO_BY_ID[s.id];
         if (!b) return null;
         const isTarget = answered && targetId === s.id;
@@ -775,7 +796,7 @@ export default function SolarGame({ onExit }) {
               : id === 'asteroids'
                 ? 'سیارک‌ها: کمربند سیارک‌ها و چهار سیارک سرشناس (سرس، وستا، پالاس، هیگیا)'
                 : id === 'moons'
-                  ? 'قمرها: قمرهای اصلی زمین، مریخ، مشتری، کیوان، اورانوس و نپتون'
+                  ? 'قمرها: قمرهای اصلی سیارات — برای دیدن نام قمرها روی سیاره بزن یا نزدیکش شو'
                   : 'دنباله‌دارها: موقعیت شبیه‌سازی‌شده در تاریخ انتخابی',
           'info',
           2600

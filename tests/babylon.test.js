@@ -178,3 +178,64 @@ test('workshop Sun layers model is more detailed: granulation, spots, prominence
     assert.ok(data.includes(`id: '${id}'`), `sun layer ${id} still exists`);
   }
 });
+
+test('workshop uses real self-hosted NASA textures with procedural fallback and credits', () => {
+  const files = {
+    sun: 'sun.webp',
+    moon: 'moon.webp',
+    mercury: 'mercury.webp',
+    venus: 'venus.webp',
+    earth_day: 'earth_day.webp',
+    earth_clouds: 'earth_clouds.webp',
+    earth_normal: 'earth_normal.webp',
+    mars: 'mars.webp',
+    jupiter: 'jupiter.webp',
+    saturn: 'saturn.webp',
+    saturn_ring: 'saturn_ring.webp',
+    uranus: 'uranus.webp',
+    neptune: 'neptune.webp',
+  };
+  for (const [key, file] of Object.entries(files)) {
+    const url = new URL(`../public/assets/workshop/${file}`, import.meta.url);
+    assert.ok(existsSync(url), `public/assets/workshop/${file} exists`);
+    const buf = readBuf(`public/assets/workshop/${file}`);
+    assert.ok(buf.length > 1200, `${key} has real content`);
+    assert.equal(buf.subarray(0, 4).toString('ascii'), 'RIFF', `${key} WebP RIFF header`);
+    assert.equal(buf.subarray(8, 12).toString('ascii'), 'WEBP', `${key} WebP marker`);
+  }
+  const credits = read('public/assets/workshop/CREDITS.md');
+  assert.ok(credits.includes('NASA'));
+  assert.ok(credits.includes('Blue Marble'));
+  assert.ok(credits.includes('LROC'));
+  assert.ok(credits.includes('CC BY 4.0'));
+  assert.ok(credits.includes('scripts/build-workshop-assets.mjs'));
+
+  const script = read('scripts/build-workshop-assets.mjs');
+  for (const token of ['nasa/NASA-3D-Resources', 'lroc_color_2k.jpg', 'bluemarble-2048.png', 'cwebp', 'CREDITS.md']) {
+    assert.ok(script.includes(token), `workshop asset script: ${token}`);
+  }
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.scripts['assets:workshop'], 'node scripts/build-workshop-assets.mjs');
+
+  const tex = read('src/engine/babylon/textures.ts');
+  assert.ok(tex.includes('export function normalCanvasFromAlbedo'));
+  const scene = read('src/games/workshop/workshopBabylonScene.ts');
+  for (const token of [
+    'WORKSHOP_TEX_FILES',
+    'loadWorkshopTextures',
+    'loadNasaCanvas',
+    "assets/workshop/",
+    'normalCanvasFromAlbedo',
+    "this.nasaTex.earth_day",
+    "this.nasaTex[id as NasaTexKey]",
+    'getEarthMaps()',
+    'getRockyMaps(id)',
+    'getPlanetCanvas(id)',
+    'getSunCanvas()',
+    'getRingCanvas()',
+  ]) {
+    assert.ok(scene.includes(token), `workshop scene NASA texture token ${token}`);
+  }
+  // هیچ آدرس بیرونی در کد بازی نیست (دارایی‌ها خودمیزبان‌اند)
+  assert.ok(!scene.includes('https://raw.githubusercontent.com') && !scene.includes('https://svs.gsfc.nasa.gov'));
+});

@@ -172,19 +172,28 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
   })();
   const sideE1 = new THREE.Vector3().crossVectors(V, new THREE.Vector3(0, 1, 0)).normalize();
   const sideE2 = new THREE.Vector3().crossVectors(V, sideE1).normalize();
-  const overviewTarget = V.clone().multiplyScalar(-3.4);
   const DEFAULT_THETA = 0.62;
   const aspectOf = () => Math.max(0.42, container.clientWidth / Math.max(1, container.clientHeight));
+  // مرکز دید کمی عقب‌تر از خورشید است تا خورشید جلوتر از مرکز (در جهت حرکت) دیده شود و ردّها پشتش کشیده شوند
+  const overviewTarget = new THREE.Vector3();
+  function overviewOffset() {
+    const a = aspectOf();
+    return a < 0.85 ? 1.5 : a < 1.5 ? 2.8 : 7.0;
+  }
+  function refreshOverviewTarget() {
+    overviewTarget.copy(V).multiplyScalar(-overviewOffset());
+  }
+  refreshOverviewTarget();
   // در نمایشگرهای عمودی (موبایل) دوربین کمی از بالا‌تر نگاه می‌کند تا قرص منظومه از ارتفاع صفحه بهتر استفاده کند
   function defaultPhi() {
     const a = aspectOf();
-    return a < 0.85 ? 0.72 : a < 1.15 ? 0.86 : 1.0;
+    return a < 0.85 ? 0.75 : a < 1.15 ? 0.88 : 0.98;
   }
   function overviewRadius() {
     const a = aspectOf();
     const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
-    const need = 31.5 / (tanHalf * Math.min(a, 1.65));
-    return clamp(Math.max(need, 50), 50, 200);
+    const need = (31.5 + overviewOffset()) / (tanHalf * Math.min(a, 1.65));
+    return clamp(Math.max(need, 52), 52, 210);
   }
   let defaultRadius = overviewRadius();
   const orbit = new SmoothOrbit(camera, renderer.domElement, {
@@ -195,7 +204,7 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
     minPhi: 0.16,
     maxPhi: 1.53,
     minRadius: 2.6,
-    maxRadius: 200,
+    maxRadius: 210,
     damping: reduceMotion ? 40 : 5.5,
     rotateSpeed: 0.005,
     onChange: () => callbacks.onViewChange && callbacks.onViewChange(),
@@ -213,9 +222,10 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
   scene.add(lensFlare.group);
   const skyGroup = new THREE.Group();
   scene.add(skyGroup);
-  const field = createStarfield({ count: Math.round(2400 * starFactor), rMin: 220, rMax: 460, size: 1.7, opacity: 0.9, seed: 71 });
+  // آسمان بسیار دور و کم‌نور (پس‌زمینهٔ ثابت کهکشانی)؛ ستاره‌های نزدیک‌تر در لایه‌های جاری زیر آمده‌اند
+  const field = createStarfield({ count: Math.round(1600 * starFactor), rMin: 330, rMax: 560, size: 1.45, opacity: 0.55, seed: 71 });
   skyGroup.add(field.points);
-  const milky = createMilkyWay({ count: Math.round(1700 * starFactor), rMin: 280, rMax: 520, size: 1.25, opacity: 0.22, seed: 73, tilt: [0.9, 0.25, 0.6] });
+  const milky = createMilkyWay({ count: Math.round(1400 * starFactor), rMin: 350, rMax: 600, size: 1.2, opacity: 0.2, seed: 73, tilt: [0.9, 0.25, 0.6] });
   skyGroup.add(milky.group);
 
   scene.add(new THREE.AmbientLight(0x6f82ad, 0.1));
@@ -281,13 +291,13 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
     mkWakeRibbon(sideE2);
     // هاله‌های نورانی پشت سر خورشید
     const wakeSprites = [];
-    for (let i = 0; i < 4; i++) {
-      const d = 2.5 + i * 1.55;
+    for (let i = 0; i < 6; i++) {
+      const d = 2.5 + i * 1.9;
       const sp = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: glow, color: 0xffc27a, transparent: true, opacity: 0.26 - i * 0.055, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
+        new THREE.SpriteMaterial({ map: glow, color: 0xffc27a, transparent: true, opacity: 0.3 - i * 0.042, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
       );
       sp.position.copy(V).multiplyScalar(-d);
-      sp.scale.setScalar(2.3 - i * 0.4);
+      sp.scale.setScalar(2.7 - i * 0.36);
       wakeNode.add(sp);
       wakeSprites.push(sp);
     }
@@ -301,20 +311,20 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
   {
     const mat = new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), V);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 6), mat);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 6), mat);
     shaft.quaternion.copy(q);
-    shaft.position.copy(V).multiplyScalar(3.45);
+    shaft.position.copy(V).multiplyScalar(4.0);
     arrowNode.add(shaft);
-    const headMesh = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.5, 10), mat);
+    const headMesh = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.66, 10), mat);
     headMesh.quaternion.copy(q);
-    headMesh.position.copy(V).multiplyScalar(4.62);
+    headMesh.position.copy(V).multiplyScalar(5.5);
     arrowNode.add(headMesh);
     arrowNode.userData.mat = mat;
   }
 
   /* ---------- غبار و ستاره‌های میدان که از کنار منظومه می‌گذرند (حس حرکت) ---------- */
   // خط‌های کشیدهٔ غبار نزدیک: عبور سریع ذرات از کنار منظومه
-  const streakCount = lowQ ? 30 : quality === 'mid' ? 62 : 100;
+  const streakCount = lowQ ? 34 : quality === 'mid' ? 72 : 124;
   const STREAK_MIN = -82;
   const STREAK_MAX = 58;
   const STREAK_SPAN = STREAK_MAX - STREAK_MIN;
@@ -334,7 +344,7 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
       const rad = 3.2 + Math.sqrt(rnd()) * 46;
       const lat1 = Math.cos(ang) * rad;
       const lat2 = Math.sin(ang) * rad;
-      const len = 0.5 + rnd() * 1.5;
+      const len = 0.6 + rnd() * 1.9;
       const bright = 0.32 + rnd() * 0.5;
       const warm = rnd() < 0.22;
       streaks.push({
@@ -393,71 +403,109 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
   }
   updateStreaks(0);
 
-  // ستاره‌های میدان نزدیک‌تر از آسمان دور: با حرکت منظومه آرام از کنارش می‌گذرند
-  const streamCount = lowQ ? 90 : quality === 'mid' ? 190 : 320;
-  const FIELD_MIN = -110;
-  const FIELD_MAX = 90;
-  const FIELD_SPAN = FIELD_MAX - FIELD_MIN;
-  const streamGeo = new THREE.BufferGeometry();
-  const streamPos = new Float32Array(streamCount * 3);
-  const streamCol = new Float32Array(streamCount * 3);
-  const streamStars = [];
-  {
-    let seed = 987654321;
+  // ستاره‌های میدان در چند لایه: در قاب منظومه، ستاره‌های ثابت فضا با همان سرعت حرکت خورشید به عقب می‌روند
+  function createStreamLayer({ count, uMin, uMax, rMin, rMax, size, opacity, seed, dim = 0.45 }) {
+    const span = uMax - uMin;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const stars = [];
+    let seedState = seed >>> 0;
     const rnd = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
+      seedState = (seedState * 1664525 + 1013904223) >>> 0;
+      return seedState / 4294967296;
     };
-    for (let i = 0; i < streamCount; i++) {
-      const u = FIELD_MIN + rnd() * FIELD_SPAN;
+    for (let i = 0; i < count; i++) {
+      const u = uMin + rnd() * span;
       const ang = rnd() * TAU;
-      const rad = 7 + Math.sqrt(rnd()) * 104;
+      const rad = rMin + Math.sqrt(rnd()) * (rMax - rMin);
       const lat1 = Math.cos(ang) * rad;
       const lat2 = Math.sin(ang) * rad;
-      const bright = 0.35 + rnd() * 0.65;
-      const warm = rnd() < 0.2;
-      streamStars.push({
+      const bright = dim + rnd() * (1 - dim);
+      const tintRoll = rnd();
+      const tint = tintRoll < 0.24 ? [0.78, 0.86, 1.0] : tintRoll < 0.62 ? [1.0, 0.96, 0.9] : [0.95, 0.85, 0.78];
+      stars.push({
         u,
         lat1,
         lat2,
-        r: bright * (warm ? 1.0 : 0.76),
-        g: bright * (warm ? 0.86 : 0.87),
-        b: bright * (warm ? 0.66 : 1.0),
+        r: bright * tint[0],
+        g: bright * tint[1],
+        b: bright * tint[2],
+        tw: 0.6 + rnd() * 2.4,
+        ph: rnd() * TAU,
       });
     }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const mat = new THREE.PointsMaterial({
+      map: dotTex,
+      size,
+      vertexColors: true,
+      transparent: true,
+      opacity,
+      sizeAttenuation: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    });
+    const points = new THREE.Points(geo, mat);
+    points.frustumCulled = false;
+    scene.add(points);
+    return {
+      update(t, camPos) {
+        for (let i = 0; i < count; i++) {
+          const st = stars[i];
+          let u = st.u - REAL_MODEL.fieldSpeed * t;
+          u = ((((u - uMin) % span) + span) % span) + uMin;
+          const edge = Math.max(0, Math.min(1, (u - uMin) / 26, (uMax - u) / 26));
+          const px = V.x * u + sideE1.x * st.lat1 + sideE2.x * st.lat2;
+          const py = V.y * u + sideE1.y * st.lat1 + sideE2.y * st.lat2;
+          const pz = V.z * u + sideE1.z * st.lat1 + sideE2.z * st.lat2;
+          positions[i * 3] = px;
+          positions[i * 3 + 1] = py;
+          positions[i * 3 + 2] = pz;
+          // ستارگانی که از کنار دوربین می‌گذرند به‌جای لکهٔ بزرگ، نرم محو می‌شوند
+          const dc = camPos ? Math.hypot(px - camPos.x, py - camPos.y, pz - camPos.z) : 30;
+          const nearFade = Math.max(0, Math.min(1, (dc - 10) / 22));
+          const tw = 0.78 + 0.22 * Math.sin(t * st.tw + st.ph);
+          const k = edge * nearFade * tw;
+          colors[i * 3] = st.r * k;
+          colors[i * 3 + 1] = st.g * k;
+          colors[i * 3 + 2] = st.b * k;
+        }
+        geo.attributes.position.needsUpdate = true;
+        geo.attributes.color.needsUpdate = true;
+      },
+    };
   }
-  streamGeo.setAttribute('position', new THREE.BufferAttribute(streamPos, 3));
-  streamGeo.setAttribute('color', new THREE.BufferAttribute(streamCol, 3));
-  const streamMat = new THREE.PointsMaterial({
-    map: dotTex,
-    size: 0.42,
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.8,
-    sizeAttenuation: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
-  });
-  const streamPoints = new THREE.Points(streamGeo, streamMat);
-  streamPoints.frustumCulled = false;
-  scene.add(streamPoints);
-
-  function updateStream(t) {
-    for (let i = 0; i < streamCount; i++) {
-      const st = streamStars[i];
-      let u = st.u - REAL_MODEL.fieldSpeed * t;
-      u = ((((u - FIELD_MIN) % FIELD_SPAN) + FIELD_SPAN) % FIELD_SPAN) + FIELD_MIN;
-      const fade = Math.max(0, Math.min(1, (u - FIELD_MIN) / 26, (FIELD_MAX - u) / 26));
-      streamPos[i * 3] = V.x * u + sideE1.x * st.lat1 + sideE2.x * st.lat2;
-      streamPos[i * 3 + 1] = V.y * u + sideE1.y * st.lat1 + sideE2.y * st.lat2;
-      streamPos[i * 3 + 2] = V.z * u + sideE1.z * st.lat1 + sideE2.z * st.lat2;
-      streamCol[i * 3] = st.r * fade;
-      streamCol[i * 3 + 1] = st.g * fade;
-      streamCol[i * 3 + 2] = st.b * fade;
-    }
-    streamGeo.attributes.position.needsUpdate = true;
-    streamGeo.attributes.color.needsUpdate = true;
+  const streamLayers = [
+    // ستاره‌های نزدیک: سریع‌تر از کنار دوربین می‌گذرند و حس پرواز در فضا را می‌سازند
+    createStreamLayer({
+      count: lowQ ? 120 : quality === 'mid' ? 260 : 440,
+      uMin: -82,
+      uMax: 68,
+      rMin: 6,
+      rMax: 46,
+      size: 0.5,
+      opacity: 0.95,
+      seed: 987654321,
+      dim: 0.45,
+    }),
+    // ستاره‌های میانی و دور
+    createStreamLayer({
+      count: lowQ ? 280 : quality === 'mid' ? 560 : 980,
+      uMin: -155,
+      uMax: 125,
+      rMin: 34,
+      rMax: 198,
+      size: 0.38,
+      opacity: 0.75,
+      seed: 424242,
+      dim: 0.34,
+    }),
+  ];
+  function updateStream(t, camPos = null) {
+    for (const layer of streamLayers) layer.update(t, camPos);
   }
   updateStream(0);
 
@@ -766,7 +814,7 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
     if (state.focusId || w < 640 || h < 420) {
       motionLabel.style.opacity = '0';
     } else {
-      place(motionLabel, tv.copy(V).multiplyScalar(5.9));
+      place(motionLabel, tv.copy(V).multiplyScalar(6.5));
     }
   }
 
@@ -833,8 +881,9 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
     renderer.setSize(w, h);
     composer.setSize(w, h);
     const next = overviewRadius();
+    refreshOverviewTarget();
     if (!state.focusId && Math.abs(orbit.desired.radius - defaultRadius) < defaultRadius * 0.12) {
-      orbit.set({ radius: next, phi: defaultPhi() });
+      orbit.set({ radius: next, phi: defaultPhi(), target: overviewTarget.toArray() });
     }
     defaultRadius = next;
     if (callbacks.onViewChange) callbacks.onViewChange();
@@ -904,13 +953,12 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
     for (const m of wakeNode.userData.mats || []) m.opacity = 0.55 * wakeFade;
     const wakeSprites = wakeNode.userData.sprites || [];
     for (let i = 0; i < wakeSprites.length; i++) {
-      wakeSprites[i].material.opacity = (0.26 - i * 0.055) * (0.85 + Math.sin(state.time * 1.7 - i * 0.6) * 0.15) * wakeFade;
+      wakeSprites[i].material.opacity = (0.3 - i * 0.042) * (0.85 + Math.sin(state.time * 1.7 - i * 0.6) * 0.15) * wakeFade;
     }
     field.material.uniforms.uTime.value = state.time;
     if (milky.material && milky.material.uniforms && milky.material.uniforms.uTime) milky.material.uniforms.uTime.value = state.time;
 
     updateStreaks(t);
-    updateStream(t);
 
     // دوربین: دنبال‌کردن جسم انتخاب‌شده یا نمای کلی
     if (state.focusId && state.focusId !== 'sun' && bodies[state.focusId]) {
@@ -922,6 +970,7 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
     }
     orbit.update(dt);
     camera.getWorldPosition(camPos);
+    updateStream(t, camPos);
     updateTrails(camPos);
     lensFlare.update(camera, sunPos, state.focusId === 'sun' ? 0.1 : 0.26);
     updateLabels();
@@ -969,6 +1018,7 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
       if (id && id !== 'sun' && !bodies[id]) id = null;
       state.focusId = id || null;
       if (!state.focusId) {
+        refreshOverviewTarget();
         orbit.set({ radius: overviewRadius(), theta: DEFAULT_THETA, phi: defaultPhi(), target: overviewTarget.toArray() });
         return;
       }
@@ -980,6 +1030,7 @@ export function createRealSolarSystemScene(container, callbacks = {}) {
     resetView() {
       state.focusId = null;
       defaultRadius = overviewRadius();
+      refreshOverviewTarget();
       orbit.set({ radius: defaultRadius, theta: DEFAULT_THETA, phi: defaultPhi(), target: overviewTarget.toArray() });
     },
     /** مختصات صفحه‌ای یک جسم (برای آزمون کلیک و کاربردهای آینده) */
