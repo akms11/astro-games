@@ -35,4 +35,5 @@
 - انتشار production (PR از `hamidrouhi:dev` به `akms11:master`)، ادغام در `main` و برچسب نسخه نیازمند تأیید مالک است.
 
 ## ثبت انتشار
-- (پس از push و باز کردن PR تکمیل می‌شود)
+- شاخهٔ `feat-026-solar-real-motion-nasa-textures` (کامیت `b9d0f12`) در `dev` ادغام شد (`a85aa92`) و `dev` به فورک push شد؛ Pull Request شمارهٔ ۱۲ از `hamidrouhi:dev` به `akms11:master` باز شد: https://github.com/akms11/astro-games/pull/12
+- merge نهایی، استقرار production و snapshot به `main` فورک همراه برچسب `v2.18.0` توسط مالک (`akms11`) انجام می‌شود.
