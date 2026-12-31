@@ -62,6 +62,7 @@ function bodyRows(id) {
   return [
     ['دورهٔ گردش دور خورشید', formatPeriod(rp.periodDays)],
     ['سرعت مداری واقعی', `${toFa(rp.orbitalSpeedKms)} کیلومتر بر ثانیه`],
+    ['خروج از مرکز مدار (بیضی)', toFa(rp.eccentricity.toFixed(3))],
     ['چرخش به دور خود', formatRotation(rp)],
     ['کجی محور', `${toFa(rp.tiltDeg)} درجه`],
     ['گردش در این صحنه', `${toFa(realOrbitPeriodSeconds(id).toFixed(1))} ثانیه (فشرده)`],

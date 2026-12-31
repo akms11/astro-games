@@ -107,27 +107,31 @@ test('transit 3D scene shows tilted Mercury and Venus orbits, nodes, and orbit/t
   assert.ok(scene.includes('createSunMaterial') && scene.includes('createEarthMaterial'));
 });
 
-test('geocentric model: selecting any body (including via scene labels) hides the Sun orbit and all other orbits', () => {
+test('geocentric model: Sun orbit is never drawn, selecting a planet isolates its orbit and default focus is Mercury', () => {
   const game = read('src/games/geocentric/GeocentricGame.jsx');
   const data = read('src/games/geocentric/geocentricData.js');
-  // منطق خالص: در حالت فوکوس فقط جسم انتخاب‌شده دیده می‌شود
-  assert.equal(orbitVisible('all', 'sun'), true);
+  const scene = read('src/games/geocentric/geocentricScene.js');
+  // منطق خالص: در حالت فوکوس فقط مدار جسم انتخاب‌شده دیده می‌شود و مدار خورشید هرگز رسم نمی‌شود
+  assert.equal(orbitVisible('all', 'sun'), false);
+  assert.equal(orbitVisible('sun', 'sun'), false);
+  assert.equal(orbitVisible('mars', 'sun'), false);
   assert.equal(orbitVisible('all', 'mars'), true);
   assert.equal(orbitVisible('mars', 'mars'), true);
-  assert.equal(orbitVisible('mars', 'sun'), false);
   assert.equal(orbitVisible('mars', 'venus'), false);
-  assert.equal(orbitVisible('sun', 'sun'), true);
-  assert.equal(orbitVisible('sun', 'mars'), false);
-  assert.ok(data.includes('return focus === \'all\' || focus === planetId;'));
-  // انتخاب از چیپ یا برچسب صحنه هر دو مدار را منفرد می‌کنند
+  assert.ok(data.includes("if (planetId === 'sun') return false;"));
+  // انتخاب از چیپ یا برچسب صحنه هر دو مدار را منفرد می‌کنند (خورشید فقط جسم است، مدارش نه)
   const handleStart = game.indexOf('const handlePlanet = useCallback(');
   assert.ok(handleStart > 0);
-  const handleBlock = game.slice(handleStart, handleStart + 700);
-  assert.ok(handleBlock.includes('const nextFocus = id;'));
+  const handleBlock = game.slice(handleStart, handleStart + 800);
+  assert.ok(handleBlock.includes("const nextFocus = id === 'sun' ? orbitFocus : id;"));
   assert.ok(handleBlock.includes('setOrbitFocus(nextFocus)'));
   assert.ok(game.includes('onPickPlanet={handlePlanet}'));
   assert.ok(game.includes('فقط مدار ${planet.fa}'));
   assert.ok(game.includes('handleOrbitAll'));
   assert.ok(game.includes('همهٔ مدارها'));
-  assert.ok(game.includes('مدار خورشید و بقیهٔ سیارات پنهان می‌مانند'));
+  // پیش‌فرض نمایش مدارها عطارد است (نه همهٔ مدارها) و خورشید در چیپ‌های مدار نیست
+  assert.ok(game.includes("useState('mercury'); // all | planet id (پیش‌فرض: عطارد)"));
+  assert.ok(game.includes('GEO_BODIES.filter((p) => !p.isSun).map'));
+  assert.ok(scene.includes("orbitFocus: 'mercury'"));
+  assert.ok(scene.includes('s.orbitParts.forEach((o) => { o.visible = false; });'));
 });

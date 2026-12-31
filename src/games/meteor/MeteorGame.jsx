@@ -652,7 +652,7 @@ export default function MeteorGame({ onExit }) {
       setFirstTry(newFirst);
       setAnsweredCorrect(true);
       sounds.correct();
-      sceneApi?.showRadiant(shower.ra, shower.dec);
+      sceneApi?.showRadiant(shower.ra, shower.dec, shower.const);
       setTimeout(() => sounds.meteorBurst(), 220);
       setTimeout(() => sceneApi?.lookAtRadiant(), 420);
     } else {

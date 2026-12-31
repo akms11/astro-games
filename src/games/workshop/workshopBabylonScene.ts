@@ -1099,7 +1099,13 @@ class WorkshopImpl {
     const body = WORKSHOP_BY_ID[id];
     if (!body) return;
     if (this.currentBody && this.currentBody.id === id) return;
-    this.disposeCurrentBody();
+    try {
+      this.disposeCurrentBody();
+    } catch (err) {
+      if (import.meta.env?.DEV) console.warn('[workshop] پاک‌سازی جسم قبلی با خطا روبه‌رو شد:', err);
+      this.currentGroup = null;
+      this.layerEntries.clear();
+    }
     this.currentBody = body;
     this.currentGroup = new TransformNode(`body-${id}`, this.scene);
     this.currentGroup.parent = this.root;
@@ -1289,7 +1295,15 @@ class WorkshopImpl {
     }
 
     // جزئیات مدل خورشید: لکه‌ها، دانه‌های متحرک، سلول‌های همرفتی، زبانه‌ها، تاج و شراره
-    if (id === 'sun') this.buildSunDetail();
+    // اگر روی دستگاهی بخشی از جزئیات تزئینی خطا داد، خود مدل لایه‌ها باید سالم باز شود
+    if (id === 'sun') {
+      try {
+        this.buildSunDetail();
+      } catch (err) {
+        if (import.meta.env?.DEV) console.warn('[workshop] جزئیات تزئینی خورشید ساخته نشد:', err);
+        this.sunFx = null;
+      }
+    }
 
     // حلقه‌های کیوان
     if (id === 'saturn') {

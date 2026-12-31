@@ -20,6 +20,11 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
   let bgStars = [];
   let seed = 1;
   let layout = { cx: 0, cy: 0, S: 300 };
+  let baseLayout = { cx: 0, cy: 0, S: 300 };
+  let view = { zoom: 1, panX: 0, panY: 0 };
+  const pointers = new Map();
+  let panDrag = null;
+  let pinch = null;
   let disposed = false;
   let raf = 0;
 
@@ -49,7 +54,38 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
     const S = Math.max(120, Math.min(availW, availH));
     // در افقی گوشی پنل کامل‌شدن سمت چپ است؛ صورت فلکی کمی به راست می‌رود تا پشت پنل نماند
     const cx = shortLandscape ? w * 0.66 : w / 2;
-    layout = { cx, cy: padTop + availH / 2, S };
+    baseLayout = { cx, cy: padTop + availH / 2, S };
+    applyViewToLayout();
+  }
+
+  function clampView() {
+    view.zoom = Math.max(0.55, Math.min(1.9, view.zoom));
+    if (!w || !h) return;
+    const minCx = w * 0.12;
+    const maxCx = w * 0.88;
+    const minCy = h * 0.13;
+    const maxCy = h * 0.86;
+    view.panX = Math.max(minCx - baseLayout.cx, Math.min(maxCx - baseLayout.cx, view.panX));
+    view.panY = Math.max(minCy - baseLayout.cy, Math.min(maxCy - baseLayout.cy, view.panY));
+  }
+
+  function applyViewToLayout() {
+    clampView();
+    layout = { cx: baseLayout.cx + view.panX, cy: baseLayout.cy + view.panY, S: baseLayout.S * view.zoom };
+  }
+
+  /** بزرگ‌نمایی/کوچک‌کردن حول نقطهٔ صفحه‌ای (x, y) */
+  function zoomAt(x, y, nextZoom) {
+    const z0 = view.zoom;
+    const z1 = Math.max(0.55, Math.min(1.9, nextZoom));
+    if (Math.abs(z1 - z0) < 1e-4) return;
+    const wx = (x - baseLayout.cx - view.panX) / (baseLayout.S * z0);
+    const wy = (y - baseLayout.cy - view.panY) / (baseLayout.S * z0);
+    view.zoom = z1;
+    view.panX = x - baseLayout.cx - wx * baseLayout.S * z1;
+    view.panY = y - baseLayout.cy - wy * baseLayout.S * z1;
+    applyViewToLayout();
+    if (callbacks.onViewChange) callbacks.onViewChange();
   }
 
   function resize() {
@@ -95,25 +131,76 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
 
   function onDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (!level || completed) return;
+    if (!level) return;
     const { x, y } = localXY(e);
-    const key = findStar(x, y, w < 700 ? 48 : 34);
-    if (!key) return;
+    pointers.set(e.pointerId, { x, y });
+    if (pointers.size === 2) {
+      // پینچ دو انگشتی برای کوچک/بزرگ‌کردن صورت فلکی
+      const pts = [...pointers.values()];
+      pinch = {
+        dist0: Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
+        zoom0: view.zoom,
+        panX0: view.panX,
+        panY0: view.panY,
+        midX0: (pts[0].x + pts[1].x) / 2,
+        midY0: (pts[0].y + pts[1].y) / 2,
+      };
+      drag = null;
+      panDrag = null;
+      return;
+    }
+    if (pointers.size > 2) return;
+    const key = !completed ? findStar(x, y, w < 700 ? 48 : 34) : null;
+    if (key) {
+      e.preventDefault();
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        /* بی‌صدا */
+      }
+      drag = { pointerId: e.pointerId, from: key, x, y, hover: null };
+      pickedKey = key;
+      if (callbacks.onStarPick) callbacks.onStarPick(key);
+      hoverKey = null;
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
+    // کشیدن روی فضای خالی آسمان: جابه‌جایی صورت فلکی (حتی پس از کامل‌شدن)
     e.preventDefault();
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch {
       /* بی‌صدا */
     }
-    drag = { pointerId: e.pointerId, from: key, x, y, hover: null };
-    pickedKey = key;
-    if (callbacks.onStarPick) callbacks.onStarPick(key);
-    hoverKey = null;
+    panDrag = { pointerId: e.pointerId, startX: x, startY: y, panX0: view.panX, panY0: view.panY };
     canvas.style.cursor = 'grabbing';
   }
 
   function onMove(e) {
     const { x, y } = localXY(e);
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x, y });
+    if (pinch && pointers.size >= 2) {
+      const pts = [...pointers.values()];
+      const dist = Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const zoom = pinch.zoom0 * (dist / pinch.dist0);
+      const worldX = (pinch.midX0 - baseLayout.cx - pinch.panX0) / (baseLayout.S * pinch.zoom0);
+      const worldY = (pinch.midY0 - baseLayout.cy - pinch.panY0) / (baseLayout.S * pinch.zoom0);
+      view.zoom = Math.max(0.55, Math.min(1.9, zoom));
+      view.panX = midX - baseLayout.cx - worldX * baseLayout.S * view.zoom;
+      view.panY = midY - baseLayout.cy - worldY * baseLayout.S * view.zoom;
+      applyViewToLayout();
+      if (callbacks.onViewChange) callbacks.onViewChange();
+      return;
+    }
+    if (panDrag && e.pointerId === panDrag.pointerId) {
+      view.panX = panDrag.panX0 + (x - panDrag.startX);
+      view.panY = panDrag.panY0 + (y - panDrag.startY);
+      applyViewToLayout();
+      if (callbacks.onViewChange) callbacks.onViewChange();
+      return;
+    }
     if (drag) {
       if (e.pointerId !== drag.pointerId) return;
       drag.x = x;
@@ -123,10 +210,32 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
       return;
     }
     hoverKey = level && !completed ? findStar(x, y, w < 700 ? 42 : 28) : null;
-    canvas.style.cursor = hoverKey ? 'pointer' : 'default';
+    canvas.style.cursor = hoverKey ? 'pointer' : 'grab';
   }
 
   function onUp(e) {
+    const { x, y } = localXY(e);
+    pointers.delete(e.pointerId);
+    if (pinch) {
+      if (pointers.size < 2) pinch = null;
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+        /* بی‌صدا */
+      }
+      canvas.style.cursor = 'default';
+      return;
+    }
+    if (panDrag && e.pointerId === panDrag.pointerId) {
+      panDrag = null;
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+        /* بی‌صدا */
+      }
+      canvas.style.cursor = 'default';
+      return;
+    }
     if (!drag || e.pointerId !== drag.pointerId) return;
     const d = drag;
     drag = null;
@@ -136,7 +245,6 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
       /* بی‌صدا */
     }
     canvas.style.cursor = 'default';
-    const { x, y } = localXY(e);
     let hk = d.hover;
     if (!hk) {
       const k = findStar(x, y, w < 700 ? 54 : 42);
@@ -145,16 +253,26 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
     if (hk && level && !completed && callbacks.onTryEdge) callbacks.onTryEdge(d.from, hk);
   }
 
-  function onCancel() {
+  function onCancel(e) {
+    if (e && e.pointerId !== undefined) pointers.delete(e.pointerId);
     drag = null;
+    panDrag = null;
+    pinch = null;
     canvas.style.cursor = 'default';
   }
 
   function onLeave() {
-    if (!drag) {
+    if (!drag && !panDrag && !pinch) {
       hoverKey = null;
       canvas.style.cursor = 'default';
     }
+  }
+
+  function onWheel(e) {
+    if (!level) return;
+    e.preventDefault();
+    const { x, y } = localXY(e);
+    zoomAt(x, y, view.zoom * Math.exp(-e.deltaY * 0.0014));
   }
 
   canvas.addEventListener('pointerdown', onDown);
@@ -162,6 +280,7 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onCancel);
   canvas.addEventListener('pointerleave', onLeave);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
 
   /* ---------- رسم ---------- */
   const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -471,6 +590,11 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
       found = new Map();
       completed = false;
       drag = null;
+      panDrag = null;
+      pinch = null;
+      pointers.clear();
+      view = { zoom: 1, panX: 0, panY: 0 };
+      applyViewToLayout();
       hoverKey = null;
       wrongFlash = null;
       completedAt = 0;
@@ -493,6 +617,21 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
     setPicked(key) {
       pickedKey = key || null;
     },
+    zoomBy(factor) {
+      zoomAt(layout.cx, layout.cy, view.zoom * factor);
+    },
+    panBy(dx, dy) {
+      view.panX += dx;
+      view.panY += dy;
+      applyViewToLayout();
+    },
+    resetView() {
+      view = { zoom: 1, panX: 0, panY: 0 };
+      applyViewToLayout();
+    },
+    getView() {
+      return { zoom: view.zoom, panX: view.panX, panY: view.panY };
+    },
     flashWrong(a, b) {
       wrongFlash = { a, b, t0: performance.now() };
     },
@@ -505,6 +644,7 @@ export function createStarCanvas(canvas, container, callbacks = {}) {
       canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onCancel);
       canvas.removeEventListener('pointerleave', onLeave);
+      canvas.removeEventListener('wheel', onWheel);
     },
   };
 }

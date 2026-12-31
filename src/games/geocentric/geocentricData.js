@@ -437,7 +437,8 @@ export function tracePoints(planet, count = 720) {
   return pts;
 }
 
-/** آیا مدار جسم (سیاره یا خورشید) در حالت نمایش انتخاب‌شده دیده می‌شود؟ focus = 'all' یا شناسهٔ یک جسم */
+/** آیا مدار جسم در حالت نمایش انتخاب‌شده دیده می‌شود؟ focus = 'all' یا شناسهٔ یک سیاره. مدار خورشید هرگز نمایش داده نمی‌شود. */
 export function orbitVisible(focus, planetId) {
+  if (planetId === 'sun') return false;
   return focus === 'all' || focus === planetId;
 }

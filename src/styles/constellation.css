@@ -601,3 +601,105 @@
     overflow-y: auto;
   }
 }
+
+/* ---------- ۲٫۱۷٫۰: جابه‌جایی و بزرگ‌نمایی تصویر صورت فلکی ---------- */
+.c-viewctl {
+  position: absolute;
+  z-index: 9;
+  top: 12px;
+  inset-inline-start: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 14px;
+  background: rgba(6, 10, 26, 0.72);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-1);
+}
+.c-viewctl__row {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+}
+.c-viewctl__pad {
+  display: grid;
+  grid-template-columns: repeat(3, 30px);
+  grid-template-rows: repeat(3, 30px);
+  gap: 3px;
+}
+.c-viewctl__btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: rgba(150, 178, 255, 0.07);
+  color: var(--ink-dim);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.c-viewctl__btn:hover {
+  color: var(--ink);
+  background: rgba(150, 178, 255, 0.16);
+  border-color: var(--line-strong);
+}
+.c-viewctl__btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.c-viewctl__btn--reset {
+  color: var(--gold);
+  border-color: rgba(255, 209, 102, 0.32);
+  background: rgba(255, 180, 84, 0.1);
+}
+
+@media (max-width: 860px) {
+  .c-viewctl {
+    top: auto;
+    bottom: 74px;
+    inset-inline-start: 8px;
+    padding: 4px;
+    gap: 4px;
+    border-radius: 12px;
+  }
+  .c-viewctl__pad {
+    grid-template-columns: repeat(3, 34px);
+    grid-template-rows: repeat(3, 34px);
+  }
+  .c-viewctl__btn {
+    width: 34px;
+    height: 34px;
+  }
+  .c-viewctl__row .c-viewctl__btn {
+    width: 100%;
+    flex: 1;
+  }
+  .c-viewctl__row {
+    display: flex;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .c-viewctl {
+    top: 6px;
+    bottom: auto;
+    inset-inline-start: 6px;
+    flex-direction: row;
+    align-items: center;
+    padding: 3px;
+  }
+  .c-viewctl__pad {
+    grid-template-columns: repeat(3, 26px);
+    grid-template-rows: repeat(3, 26px);
+  }
+  .c-viewctl__btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+  }
+}

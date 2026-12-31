@@ -32,6 +32,18 @@ const AU_SCENE = 52;
 const SUN_POS = new THREE.Vector3(0, 0, 0);
 const EARTH_POS = new THREE.Vector3(EARTH_X, 0, 0);
 
+/** نقطهٔ مدار بیضوی واقعی سیاره (با خروج از مرکز e) در آنومالی حقیقی nu — خورشید در کانون */
+function orbitPoint(id, nu) {
+  const p = TRANSIT_PLANETS[id];
+  const e = p.eccentricity || 0;
+  const a = p.orbitAu * AU_SCENE;
+  const r = (a * (1 - e * e)) / (1 + e * Math.cos(nu));
+  const inc = degToRad(p.inclinationDeg);
+  const x = Math.cos(nu) * r;
+  const zOrb = Math.sin(nu) * r;
+  return new THREE.Vector3(x, -zOrb * Math.sin(inc), zOrb * Math.cos(inc));
+}
+
 export function createTransitScene(container, callbacks = {}) {
   const tier = getDeviceTier();
   const scene = new THREE.Scene();
@@ -197,23 +209,22 @@ export function createTransitScene(container, callbacks = {}) {
     const rAu = p.orbitAu;
     const r = rAu * AU_SCENE;
     const inc = degToRad(p.inclinationDeg);
-    // مدار مایل: صفحهٔ XZ حول محور X به اندازهٔ inc چرخیده (گره‌ها روی محور X)
+    // مدار واقعی بیضوی (خورشید در کانون) و مایل به اندازهٔ کجی واقعی؛ گره‌ها روی خط گره (محور X)
     const pts = [];
-    for (let i = 0; i <= 180; i++) {
-      const u = (i / 180) * Math.PI * 2;
-      pts.push(new THREE.Vector3(Math.cos(u) * r, -Math.sin(u) * Math.sin(inc) * r, Math.sin(u) * Math.cos(inc) * r));
+    for (let i = 0; i <= 220; i++) {
+      pts.push(orbitPoint(id, (i / 220) * Math.PI * 2));
     }
     const orbitLine = new THREE.LineLoop(
       new THREE.BufferGeometry().setFromPoints(pts),
-      new THREE.LineBasicMaterial({ color: planColors[id], transparent: true, opacity: id === 'mercury' ? 0.62 : 0.56, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
+      new THREE.LineBasicMaterial({ color: planColors[id], transparent: true, opacity: 0.82, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
     );
     orbitRoot.add(orbitLine);
-    // گره‌های مداری
+    // گره‌های مداری روی محل تقاطع بیضی با مدار زمین
     const nodeMat = new THREE.MeshBasicMaterial({ color: id === 'mercury' ? 0x5fe3a8 : 0xff8fd0, toneMapped: false });
     const n1 = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), nodeMat);
-    n1.position.set(r, 0, 0);
+    n1.position.copy(orbitPoint(id, 0));
     const n2 = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), nodeMat);
-    n2.position.set(-r, 0, 0);
+    n2.position.copy(orbitPoint(id, Math.PI));
     orbitRoot.add(n1, n2);
     // سیاره (بافت واقع‌گرایانه + برجستگی؛ ناهید با پوشش جو)
     const map = makePlanetTexture(id);
@@ -238,7 +249,7 @@ export function createTransitScene(container, callbacks = {}) {
     const label = makeLabelSprite(p.fa, { color: id === 'mercury' ? '#e8e0d2' : '#ffe2a0', border: `${'#' + planColors[id].toString(16).padStart(6, '0')}88`, worldHeight: 2.0 });
     label.position.set(0, pr + 2.2, 0);
     mesh.add(label);
-    planetObjs[id] = { orbitLine, mesh, label, rAu, r, inc, pr, glow };
+    planetObjs[id] = { id, orbitLine, mesh, label, nodes: [n1, n2], rAu, r, inc, pr, glow };
   });
   const nodeLabel = makeLabelSprite('گرهٔ مداری', { color: '#8ff0c8', worldHeight: 1.9 });
   nodeLabel.position.set(planetObjs.mercury.r + 1.5, 1.4, 0);
@@ -294,8 +305,11 @@ export function createTransitScene(container, callbacks = {}) {
     teleGroup.visible = tele;
     nodeLabel.visible = !tele;
     Object.values(planetObjs).forEach((o) => {
-      o.mesh.visible = !tele;
-      o.label.visible = !tele;
+      const sel = o.id === state.planetId;
+      o.mesh.visible = !tele && sel;
+      o.label.visible = !tele && sel;
+      o.orbitLine.visible = !tele && sel;
+      o.nodes.forEach((n) => { n.visible = !tele && sel; });
     });
     Object.entries(telePlanets).forEach(([id, o]) => {
       o.mesh.visible = tele && id === state.planetId;
@@ -311,21 +325,21 @@ export function createTransitScene(container, callbacks = {}) {
   }
 
   function updatePositions() {
-    // نمای مداری: هر دو سیاره روی مدار مایل خودشان؛ سیارهٔ انتخاب‌شده روی لحظهٔ مقابله/گره
+    // نمای مداری: فقط سیارهٔ فعال روی مدار بیضوی واقعی خودش دیده می‌شود (عطارد و ناهید هم‌زمان نمایش داده نمی‌شوند)
     const t = state.time;
     ['mercury', 'venus'].forEach((id) => {
       const o = planetObjs[id];
       const sel = id === state.planetId;
       const delta = degToRad(state.nodeOffset + (sel ? Math.sin(t * 0.45) * 5.5 : 0));
-      const r = o.r;
-      const x = Math.cos(delta) * r;
-      const y = -Math.sin(delta) * Math.sin(o.inc) * r;
-      const z = Math.sin(delta) * Math.cos(o.inc) * r;
-      o.mesh.position.set(x, y, z);
+      o.mesh.position.copy(orbitPoint(id, delta));
       o.mesh.rotation.y = t * 0.3;
-      o.orbitLine.material.opacity = sel ? 0.78 : 0.3;
-      o.label.visible = state.view === 'orbit' && (sel || true);
+      o.mesh.visible = state.view === 'orbit' && sel;
+      o.label.visible = state.view === 'orbit' && sel;
+      o.orbitLine.visible = state.view === 'orbit' && sel;
+      o.nodes.forEach((n) => { n.visible = state.view === 'orbit' && sel; });
     });
+    nodeLabel.visible = state.view === 'orbit';
+    nodeLabel.position.set(planetObjs[state.planetId].r + 1.5, 1.4, 0);
     // نمای تلسکوپی: سیاره روی قرص خورشید در جایگاه ظاهری (بر حسب شعاع خورشید)
     const tp = telePlanets[state.planetId];
     const o = planetObjs[state.planetId];

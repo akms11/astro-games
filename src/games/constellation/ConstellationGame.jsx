@@ -3,13 +3,20 @@ import {
   Award,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   CircleHelp,
   Clock,
   Globe2,
   Hand,
   Info,
   Lightbulb,
+  Minus,
+  Move,
   PenLine,
+  Plus,
   RotateCcw,
   Sparkles,
   Star,
@@ -593,6 +600,8 @@ export default function ConstellationGame({ onExit }) {
               <span>از یک ستاره نگه دار و تا ستارهٔ بعدی بکش</span>
               <span className="dot-sep" />
               <span>روی هر ستاره بزن تا اطلاعاتش را ببینی</span>
+              <span className="dot-sep" />
+              <span>زمینهٔ خالی را بکش تا جابه‌جا شود؛ چرخ ماوس یا دو انگشت = بزرگ و کوچک</span>
             </div>
 
             {starPick && level.starByKey[starPick]?.info && (
@@ -619,6 +628,50 @@ export default function ConstellationGame({ onExit }) {
               </aside>
             )}
           </>
+        )}
+        {phase === 'playing' && level && (
+        <div className="c-viewctl" role="group" aria-label="جابه‌جایی و بزرگ‌نمایی صورت فلکی">
+          <div className="c-viewctl__row">
+            <button
+              type="button"
+              className="c-viewctl__btn"
+              onClick={() => { sounds.click(); engineRef.current?.zoomBy(1.18); }}
+              aria-label="بزرگ‌کردن تصویر صورت فلکی"
+              title="بزرگ‌تر"
+            >
+              <Plus size={15} />
+            </button>
+            <button
+              type="button"
+              className="c-viewctl__btn"
+              onClick={() => { sounds.click(); engineRef.current?.zoomBy(1 / 1.18); }}
+              aria-label="کوچک‌کردن تصویر صورت فلکی"
+              title="کوچک‌تر"
+            >
+              <Minus size={15} />
+            </button>
+          </div>
+          <div className="c-viewctl__pad">
+            <span />
+            <button type="button" className="c-viewctl__btn" onClick={() => { engineRef.current?.panBy(0, -38); }} aria-label="جابه‌جایی صورت فلکی به بالا" title="بالا"><ChevronUp size={15} /></button>
+            <span />
+            <button type="button" className="c-viewctl__btn" onClick={() => { engineRef.current?.panBy(-38, 0); }} aria-label="جابه‌جایی صورت فلکی به چپ" title="چپ"><ChevronLeft size={15} /></button>
+            <button
+              type="button"
+              className="c-viewctl__btn c-viewctl__btn--reset"
+              onClick={() => { sounds.click(); engineRef.current?.resetView(); }}
+              aria-label="بازنشانی جای تصویر صورت فلکی"
+              title="بازنشانی"
+            >
+              <Move size={13} />
+            </button>
+            <button type="button" className="c-viewctl__btn" onClick={() => { engineRef.current?.panBy(38, 0); }} aria-label="جابه‌جایی صورت فلکی به راست" title="راست"><ChevronRight size={15} /></button>
+            <span />
+            <button type="button" className="c-viewctl__btn" onClick={() => { engineRef.current?.panBy(0, 38); }} aria-label="جابه‌جایی صورت فلکی به پایین" title="پایین"><ChevronDown size={15} /></button>
+            <span />
+          </div>
+        </div>
+
         )}
       </div>
 

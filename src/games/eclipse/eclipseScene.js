@@ -101,14 +101,11 @@ function createShadowCone(kind, { fill, fillOpacity, lineColor, lineOpacity }) {
       depthWrite: false,
     })
   );
-  const lines = new THREE.LineSegments(
-    CONE_LINES[kind],
-    new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: lineOpacity, depthWrite: false })
-  );
   mesh.renderOrder = 2;
-  lines.renderOrder = 3;
-  group.add(mesh, lines);
-  return { group, mesh, lines };
+  group.add(mesh);
+  void lineColor;
+  void lineOpacity;
+  return { group, mesh, lines: null };
 }
 
 /* ---------- بافت نشانگر لکهٔ سایه ---------- */
@@ -188,9 +185,9 @@ export function createEclipseScene(container, callbacks = {}) {
   const camera = new THREE.PerspectiveCamera(FOV, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 900);
   const renderer = createRenderer(container);
   const { composer } = createComposer(renderer, scene, camera, {
-    strength: 0.34,
-    radius: 0.48,
-    threshold: 0.84,
+    strength: 0.24,
+    radius: 0.46,
+    threshold: 0.9,
   });
   const env = createSpaceEnvironment(renderer);
   scene.environment = env.texture;
@@ -231,7 +228,7 @@ export function createEclipseScene(container, callbacks = {}) {
 
   const skybox = createSkybox(makeSkyboxTexture(), 430);
   scene.add(skybox);
-  const lensFlare = createLensFlare({ color: 0xffe4b8, intensity: 1, size: 0.84, ghosts: 4 });
+  const lensFlare = createLensFlare({ color: 0xffe4b8, intensity: 0.5, size: 0.72, ghosts: 2 });
   scene.add(lensFlare.group);
   const skyGroup = new THREE.Group();
   scene.add(skyGroup);
@@ -252,23 +249,14 @@ export function createEclipseScene(container, callbacks = {}) {
   skyGroup.add(nebula);
 
   /* ---------- خورشید ---------- */
-  const sunMat = createSunMaterial({ intensity: 1.3, speed: 0.9 });
+  const sunMat = createSunMaterial({ intensity: 0.9, speed: 0.9 });
   const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(SUN_RADIUS, 48, 32), sunMat);
   sunMesh.position.copy(SUN_POS);
   scene.add(sunMesh);
-  const sunGlow = createSunGlow({ halo: haloTex, opacity: 0.44 });
-  sunGlow.scale.setScalar(0.44);
+  const sunGlow = createSunGlow({ halo: haloTex, opacity: 0.24 });
+  sunGlow.scale.setScalar(0.36);
   sunGlow.position.copy(SUN_POS);
   scene.add(sunGlow);
-
-  // خط دید مرجع زمین–خورشید
-  {
-    const line = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([SUN_POS.clone(), new THREE.Vector3(3.5, 0, 0)]),
-      new THREE.LineBasicMaterial({ color: 0xffd28a, transparent: true, opacity: 0.14, depthWrite: false })
-    );
-    scene.add(line);
-  }
 
   /* ---------- زمین ---------- */
   const sunDirWorld = SUN_POS.clone().normalize();
@@ -293,24 +281,7 @@ export function createEclipseScene(container, callbacks = {}) {
   const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(MOON_RADIUS, 40, 28), moonMat);
   scene.add(moonMesh);
 
-  /* ---------- صفحهٔ دایرةالبروج، مدار ماه و گره‌ها ---------- */
-  const eclipticRing = (() => {
-    const pts = [];
-    const r = ORBIT_MAX + 1.9;
-    for (let i = 0; i <= 180; i++) {
-      const a = (i / 180) * TAU;
-      pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
-    }
-    const geo = new THREE.BufferGeometry().setFromPoints(pts);
-    const line = new THREE.LineLoop(
-      geo,
-      new THREE.LineBasicMaterial({ color: 0x6fa8ff, transparent: true, opacity: 0.22, depthWrite: false })
-    );
-    scene.add(line);
-    return line;
-  })();
-  void eclipticRing;
-
+  /* ---------- مدار ماه و گره‌ها ---------- */
   const ORBIT_SEG = 160;
   const orbitGeo = new THREE.BufferGeometry();
   const orbitArr = new Float32Array((ORBIT_SEG + 1) * 3);
@@ -574,14 +545,14 @@ export function createEclipseScene(container, callbacks = {}) {
     milky.material.uniforms.uTime.value = t;
     skyGroup.rotation.y += dt * 0.0018;
     const gl = sunGlow.children;
-    gl[0].material.opacity = 0.36 + Math.sin(t * 1.4) * 0.03;
-    gl[1].material.opacity = 0.15 + Math.sin(t * 1.1 + 0.6) * 0.02;
-    gl[2].material.opacity = 0.06 + Math.sin(t * 0.8 + 1.2) * 0.01;
+    gl[0].material.opacity = 0.2 + Math.sin(t * 1.4) * 0.02;
+    gl[1].material.opacity = 0.085 + Math.sin(t * 1.1 + 0.6) * 0.012;
+    gl[2].material.opacity = 0.03 + Math.sin(t * 0.8 + 1.2) * 0.008;
     spotMat.opacity = 0.78 + Math.sin(t * 3.1) * 0.16;
 
     skybox.rotation.y += dt * 0.0012;
     orbit.update(dt);
-    lensFlare.update(camera, SUN_POS, 0.58);
+    lensFlare.update(camera, SUN_POS, 0.26);
     composer.render();
     frame += 1;
     hudClock += dt;

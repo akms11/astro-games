@@ -15,12 +15,15 @@ import {
   REAL_MODEL,
   REAL_PLANETS,
   REAL_PLANET_BY_ID,
+  PLANET_MOONS,
   realMotionVec,
+  realPlanetDisplayRadius,
   realPlanetDisplayOrbit,
   realOrbitPeriodSeconds,
   realAngularSpeed,
   realSpinSpeed,
   realOrbitPosition,
+  realOrbitPath,
   realHelixPoint,
   cometEarthDistanceAu,
   cometHeliocentricAu,
@@ -168,17 +171,40 @@ test('real solar system model: section name, real planet data and compressed dis
 
 test('real solar system model: orbits, spin direction and helical trails are mathematically consistent', () => {
   for (const rp of REAL_PLANETS) {
-    const r = realPlanetDisplayOrbit(rp.id);
-    const p0 = realOrbitPosition(rp.id, 0);
-    assert.ok(Math.abs(Math.hypot(p0.x, p0.y, p0.z) - r) < 1e-6, `${rp.id} orbital radius`);
+    const a = realPlanetDisplayOrbit(rp.id);
+    const e = rp.eccentricity;
+    assert.ok(e >= 0 && e < 0.25, `${rp.id} eccentricity`);
     const T = realOrbitPeriodSeconds(rp.id);
     assert.ok(Math.abs(realAngularSpeed(rp.id) * T - Math.PI * 2) < 1e-9, `${rp.id} angular speed`);
+    // مدار بیضوی است: در حضیض (M=0) و اوج (M=π) فاصله دقیقاً a(1−e) و a(1+e) است (خورشید در کانون)
+    const n = realAngularSpeed(rp.id);
+    const m0 = (rp.meanAnomalyDeg * Math.PI) / 180;
+    const pPeri = realOrbitPosition(rp.id, -m0 / n);
+    const pApo = realOrbitPosition(rp.id, (Math.PI - m0) / n);
+    const rPeri = Math.hypot(pPeri.x, pPeri.y, pPeri.z);
+    const rApo = Math.hypot(pApo.x, pApo.y, pApo.z);
+    assert.ok(Math.abs(rPeri - a * (1 - e)) < 1e-6, `${rp.id} perihelion ${rPeri} vs ${a * (1 - e)}`);
+    assert.ok(Math.abs(rApo - a * (1 + e)) < 1e-6, `${rp.id} aphelion ${rApo} vs ${a * (1 + e)}`);
+    const p0 = realOrbitPosition(rp.id, 0);
     const pT = realOrbitPosition(rp.id, T);
     assert.ok(Math.hypot(pT.x - p0.x, pT.y - p0.y, pT.z - p0.z) < 1e-6, `${rp.id} closes after one period`);
-    // فاصله از خورشید در طول زمان ثابت است
-    const pMid = realOrbitPosition(rp.id, T * 0.37);
-    assert.ok(Math.abs(Math.hypot(pMid.x, pMid.y, pMid.z) - r) < 1e-6, `${rp.id} stays on its orbit`);
   }
+  // قانون دوم کپلر: جابه‌جایی نزدیک حضیض (M≈0) از اوج (M≈π) در همان بازهٔ زمانی بیشتر است
+  const mn = realAngularSpeed('mercury');
+  const mm0 = (REAL_PLANET_BY_ID.mercury.meanAnomalyDeg * Math.PI) / 180;
+  const tPeri = -mm0 / mn;
+  const span = 0.04 / mn;
+  const pA = realOrbitPosition('mercury', tPeri);
+  const pB = realOrbitPosition('mercury', tPeri + span);
+  const periMove = Math.hypot(pB.x - pA.x, pB.y - pA.y, pB.z - pA.z);
+  const aA = realOrbitPosition('mercury', tPeri + (Math.PI - 0.04) / mn);
+  const aB = realOrbitPosition('mercury', tPeri + Math.PI / mn);
+  const apoMove = Math.hypot(aB.x - aA.x, aB.y - aA.y, aB.z - aA.z);
+  assert.ok(periMove > apoMove * 1.5, `Mercury moves faster near perihelion (${periMove} vs ${apoMove})`);
+  // مسیر کامل بیضی هم بسته است
+  const path = realOrbitPath('mars');
+  assert.ok(path.length >= 100);
+  assert.ok(Math.hypot(path[0].x - path[path.length - 1].x, path[0].y - path[path.length - 1].y, path[0].z - path[path.length - 1].z) < 1e-6);
   // چرخش محوری: ناهید و اورانوس برعکس، مشتری از زمین سریع‌تر
   assert.ok(realSpinSpeed('earth') > 0 && realSpinSpeed('venus') < 0 && realSpinSpeed('uranus') < 0);
   assert.ok(Math.abs(realSpinSpeed('jupiter')) > Math.abs(realSpinSpeed('earth')));
@@ -273,4 +299,67 @@ test('real solar system scene and UI: moving Sun 3D model wired as a third secti
   assert.ok(baseScene.includes('state.suspended'));
   assert.ok(css.includes('.real-model') && css.includes('.real-controls') && css.includes('.real-chips') && css.includes('.real-card'));
   assert.ok(css.includes('@media (max-width: 860px)') && css.includes('@media (orientation: landscape) and (max-height: 560px)'));
+});
+
+test('explore scene hides asteroid/Kuiper/Oort/comet layers and moons by default; toggles reveal them', () => {
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  const game = read('src/games/solar/SolarGame.jsx');
+  const scene = read('src/games/solar/SolarScene.js');
+  // پیش‌فرض کاوش: همهٔ لایه‌های کمکی خاموش
+  assert.ok(game.includes('const DEFAULT_LAYERS = { asteroids: false, kuiper: false, oort: false, comets: false, moons: false };'));
+  assert.ok(game.includes('const QUIZ_LAYERS = { asteroids: true, kuiper: true, oort: false, comets: false, moons: false };'));
+  for (const token of [
+    "{ id: 'asteroids', fa: 'سیارک‌ها', region: 'asteroids' }",
+    "{ id: 'kuiper', fa: 'کمربند کویپر', region: 'kuiper' }",
+    "{ id: 'oort', fa: 'ابر اورت', region: 'oort' }",
+    "{ id: 'comets', fa: 'دنباله‌دارها', region: 'comets' }",
+    "{ id: 'moons', fa: 'قمرها', region: 'moons' }",
+  ]) assert.ok(game.includes(token), `layer def ${token}`);
+  assert.ok(game.includes("if (b.shape === 'asteroid') return !!layers.asteroids;"));
+  assert.ok(game.includes("if (b.shape === 'kuiper') return !!layers.kuiper;"));
+  assert.ok(game.includes("if (selectedBody && layerOfBody(selectedBody) === id)"));
+  // صحنه: گروه‌ها و خطوط مداری با خاموش‌بودن لایه کاملاً پنهان می‌مانند
+  assert.ok(scene.includes("layers: { kuiper: false, oort: false, comets: false, asteroids: false, moons: false }"));
+  for (const token of [
+    'beltGroup.visible = !!L.asteroids;',
+    'kuiperGroup.visible = !!L.kuiper;',
+    'oortGroup.visible = !!L.oort;',
+    'cometLayerGroup.visible = !!L.comets;',
+    'moonGroup.visible = !!L.moons;',
+    'bd.orbitLine.visible = !!L.asteroids;',
+    'bd.hit.visible = !!L.asteroids;',
+    "const hidden = (b.shape === 'kuiper' && !L.kuiper) || (b.shape === 'asteroid' && !L.asteroids);",
+    'const moonAnchors = {};',
+    'if (state.layers.moons) {',
+  ]) assert.ok(scene.includes(token), `scene layer token ${token}`);
+  // قمرهای اصلی همهٔ سیارات دارای قمر
+  assert.deepEqual(Object.keys(PLANET_MOONS), ['earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']);
+  const total = Object.values(PLANET_MOONS).reduce((n, list) => n + list.length, 0);
+  assert.ok(total >= 18, `at least 18 moons, got ${total}`);
+  for (const [pid, list] of Object.entries(PLANET_MOONS)) {
+    assert.ok(list.length >= 1, pid);
+    for (const m of list) {
+      assert.ok(m.id && m.fa && m.radius > 0 && m.orbit > 0 && m.period > 0, `${pid}/${m.id}`);
+    }
+  }
+  assert.equal(PLANET_MOONS.earth[0].fa, 'ماه');
+  assert.ok(PLANET_MOONS.neptune.some((m) => m.id === 'triton' && m.retrograde));
+});
+
+test('real model realism: varied real sizes, eccentric orbits and steeper real-like period ratios', () => {
+  const radii = REAL_PLANETS.map((p) => realPlanetDisplayRadius(p.id));
+  assert.ok(radii[4] > radii[2] * 2.5, 'Jupiter much larger than Earth');
+  assert.ok(radii[2] > radii[0], 'Earth larger than Mercury');
+  assert.ok(REAL_MODEL.periodExponent >= 0.5, 'less aggressive period compression than before');
+  assert.ok(REAL_MODEL.displayOrbits.neptune / REAL_MODEL.displayOrbits.mercury >= 6, 'outer orbits spread more realistically');
+  const eccs = REAL_PLANETS.map((p) => p.eccentricity);
+  assert.ok(eccs.every((e) => e > 0 && e < 0.25));
+  assert.ok(REAL_PLANET_BY_ID.mercury.eccentricity > 0.2 && REAL_PLANET_BY_ID.venus.eccentricity < 0.01);
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  const scene = read('src/games/solar/realSolarSystemScene.js');
+  assert.ok(scene.includes('realOrbitPath(rp.id, 200)'));
+  assert.ok(scene.includes('realPlanetDisplayRadius(rp.id)'));
+  assert.ok(!scene.includes('Math.cos(a) * r, Math.sin(a) * r * Math.sin(incl)'), 'old circular orbit line removed');
+  const model = read('src/games/solar/RealSolarModel.jsx');
+  assert.ok(model.includes('خروج از مرکز مدار (بیضی)'));
 });

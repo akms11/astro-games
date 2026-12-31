@@ -203,3 +203,184 @@
     flex-wrap: nowrap;
   }
 }
+
+/* ---------- ۲٫۱۷٫۰: صحنهٔ بزرگ‌تر و تجربهٔ موبایل ---------- */
+
+.earth-bar-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.earth-widebtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.earth-side-toggle,
+.earth-info-toggle {
+  display: none;
+}
+.earth-side__body {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-height: 0;
+}
+
+/* دسکتاپ: تصویر سهم بیشتری از فضا می‌گیرد و پنل اطلاعات باریک‌تر است */
+@media (min-width: 921px) {
+  .earth-root .lab-wrap.earth-wrap {
+    grid-template-columns: minmax(0, 2.35fr) minmax(260px, 0.62fr);
+    gap: 12px;
+    padding-bottom: 12px;
+  }
+  .earth-root .lab-wrap.earth-wrap.is-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .earth-root .lab-wrap.earth-wrap.is-wide .earth-side {
+    display: none;
+  }
+  .earth-root .lab-board__bar {
+    padding: 7px 12px;
+  }
+  .earth-root .earth-modes {
+    padding: 5px 10px;
+  }
+  .earth-root .earth-mode {
+    padding: 4px 10px;
+    font-size: 11.5px;
+  }
+  .earth-root .lab-controls.earth-controls {
+    padding: 7px 10px;
+  }
+  .earth-root .lab-side.earth-side {
+    padding: 11px 12px 12px;
+    gap: 9px;
+  }
+  .earth-root .earth-info-head h3 {
+    font-size: 21px;
+  }
+  .earth-root .earth-info-head__icon {
+    width: 36px;
+    height: 36px;
+  }
+  .earth-root .earth-lead {
+    font-size: 12px;
+    line-height: 1.85;
+  }
+  .earth-root .earth-stat {
+    padding: 6px 8px;
+  }
+  .earth-root .earth-stat b {
+    font-size: 11.5px;
+  }
+  .earth-root .earth-side .lab-facts li {
+    font-size: 11px;
+    line-height: 1.8;
+  }
+}
+
+/* موبایل و تبلت: تصویر بزرگ‌تر، اطلاعات علمی جمع‌وجور و بازشو */
+@media (max-width: 920px) {
+  .earth-root .lab-wrap.earth-wrap {
+    padding: 6px 8px 16px;
+    gap: 8px;
+  }
+  .earth-root .earth-widebtn {
+    display: none;
+  }
+  .earth-root .lab-canvas-wrap.earth-stage {
+    height: min(50vh, 470px);
+    min-height: 320px;
+  }
+  .earth-root .lab-board__bar {
+    padding: 7px 10px;
+  }
+  .earth-root .lab-board__title {
+    font-size: 17px;
+  }
+  .earth-root .earth-modes {
+    padding: 5px 8px;
+  }
+  .earth-root .lab-controls.earth-controls {
+    padding: 7px 9px;
+    gap: 6px;
+  }
+  .earth-root .lab-side.earth-side {
+    padding: 9px 11px 11px;
+    gap: 8px;
+  }
+  .earth-root .earth-info-head h3 {
+    font-size: 20px;
+  }
+  .earth-info-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 40px;
+    padding: 7px 12px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--line-strong);
+    background: rgba(150, 178, 255, 0.08);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .earth-info-toggle:hover {
+    background: rgba(150, 178, 255, 0.14);
+  }
+  .earth-root .earth-side__body {
+    display: none;
+  }
+  .earth-root .earth-side.is-open .earth-side__body {
+    display: flex;
+  }
+}
+
+@media (max-width: 640px) {
+  .earth-root .lab-canvas-wrap.earth-stage {
+    height: min(47vh, 420px);
+    min-height: 300px;
+  }
+  .earth-root .lab-board__title {
+    font-size: 16px;
+  }
+  .earth-root .earth-controls .lab-btn,
+  .earth-root .earth-controls .lab-seg__btn,
+  .earth-root .earth-controls .lab-chip {
+    min-height: 36px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .earth-root .lab-wrap.earth-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 42%);
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+    padding: 3px 8px 4px;
+    gap: 8px;
+  }
+  .earth-root .lab-canvas-wrap.earth-stage {
+    height: auto;
+    min-height: 90px;
+  }
+  .earth-root .earth-widebtn,
+  .earth-info-toggle {
+    display: none;
+  }
+  .earth-root .earth-side__body {
+    display: flex;
+  }
+  .earth-root .lab-side.earth-side {
+    overflow-y: auto;
+    height: 100%;
+    padding: 8px 9px;
+  }
+}

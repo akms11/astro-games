@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   PLANET_ORDER,
   SUN_ANGULAR_RADIUS_DEG,
@@ -96,4 +97,26 @@ test('transit facts and quiz are well-formed', () => {
     assert.ok(q.answer >= 0 && q.answer < 4, q.id);
     assert.ok(q.explain.length > 40, q.id);
   }
+});
+
+test('transit planets carry real eccentricities and the scene draws only the active planet on its real ellipse', () => {
+  assert.ok(Math.abs(TRANSIT_PLANETS.mercury.eccentricity - 0.2056) < 1e-3);
+  assert.ok(Math.abs(TRANSIT_PLANETS.venus.eccentricity - 0.0068) < 1e-4);
+  assert.ok(TRANSIT_PLANETS.mercury.eccentricity > TRANSIT_PLANETS.venus.eccentricity * 10);
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  const scene = read('src/games/transit/transitScene.js');
+  const game = read('src/games/transit/TransitGame.jsx');
+  const css = read('src/styles/transit.css');
+  assert.ok(scene.includes('function orbitPoint(id, nu)'));
+  assert.ok(scene.includes('const r = (a * (1 - e * e)) / (1 + e * Math.cos(nu));'));
+  assert.ok(scene.includes('pts.push(orbitPoint(id, (i / 220) * Math.PI * 2));'));
+  assert.ok(scene.includes('o.mesh.visible = !tele && sel;'));
+  assert.ok(scene.includes('o.orbitLine.visible = !tele && sel;'));
+  assert.ok(scene.includes('o.nodes.forEach((n) => { n.visible = !tele && sel; });'));
+  assert.ok(game.includes('tr-planet-toggles') && game.includes('tr-planet-toggle'));
+  assert.ok(game.includes('role="radio"') || game.includes("role='radio'"));
+  assert.ok(game.includes('tr-planet-toggle__state') && game.includes('فعال') && game.includes('خاموش'));
+  assert.ok(game.includes('transit-side-toggle') && game.includes('transit-more'));
+  assert.ok(css.includes('height: min(52vh, 470px)'));
+  assert.ok(css.includes('.transit-root .lab-overlay-badge.transit-view-badge'));
 });

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   MASS_PRESETS,
   STAR_QUIZ,
@@ -60,4 +61,28 @@ test('star quiz questions are well-formed', () => {
     assert.ok(q.answer >= 0 && q.answer < 4, q.id);
     assert.ok(q.explain.length > 40, q.id);
   }
+});
+
+test('star life stages morph smoothly into each other instead of swapping instantly', () => {
+  const scene = readFileSync(new URL('../src/games/starlife/starLifeScene.js', import.meta.url), 'utf8');
+  for (const token of [
+    'function buildStageGroup(stage, mass, trackId)',
+    'function transitionSpec(fromKind, toKind)',
+    'function startTransition(prev, next)',
+    'function collectFade(group)',
+    'function applyFade(list, k)',
+    'function restoreFade(list)',
+    'function disposeStageGroup(group)',
+    'if (activeStage && activeStage.update) activeStage.update(tAcc, dt);',
+    'if (outgoing && outgoing.update) outgoing.update(tAcc, dt);',
+    'if (trans) {',
+    'transFx.scale.set',
+    'startTransition(prev, next);',
+    "if (fromKind === 'nebula' && toKind === 'protostar')",
+    "if (fromKind === 'protostar' && toKind === 'main')",
+    "if (fromKind === 'main' && (toKind === 'giant' || toKind === 'supergiant'))",
+    "if ((fromKind === 'giant' || fromKind === 'supergiant') && toKind === 'planetary')",
+    "if (fromKind === 'supernova' && (toKind === 'neutron' || toKind === 'blackhole'))",
+  ]) assert.ok(scene.includes(token), `starlife transition: ${token}`);
+  assert.ok(!scene.includes('function buildStage(stage, mass, trackId) {'), 'old instant stage build removed');
 });

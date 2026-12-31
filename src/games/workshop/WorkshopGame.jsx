@@ -176,7 +176,11 @@ export default function WorkshopGame({ onExit }) {
   // هم‌گام‌سازی جسم و لایهٔ انتخابی با صحنه
   useEffect(() => {
     if (!sceneApi) return;
-    sceneApi.setBody(bodyId);
+    try {
+      sceneApi.setBody(bodyId);
+    } catch (err) {
+      if (import.meta.env.DEV) console.error(err);
+    }
   }, [sceneApi, bodyId]);
   useEffect(() => {
     if (!sceneApi) return;

@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
   CalendarDays,
+  ChevronDown,
+  ChevronUp,
   CircleHelp,
   Clock,
   Eye,
@@ -99,7 +101,7 @@ function TransitHelpModal({ onClose }) {
             <li><span>سیاره را انتخاب کن: عطارد (مدار مایل ۷ درجه، گذرهای بیشتر) یا ناهید (مدار مایل ۳٫۴ درجه، گذرهای بسیار نادر).</span></li>
             <li><span>با نوار «فاصله از گرهٔ مداری» لحظهٔ مقارنه را نسبت به گره جابه‌جا کن: در فاصلهٔ کم گذر کامل رخ می‌دهد؛ با دورشدن، گذر جزئی و سپس بی‌گذر می‌شود.</span></li>
             <li><span>دکمهٔ پخش و نوار «پیشرفت گذر» را برای دیدن چهار تماس گذر به کار ببر.</span></li>
-            <li><span><strong>دو نمای سه‌بعدی:</strong> «نمای مداری» خورشید، زمین و مدارهای مایل عطارد و ناهید را با گره‌هایشان نشان می‌دهد؛ «نمای تلسکوپی» از زمین به قرص خورشید نگاه می‌کند و عبور سیاره را نمایش می‌دهد. صحنه را بچرخان و زوم کن.</span></li>
+            <li><span><strong>دو نمای سه‌بعدی:</strong> «نمای مداری» خورشید، زمین و مدار بیضوی واقعی سیارهٔ فعال را با گره‌هایش نشان می‌دهد؛ با دو دکمهٔ بالای صحنه فقط یکی از سیارات (عطارد یا ناهید) فعال می‌شود و دیگری کاملاً پنهان می‌ماند. «نمای تلسکوپی» از زمین به قرص خورشید نگاه می‌کند و عبور سیاره را نمایش می‌دهد. صحنه را بچرخان و زوم کن.</span></li>
             <li><span>از فهرست «گذرهای واقعی» یکی را انتخاب کن تا تاریخ شمسی، مدت و توضیح آن را ببینی.</span></li>
           </ul>
         </div>
@@ -133,6 +135,7 @@ export default function TransitGame({ onExit }) {
   const [planetId, setPlanetId] = useState('mercury');
   const [nodeOffset, setNodeOffset] = useState(0);
   const [viewMode, setViewMode] = useState('orbit');
+  const [infoOpen, setInfoOpen] = useState(false);
   const [tPhase, setTPhase] = useState(0.5);
   const [playing, setPlaying] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState('m2019');
@@ -323,19 +326,6 @@ export default function TransitGame({ onExit }) {
                 آزمایشگاه گذر {planet.fa}
               </h2>
               <div className="transit-barseg">
-                <div className="lab-seg" role="group" aria-label="انتخاب سیاره">
-                  {PLANET_ORDER.map((id) => (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`lab-seg__btn ${planetId === id ? 'is-active' : ''}`}
-                      onClick={() => handlePlanet(id)}
-                      aria-pressed={planetId === id}
-                    >
-                      {TRANSIT_PLANETS[id].fa}
-                    </button>
-                  ))}
-                </div>
                 <div className="lab-seg" role="group" aria-label="نمای صحنه">
                   <button
                     type="button"
@@ -384,9 +374,31 @@ export default function TransitGame({ onExit }) {
                   {contact.fa}
                 </div>
               )}
+              <div className="tr-planet-toggles" role="radiogroup" aria-label="فعال‌کردن سیاره">
+                {PLANET_ORDER.map((id) => {
+                  const p = TRANSIT_PLANETS[id];
+                  const on = planetId === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      className={`tr-planet-toggle ${on ? 'is-on' : ''}`}
+                      style={{ '--pc': p.color }}
+                      onClick={() => handlePlanet(id)}
+                      title={on ? `${p.fa} فعال است` : `فعال‌کردن ${p.fa}`}
+                    >
+                      <span className="tr-planet-toggle__dot" aria-hidden="true" />
+                      <span className="tr-planet-toggle__name">{p.fa}</span>
+                      <span className="tr-planet-toggle__state">{on ? 'فعال' : 'خاموش'}</span>
+                    </button>
+                  );
+                })}
+              </div>
               <div className="lab-overlay-badge transit-view-badge">
                 {viewMode === 'orbit' ? <Orbit size={12} /> : <Sun size={12} />}
-                {viewMode === 'orbit' ? 'نمای سه‌بعدی مدارها — کجی واقعی مدار عطارد و ناهید' : 'نمای تلسکوپی از زمین — عبور سیاره از مقابل خورشید'}
+                {viewMode === 'orbit' ? `نمای سه‌بعدی — مدار واقعی ${planet.fa} دور خورشید` : 'نمای تلسکوپی از زمین — عبور سیاره از مقابل خورشید'}
               </div>
             </div>
 
@@ -461,6 +473,17 @@ export default function TransitGame({ onExit }) {
               <p>{typeInfo.desc}</p>
             </div>
 
+            <button
+              type="button"
+              className="transit-side-toggle"
+              aria-expanded={infoOpen}
+              onClick={() => { sounds.click(); setInfoOpen((v) => !v); }}
+            >
+              {infoOpen ? 'بستن اطلاعات' : 'اطلاعات کامل علمی'}
+              {infoOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </button>
+
+            <div className={`transit-more ${infoOpen ? 'is-open' : ''}`}>
             <div className="lab-grid">
               <div className="lab-stat">
                 <span>فاصلهٔ زاویه‌ای از مرکز خورشید</span>
@@ -538,6 +561,7 @@ export default function TransitGame({ onExit }) {
             <div className="lab-note transit-safety">
               <ShieldAlert size={13} /> <b>ایمنی رصد:</b> هرگز با چشم غیرمسلح یا عینک آفتابی معمولی به خورشید نگاه نکن؛ فقط از
               فیلتر استاندارد خورشیدی، عینک مخصوص گرفتگی یا تصویرسازی سوراخ‌سنجی استفاده کن.
+            </div>
             </div>
           </aside>
         </div>

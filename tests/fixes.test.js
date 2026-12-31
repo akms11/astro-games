@@ -27,12 +27,15 @@ test('solar system detective wrong-answer message no longer starts with "این"
   assert.ok(!solar.includes("fa: 'این جسم'"));
 });
 
-test('eclipse lab tones down the Sun glare', () => {
+test('eclipse lab tones down the Sun glare and removes extra guide lines', () => {
   const scene = read('src/games/eclipse/eclipseScene.js');
-  assert.ok(scene.includes('createSunMaterial({ intensity: 1.3'));
-  assert.ok(scene.includes('createSunGlow({ halo: haloTex, opacity: 0.44 })'));
-  assert.ok(scene.includes('strength: 0.34'));
-  assert.ok(scene.includes('threshold: 0.84'));
+  assert.ok(scene.includes('createSunMaterial({ intensity: 0.9'));
+  assert.ok(scene.includes('createSunGlow({ halo: haloTex, opacity: 0.24 })'));
+  assert.ok(scene.includes('strength: 0.24'));
+  assert.ok(scene.includes('threshold: 0.9'));
+  assert.ok(!scene.includes('eclipticRing'), 'blue ecliptic ring removed');
+  assert.ok(!scene.includes('خط دید مرجع'), 'reference Earth–Sun line removed');
+  assert.ok(!scene.includes('group.add(mesh, lines)'), 'shadow-cone outline strokes removed');
 });
 
 test('skydome exposes a 12-zodiac-constellation layer toggle', () => {
@@ -49,9 +52,10 @@ test('geocentric model adds a toggleable Sun orbit and removes decorative colore
   const game = read('src/games/geocentric/GeocentricGame.jsx');
   assert.ok(data.includes('export const GEO_SUN'));
   assert.ok(data.includes('export const GEO_BODIES'));
-  assert.ok(game.includes('GEO_BODIES.map'));
+  assert.ok(game.includes('GEO_BODIES.filter((p) => !p.isSun).map'));
   assert.ok(scene.includes('GEO_BODIES.forEach'));
   assert.ok(scene.includes('createSunMaterial'));
+  assert.ok(game.includes("useState('mercury')"));
   assert.ok(!scene.includes('ringSpecs'), 'decorative rings removed');
   assert.ok(!scene.includes('0xa78bfa') && !scene.includes('0x6fd6ff'), 'no extra colored rings left in model');
 });
@@ -157,11 +161,52 @@ test('seven lab game routes (six 3D labs + defense) are registered, lazy-loaded,
   assert.ok(main.indexOf("styles/lab.css") > main.indexOf("styles/defense.css"));
 });
 
-test('metadata and version reflect 20 games and version 2.16.0', () => {
+test('constellation sky map lets the figure be moved and zoomed out from under the text panel', () => {
+  const engine = read('src/games/constellation/StarCanvas.js');
+  const game = read('src/games/constellation/ConstellationGame.jsx');
+  const css = read('src/styles/constellation.css');
+  for (const token of [
+    'function applyViewToLayout()',
+    'function zoomAt(x, y, nextZoom)',
+    'let panDrag = null;',
+    'let pinch = null;',
+    "canvas.addEventListener('wheel', onWheel, { passive: false });",
+    'panBy(dx, dy)',
+    'zoomBy(factor)',
+    'resetView()',
+    'getView()',
+    'view = { zoom: 1, panX: 0, panY: 0 };',
+  ]) assert.ok(engine.includes(token), `StarCanvas pan/zoom: ${token}`);
+  assert.ok(game.includes('c-viewctl') && game.includes('zoomBy(1.18)') && game.includes('panBy(0, -38)') && game.includes('resetView()'));
+  assert.ok(game.includes('c-viewctl') && game.includes("{phase === 'playing' && level && ("));
+  assert.ok(css.includes('.c-viewctl') && css.includes('.c-viewctl__pad'));
+});
+
+test('meteor shower radiant sits exactly on the target constellation centre', () => {
+  const scene = read('src/games/meteor/MeteorScene.js');
+  const game = read('src/games/meteor/MeteorGame.jsx');
+  assert.ok(scene.includes('function constellationEqCenter(id)'));
+  assert.ok(scene.includes('const center = constId ? constellationEqCenter(constId) : null;'));
+  assert.ok(scene.includes('const useRa = center ? center.raH : ra;'));
+  assert.ok(scene.includes('state.radiantRa = useRa;'));
+  assert.ok(game.includes('sceneApi?.showRadiant(shower.ra, shower.dec, shower.const);'));
+});
+
+test('skydome keeps only the yellow Sun daily path and drops planet/moon/ecliptic orbit lines', () => {
+  const scene = read('src/games/skydome/skyDomeScene.js');
+  const game = read('src/games/skydome/SkyDomeGame.jsx');
+  assert.ok(scene.includes("addDiurnalArc(pathGroups.sun, sunDec, 0xffd166, { opacity: 0.85, label: 'مسیر روزانهٔ خورشید' });"));
+  assert.ok(!scene.includes('pathGroups.moon') && !scene.includes('pathGroups.planets'));
+  assert.ok(!scene.includes('eclipticGroup'));
+  assert.ok(!game.includes("fa: 'مسیر ماه'") && !game.includes("fa: 'مسیر سیارات'") && !game.includes("fa: 'دایرةالبروج'"));
+  assert.ok(game.includes('DEFAULT_LAYERS = { constellations: true, zodiac: false, sun: true }'));
+});
+
+test('metadata and version reflect 20 games and version 2.17.0', () => {
   const html = read('index.html');
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '2.16.0');
-  assert.equal(read('docs/VERSION').trim(), '2.16.0');
+  assert.equal(pkg.version, '2.17.0');
+  assert.equal(read('docs/VERSION').trim(), '2.17.0');
   assert.ok(html.includes('۲۰ بازی'));
   assert.ok(!html.includes('۱۹ بازی'));
   assert.ok(!html.includes('۱۳ بازی'));

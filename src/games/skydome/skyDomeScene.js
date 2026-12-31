@@ -464,76 +464,11 @@ export function createSkyDomeScene(container, callbacks = {}) {
     sky.add(polarisGroup);
   }
 
-  // دایرةالبروج: مسیر سالانهٔ خورشید در میان ستارگان (در دستگاه استوایی، همراه آسمان می‌چرخد)
-  const eclipticGroup = new THREE.Group();
-  {
-    const pts = [];
-    for (let i = 0; i <= 360; i++) {
-      const eq = eclipticToEquatorial(i, 0);
-      pts.push(new THREE.Vector3(...eqPos(eq.raH, eq.decDeg, R * 0.982)));
-    }
-    const geo = new THREE.BufferGeometry().setFromPoints(pts);
-    const line = new THREE.Line(
-      geo,
-      new THREE.LineDashedMaterial({
-        color: 0xb9a4ff,
-        transparent: true,
-        opacity: 0.68,
-        dashSize: 20,
-        gapSize: 11,
-        depthWrite: false,
-      })
-    );
-    line.computeLineDistances();
-    line.frustumCulled = false;
-    eclipticGroup.add(line);
-    // دو هلال مرزی برای خوانایی نوار دایرةالبروج
-    [-3.2, 3.2].forEach((lat) => {
-      const edge = [];
-      for (let i = 0; i <= 180; i++) {
-        const eq = eclipticToEquatorial(i * 2, lat);
-        edge.push(new THREE.Vector3(...eqPos(eq.raH, eq.decDeg, R * 0.981)));
-      }
-      const eg = new THREE.BufferGeometry().setFromPoints(edge);
-      eclipticGroup.add(
-        new THREE.Line(
-          eg,
-          new THREE.LineBasicMaterial({ color: 0x9b8cff, transparent: true, opacity: 0.16, depthWrite: false })
-        )
-      );
-    });
-    // نقطه‌های نشانهٔ هر ۳۰ درجه (دوازده برج)
-    const tickPts = [];
-    for (let lon = 0; lon < 360; lon += 30) {
-      const eq = eclipticToEquatorial(lon, 0);
-      tickPts.push(...eqPos(eq.raH, eq.decDeg, R * 0.984));
-    }
-    const tickGeo = new THREE.BufferGeometry();
-    tickGeo.setAttribute('position', new THREE.Float32BufferAttribute(tickPts, 3));
-    const ticks = new THREE.Points(
-      tickGeo,
-      new THREE.PointsMaterial({ color: 0xffe2a0, size: 5.5, sizeAttenuation: false, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })
-    );
-    ticks.frustumCulled = false;
-    eclipticGroup.add(ticks);
-    const label = makeTextSprite('دایرةالبروج · مسیر سالانهٔ خورشید', {
-      color: '#d4c8ff',
-      border: 'rgba(185,164,255,0.4)',
-      bg: 'rgba(12,10,34,0.62)',
-      fontSize: 40,
-      worldHeight: 25,
-    });
-    const leq = eclipticToEquatorial(58, 0);
-    label.position.set(...eqPos(leq.raH, leq.decDeg, R * 0.962));
-    eclipticGroup.add(label);
-    sky.add(eclipticGroup);
-  }
-
+  // مسیرهای روزانه (افق‌مبنا): فقط کمان زردرنگ خورشید — خطوط مدار ماه، سیارات و دایرةالبروج حذف شده‌اند
   // مسیرهای روزانه (افق‌مبنا): خورشید، ماه و سیارات — با تغییر فصل بازسازی می‌شوند
+  // فقط کمان روزانهٔ خورشید رسم می‌شود؛ مدار سیارات و ماه حذف شده‌اند
   const pathGroups = {
     sun: new THREE.Group(),
-    moon: new THREE.Group(),
-    planets: new THREE.Group(),
   };
   Object.values(pathGroups).forEach((g) => scene.add(g));
 
@@ -617,14 +552,7 @@ export function createSkyDomeScene(container, callbacks = {}) {
   function rebuildPaths(seasonId) {
     Object.values(pathGroups).forEach(disposeGroupChildren);
     const sunDec = bodyRaDec('sun', seasonId).decDeg;
-    const moonDec = bodyRaDec('moon', seasonId).decDeg;
     addDiurnalArc(pathGroups.sun, sunDec, 0xffd166, { opacity: 0.85, label: 'مسیر روزانهٔ خورشید' });
-    addDiurnalArc(pathGroups.moon, moonDec, 0xcfe0ff, { opacity: 0.62, label: 'مسیر روزانهٔ ماه' });
-    ['mercury', 'venus', 'mars', 'jupiter', 'saturn'].forEach((id) => {
-      const b = SKY_BODY_BY_ID[id];
-      const dec = bodyRaDec(id, seasonId).decDeg;
-      addDiurnalArc(pathGroups.planets, dec, new THREE.Color(b.color).getHex(), { opacity: 0.5 });
-    });
   }
 
   /* ---------- افق، زمین و جهت‌های اصلی ---------- */
@@ -693,9 +621,6 @@ export function createSkyDomeScene(container, callbacks = {}) {
       constellations: true,
       zodiac: false,
       sun: true,
-      moon: true,
-      planets: true,
-      ecliptic: true,
     },
   };
 
@@ -719,10 +644,7 @@ export function createSkyDomeScene(container, callbacks = {}) {
       const zodiacOn = state.layers.zodiac && ZODIAC_CONSTELLATION_IDS.includes(c.id);
       g.visible = !!(seasonalOn || zodiacOn);
     });
-    eclipticGroup.visible = !!state.layers.ecliptic;
     pathGroups.sun.visible = !!state.layers.sun;
-    pathGroups.moon.visible = !!state.layers.moon;
-    pathGroups.planets.visible = !!state.layers.planets;
   }
 
   function applySky() {
