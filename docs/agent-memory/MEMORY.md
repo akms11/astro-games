@@ -254,3 +254,8 @@
 - **تست/QA:** ۱۲۹ آزمون سبز؛ typecheck/build موفق؛ دسکتاپ/موبایل/افقی/quality=low بدون خطا؛ WebGPU و WebGL2 هر دو برای خورشید آزموده شدند. `?quality=low` روی solar با `?quality=low#/solar` کار می‌کند.
 - **باز:** انتشار production (PR به `akms11:master`)، ادغام در `main` و برچسب نسخه نیازمند تأیید مالک است.
 
+## PR #10 — نسخهٔ ۲٫۱۶٫۰
+
+- شاخهٔ `feat-021-solar-real-and-workshop-sun` در `dev` ادغام (`193ca5a`) و `dev` به فورک push شد؛ Pull Request شمارهٔ ۱۰ از `hamidrouhi:dev` به `akms11:master` باز شد: https://github.com/akms11/astro-games/pull/10
+- merge نهایی و استقرار production توسط مالک (`akms11`) انجام می‌شود؛ پس از آن نتیجه و اجرای Actions ثبت شود. snapshot به `main` فورک و برچسب `v2.16.0` پس از تأیید مالک.
+
