@@ -484,7 +484,7 @@
 /* ---------- مودال‌ها ---------- */
 
 .s-mode-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 14px;
 }
 .s-start-tips {
@@ -2387,3 +2387,679 @@ body:has(.solar-modal) .modal-overlay {
   color: var(--s-muted);
   opacity: 0.85;
 }
+
+/* ============================================================
+   بخش «مدل واقعی منظومه شمسی» (۲٫۱۶٫۰)
+   خورشید متحرک + سیاره‌های همراه با ردّ مارپیچ — HUD کم‌صدا
+   ============================================================ */
+
+.real-model {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  background: #05070f;
+  color: var(--s-ink);
+}
+.real-container {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  background: radial-gradient(70% 70% at 50% 45%, #0a1228 0%, #05070f 60%, #02040a 100%);
+}
+.real-container:active {
+  cursor: grabbing;
+}
+
+/* ---------- برچسب‌های روی صحنه ---------- */
+.real-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+.real-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgba(6, 9, 17, 0.68);
+  border: 1px solid var(--s-border);
+  color: var(--s-ink);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.75;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.real-label i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lc, #ffd166);
+  box-shadow: 0 0 6px var(--lc, #ffd166);
+  flex-shrink: 0;
+}
+.real-label--sun {
+  color: #ffe2a6;
+  border-color: rgba(255, 209, 102, 0.34);
+}
+.real-label--motion {
+  color: #ffd58a;
+  background: rgba(34, 24, 8, 0.62);
+  border-color: rgba(255, 213, 138, 0.36);
+  font-style: normal;
+  letter-spacing: 0.01em;
+}
+.real-label.is-focus {
+  border-color: var(--lc, #6cb8ff);
+  box-shadow: 0 0 14px -4px var(--lc, #6cb8ff);
+  color: #fff;
+}
+
+/* ---------- نوار بالا: عنوان بخش + کنترل‌ها ---------- */
+.real-top {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 14;
+  width: min(760px, calc(100% - 20px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  animation: popInCenter 0.35s var(--ease-out) both;
+}
+.real-top > * {
+  pointer-events: auto;
+}
+.real-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 11px;
+  border-radius: 16px;
+  background: rgba(8, 13, 32, 0.8);
+  border: 1px solid var(--s-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-1);
+}
+.real-title__icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--s-accent);
+  background: rgba(255, 180, 84, 0.12);
+  border: 1px solid rgba(255, 180, 84, 0.28);
+}
+.real-title__text h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.55;
+  color: var(--s-ink);
+}
+.real-title__text p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--s-muted);
+}
+.real-badge {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 0 7px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.8;
+  color: #ffd9a1;
+  background: rgba(255, 180, 84, 0.12);
+  border: 1px solid rgba(255, 180, 84, 0.3);
+  white-space: nowrap;
+}
+.real-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 4px 6px;
+  border-radius: 16px;
+  background: rgba(8, 13, 32, 0.8);
+  border: 1px solid var(--s-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-1);
+}
+.real-btn,
+.real-toggle,
+.real-speed__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--s-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.real-btn:hover,
+.real-toggle:hover,
+.real-speed__btn:hover {
+  color: var(--s-ink);
+  background: rgba(150, 178, 255, 0.1);
+}
+.real-btn:focus-visible,
+.real-toggle:focus-visible,
+.real-speed__btn:focus-visible,
+.real-chip:focus-visible,
+.real-card__close:focus-visible {
+  outline: 2px solid var(--s-info);
+  outline-offset: 2px;
+}
+.real-btn--play {
+  color: #0b1224;
+  background: linear-gradient(180deg, #ffc86f, #ffb454);
+  border-color: rgba(255, 180, 84, 0.65);
+  font-weight: 800;
+  padding-inline: 11px;
+}
+.real-btn--play:hover {
+  color: #0b1224;
+  background: linear-gradient(180deg, #ffd58a, #ffc062);
+}
+.real-btn--icon {
+  padding: 4px 7px;
+  min-width: 30px;
+}
+.real-speed {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 99px;
+  background: rgba(5, 9, 22, 0.62);
+  border: 1px solid var(--s-border);
+}
+.real-speed__btn {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.real-speed__btn.active {
+  color: #d9eeff;
+  background: rgba(108, 184, 255, 0.18);
+  border-color: rgba(108, 184, 255, 0.45);
+}
+.real-toggle.is-on {
+  color: #d9eeff;
+  background: rgba(108, 184, 255, 0.12);
+  border-color: rgba(108, 184, 255, 0.32);
+}
+.real-toggle.is-on svg {
+  color: var(--s-info);
+}
+
+/* ---------- کارت اطلاعات ---------- */
+.real-card {
+  position: absolute;
+  z-index: 16;
+  top: 10px;
+  inset-inline-start: 12px;
+  width: 310px;
+  max-height: calc(100% - 76px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px 12px;
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(80, 100, 220, 0.18), transparent 60%),
+    linear-gradient(165deg, rgba(16, 26, 60, 0.95), rgba(6, 11, 28, 0.97));
+  border: 1px solid var(--s-border-strong);
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  animation: panelIn 0.28s var(--ease-out) both;
+  overscroll-behavior: contain;
+}
+.real-card__close {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(232, 236, 245, 0.06);
+  border: 1px solid var(--s-border);
+  color: var(--s-muted);
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.real-card__close:hover {
+  background: rgba(232, 236, 245, 0.12);
+  color: var(--s-ink);
+}
+.real-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline-end: 34px;
+}
+.real-card__head h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #fff;
+}
+.real-card__sub {
+  display: block;
+  font-size: 11px;
+  color: var(--s-muted);
+  line-height: 1.6;
+}
+.real-card__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+.real-card__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px dashed rgba(232, 236, 245, 0.08);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+.real-card__row dt {
+  color: var(--s-muted);
+  flex-shrink: 0;
+}
+.real-card__row dd {
+  margin: 0;
+  color: var(--s-ink);
+  font-weight: 600;
+  text-align: end;
+}
+.real-card__fact {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--s-muted);
+}
+
+/* ---------- رهنمای کوچک ---------- */
+.real-hint {
+  position: absolute;
+  bottom: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: rgba(8, 13, 32, 0.72);
+  border: 1px solid var(--s-border);
+  color: var(--s-muted);
+  font-size: 11.5px;
+  line-height: 1.7;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: popInCenter 0.35s var(--ease-out) both;
+}
+.real-hint svg {
+  color: var(--s-accent);
+  flex-shrink: 0;
+}
+
+/* ---------- چیپ‌های پایین ---------- */
+.real-chips {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 20px);
+  overflow-x: auto;
+  padding: 5px 7px;
+  border-radius: 99px;
+  background: rgba(8, 13, 32, 0.82);
+  border: 1px solid var(--s-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-1);
+  scrollbar-width: none;
+}
+.real-chips::-webkit-scrollbar {
+  display: none;
+}
+.real-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: 99px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--s-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.7;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.real-chip svg {
+  color: var(--s-accent);
+}
+.real-chip:hover {
+  color: var(--s-ink);
+  background: rgba(150, 178, 255, 0.1);
+}
+.real-chip.active {
+  color: #fff;
+  background: rgba(108, 184, 255, 0.15);
+  border-color: rgba(108, 184, 255, 0.45);
+  box-shadow: 0 0 16px -4px rgba(108, 184, 255, 0.5);
+}
+.real-chip__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bc, #6cb8ff);
+  box-shadow: 0 0 8px var(--bc, #6cb8ff);
+  flex-shrink: 0;
+}
+
+/* ---------- فهرست «دربارهٔ مدل» ---------- */
+.real-facts {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.real-facts li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(232, 236, 245, 0.04);
+  border: 1px solid var(--s-border);
+}
+.real-facts strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--s-ink);
+}
+.real-facts span {
+  font-size: 12px;
+  line-height: 1.9;
+  color: #c7cddc;
+}
+
+/* ---------- واکنش‌گرا ---------- */
+
+/* تبلت و عرض‌های میانی: کارت به شکل برگهٔ پایین */
+@media (max-width: 1120px) {
+  .real-card {
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    inset-inline-start: 10px;
+    width: min(320px, calc(100% - 20px));
+    max-height: 44vh;
+  }
+}
+
+@media (max-width: 860px) {
+  .real-top {
+    top: 6px;
+    width: calc(100% - 12px);
+    gap: 4px;
+  }
+  .real-title {
+    padding: 5px 9px;
+    gap: 7px;
+    border-radius: 13px;
+    max-width: 100%;
+  }
+  .real-title__icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+  .real-title__text {
+    min-width: 0;
+  }
+  .real-title__text h2 {
+    font-size: 13px;
+  }
+  .real-title__text p {
+    font-size: 10px;
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .real-badge {
+    display: none;
+  }
+  .real-controls {
+    padding: 3px 4px;
+    gap: 2px;
+    border-radius: 13px;
+    max-width: 100%;
+  }
+  .real-btn,
+  .real-toggle {
+    min-height: 36px;
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+  .real-btn--icon {
+    min-width: 36px;
+    padding: 5px 8px;
+  }
+  .real-speed__btn {
+    min-height: 32px;
+    padding: 4px 8px;
+  }
+  .real-card {
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    inset-inline: 8px;
+    width: auto;
+    max-height: 42vh;
+    padding: 14px 12px 11px;
+    border-radius: 16px;
+    animation: sheetUp 0.3s var(--ease-out) both;
+  }
+  .real-card::after {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 34px;
+    height: 3px;
+    border-radius: 3px;
+    background: rgba(232, 236, 245, 0.28);
+    pointer-events: none;
+  }
+  .real-card__close {
+    top: 9px;
+    inset-inline-end: 9px;
+    width: 34px;
+    height: 34px;
+  }
+  .real-card__head h3 {
+    font-size: 18px;
+  }
+  .real-hint {
+    display: none;
+  }
+  .real-chips {
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    max-width: calc(100% - 12px);
+    padding: 4px 6px;
+  }
+  .real-chip {
+    min-height: 36px;
+    padding: 5px 10px;
+  }
+  .real-label {
+    font-size: 9.5px;
+    padding: 1px 6px;
+  }
+}
+
+/* افقی گوشی */
+@media (orientation: landscape) and (max-height: 560px) {
+  .real-top {
+    top: 4px;
+    width: calc(100% - 10px);
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+  }
+  .real-title {
+    padding: 3px 8px;
+    gap: 6px;
+    border-radius: 11px;
+  }
+  .real-title__icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+  }
+  .real-title__text h2 {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .real-title__text p {
+    display: none;
+  }
+  .real-controls {
+    padding: 2px 4px;
+    border-radius: 11px;
+  }
+  .real-btn,
+  .real-toggle {
+    min-height: 28px;
+    padding: 3px 7px;
+  }
+  .real-btn__lbl {
+    display: none;
+  }
+  .real-btn--icon {
+    min-width: 28px;
+  }
+  .real-speed__btn {
+    min-height: 24px;
+    padding: 1px 7px;
+  }
+  .real-card {
+    top: 42px;
+    bottom: auto;
+    inset-inline: auto;
+    inset-inline-start: 7px;
+    width: 272px;
+    max-height: calc(100% - 104px);
+    padding: 11px 11px 10px;
+    border-radius: 14px;
+    animation: panelIn 0.25s var(--ease-out) both;
+  }
+  .real-card::after {
+    display: none;
+  }
+  .real-card__close {
+    width: 30px;
+    height: 30px;
+    top: 8px;
+  }
+  .real-hint {
+    display: none;
+  }
+  .real-chips {
+    bottom: max(5px, env(safe-area-inset-bottom, 0px));
+    padding: 3px 5px;
+  }
+  .real-chip {
+    min-height: 34px;
+    padding: 4px 10px;
+  }
+  .real-label {
+    font-size: 9px;
+    padding: 0 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .real-top,
+  .real-card,
+  .real-hint {
+    animation: none;
+  }
+  .real-btn,
+  .real-toggle,
+  .real-speed__btn,
+  .real-chip,
+  .real-label {
+    transition: none;
+  }
+}
+

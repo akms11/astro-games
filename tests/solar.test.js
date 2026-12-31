@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   BODIES,
   BODY_BY_ID,
@@ -10,6 +11,17 @@ import {
   KUIPER_OBJECTS,
   OORT_CLOUD,
   PLANETS,
+  SOLAR_MODES,
+  REAL_MODEL,
+  REAL_PLANETS,
+  REAL_PLANET_BY_ID,
+  realMotionVec,
+  realPlanetDisplayOrbit,
+  realOrbitPeriodSeconds,
+  realAngularSpeed,
+  realSpinSpeed,
+  realOrbitPosition,
+  realHelixPoint,
   cometEarthDistanceAu,
   cometHeliocentricAu,
   cometScenePosition,
@@ -114,4 +126,151 @@ test('Jalali date to Julian Day conversion and Earth distance estimate', () => {
   const r = cometScenePosition(COMET_BY_ID['67p'], jd);
   assert.ok(r.rAu > 1 && r.rAu < 10);
   assert.ok(r.y !== 0, 'inclined orbit leaves the ecliptic plane');
+});
+
+test('real solar system model: section name, real planet data and compressed display orbits', () => {
+  assert.equal(SOLAR_MODES.real.name, 'مدل واقعی منظومه شمسی');
+  assert.equal(SOLAR_MODES.explore.id, 'explore');
+  assert.equal(SOLAR_MODES.quiz.id, 'quiz');
+  assert.ok(SOLAR_MODES.real.desc.includes('خورشید'));
+
+  assert.equal(REAL_PLANETS.length, 8);
+  assert.deepEqual(REAL_PLANETS.map((p) => p.id), ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']);
+  for (const rp of REAL_PLANETS) {
+    const b = BODY_BY_ID[rp.id];
+    assert.ok(b && b.fa, rp.id);
+    assert.ok(rp.periodDays > 0 && rp.orbitalSpeedKms > 4 && rp.orbitalSpeedKms < 50, `${rp.id} speed`);
+    assert.ok(rp.rotationHours > 0 && rp.tiltDeg >= 0 && rp.tiltDeg <= 180, `${rp.id} rotation/tilt`);
+    assert.ok(realPlanetDisplayOrbit(rp.id) > b.orbit * 0.5, `${rp.id} display orbit exists`);
+    assert.ok(REAL_PLANET_BY_ID[rp.id] === rp);
+  }
+  assert.equal(REAL_PLANET_BY_ID.earth.periodDays, 365.25);
+  assert.equal(REAL_PLANET_BY_ID.earth.orbitalSpeedKms, 29.8);
+  assert.ok(REAL_PLANET_BY_ID.venus.retrograde && REAL_PLANET_BY_ID.uranus.retrograde);
+  assert.ok(!REAL_PLANET_BY_ID.earth.retrograde);
+
+  // ترتیب دوره‌های نمایشی مثل واقعیت است (عطارد تندترین، نپتون کندترین) و فشرده‌سازی نسبت‌ها را ملایم می‌کند
+  const periods = REAL_PLANETS.map((p) => realOrbitPeriodSeconds(p.id));
+  for (let i = 1; i < periods.length; i++) assert.ok(periods[i] > periods[i - 1], `period order at ${REAL_PLANETS[i].id}`);
+  assert.ok(periods[7] / periods[0] < 60182 / 87.97, 'display periods are compressed');
+  assert.ok(Math.abs(periods[2] - REAL_MODEL.earthOrbitSeconds) < 1e-9, 'Earth defines the display clock');
+
+  // سرعت‌های واقعی و نمایشی
+  assert.ok(REAL_MODEL.sunGalacticSpeedKms === 230 && REAL_MODEL.sunLocalSpeedKms === 20);
+  assert.ok(REAL_MODEL.galacticYearMyr === 230);
+  assert.ok(REAL_MODEL.motionSpeed > 0 && REAL_MODEL.wakeLength > 0);
+  const v = realMotionVec();
+  assert.ok(Math.abs(Math.hypot(v[0], v[1], v[2]) - 1) < 1e-6, 'motion direction is a unit vector');
+  assert.ok(REAL_MODEL.facts.length >= 4);
+  assert.ok(REAL_MODEL.facts.some((f) => f.text.includes('۲۳۰')));
+  assert.ok(REAL_MODEL.facts.some((f) => f.text.includes('مارپیچ')));
+});
+
+test('real solar system model: orbits, spin direction and helical trails are mathematically consistent', () => {
+  for (const rp of REAL_PLANETS) {
+    const r = realPlanetDisplayOrbit(rp.id);
+    const p0 = realOrbitPosition(rp.id, 0);
+    assert.ok(Math.abs(Math.hypot(p0.x, p0.y, p0.z) - r) < 1e-6, `${rp.id} orbital radius`);
+    const T = realOrbitPeriodSeconds(rp.id);
+    assert.ok(Math.abs(realAngularSpeed(rp.id) * T - Math.PI * 2) < 1e-9, `${rp.id} angular speed`);
+    const pT = realOrbitPosition(rp.id, T);
+    assert.ok(Math.hypot(pT.x - p0.x, pT.y - p0.y, pT.z - p0.z) < 1e-6, `${rp.id} closes after one period`);
+    // فاصله از خورشید در طول زمان ثابت است
+    const pMid = realOrbitPosition(rp.id, T * 0.37);
+    assert.ok(Math.abs(Math.hypot(pMid.x, pMid.y, pMid.z) - r) < 1e-6, `${rp.id} stays on its orbit`);
+  }
+  // چرخش محوری: ناهید و اورانوس برعکس، مشتری از زمین سریع‌تر
+  assert.ok(realSpinSpeed('earth') > 0 && realSpinSpeed('venus') < 0 && realSpinSpeed('uranus') < 0);
+  assert.ok(Math.abs(realSpinSpeed('jupiter')) > Math.abs(realSpinSpeed('earth')));
+  assert.ok(Math.abs(realSpinSpeed('venus')) < Math.abs(realSpinSpeed('earth')));
+
+  // ردّ مارپیچ: نقطهٔ tau=۰ همان موقعیت کنونی است و نقاط گذشته به اندازهٔ V×tau عقب افتاده‌اند
+  const t = 7.3;
+  const tau = 2.5;
+  const v = realMotionVec();
+  for (const id of ['mercury', 'earth', 'jupiter']) {
+    const now = realOrbitPosition(id, t);
+    const helix0 = realHelixPoint(id, t, 0);
+    assert.ok(Math.hypot(helix0.x - now.x, helix0.y - now.y, helix0.z - now.z) < 1e-9, `${id} helix head`);
+    const past = realOrbitPosition(id, t - tau);
+    const h = realHelixPoint(id, t, tau);
+    const k = REAL_MODEL.motionSpeed * tau;
+    assert.ok(Math.abs(h.x - (past.x - v[0] * k)) < 1e-9, `${id} helix x`);
+    assert.ok(Math.abs(h.y - (past.y - v[1] * k)) < 1e-9, `${id} helix y`);
+    assert.ok(Math.abs(h.z - (past.z - v[2] * k)) < 1e-9, `${id} helix z`);
+    // ردّ مارپیچ دقیقاً به اندازهٔ V×tau در خلاف جهت حرکت خورشید جابه‌جا شده است
+    const shift = (h.x - past.x) * v[0] + (h.y - past.y) * v[1] + (h.z - past.z) * v[2];
+    assert.ok(Math.abs(shift + k) < 1e-9, `${id} trail shifts backward along the motion vector`);
+  }
+});
+
+test('real solar system scene and UI: moving Sun 3D model wired as a third section without touching explore/quiz', () => {
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  const scene = read('src/games/solar/realSolarSystemScene.js');
+  const model = read('src/games/solar/RealSolarModel.jsx');
+  const game = read('src/games/solar/SolarGame.jsx');
+  const baseScene = read('src/games/solar/SolarScene.js');
+  const css = read('src/styles/solar.css');
+
+  for (const token of [
+    'export function createRealSolarSystemScene',
+    "assets/solar/",
+    'createEarthMaterial',
+    'createSunMaterial',
+    'createStarfield',
+    'createMilkyWay',
+    'createSunGlow',
+    'createSpaceEnvironment',
+    'createLensFlare',
+    'env.dispose()',
+    'disposeScene(scene)',
+    'disposeRenderer(renderer)',
+    'readQualityParam',
+    'realOrbitPosition',
+    'realHelixPoint',
+    'realSpinSpeed',
+    'flowSpeed',
+    'fieldSpeed',
+    'setPaused(v)',
+    'setSpeed(v)',
+    'setShowOrbits(v)',
+    'setShowTrails(v)',
+    'setFocus(',
+    'resetView()',
+    'getBodyScreen(',
+    "document.addEventListener('visibilitychange', onVisibility)",
+    'prefers-reduced-motion: reduce',
+  ]) {
+    assert.ok(scene.includes(token), `realSolarSystemScene uses ${token}`);
+  }
+  assert.ok(scene.includes('samples: highQ ? 4'), 'MSAA quality tiers in the real model');
+  assert.ok(!scene.includes('createSkybox'), 'clean starfield without skybox');
+
+  for (const token of [
+    'createRealSolarSystemScene',
+    'مدل واقعی منظومه شمسی',
+    'REAL_MODEL.facts',
+    'realOrbitPeriodSeconds',
+    'setPaused',
+    'setShowTrails',
+    'applyFocus',
+    'real-chips',
+    'real-controls',
+    'setFocus(next)',
+  ]) {
+    assert.ok(model.includes(token), `RealSolarModel uses ${token}`);
+  }
+  // بخش تازه در بازی و نوار حالت اضافه شده و مدل آموزشی قبلی دست‌نخورده مانده است
+  assert.ok(game.includes("import RealSolarModel from './RealSolarModel.jsx'"));
+  assert.ok(game.includes('const enterReal'));
+  assert.ok(game.includes("api.setSuspended(mode === 'real')"));
+  assert.ok(game.includes("{phase === 'playing' && mode === 'real' && <RealSolarModel />}"));
+  assert.ok(game.includes("mode === 'explore' ? 'کاوش آزاد' : mode === 'real' ? 'مدل واقعی منظومه شمسی' : 'چالش کارآگاه'"));
+  assert.ok(game.includes('Object.values(SOLAR_MODES).map'));
+  assert.ok(game.includes("if (chosen === 'quiz') startQuiz()"));
+  assert.ok(game.includes('enterExplore();'));
+  assert.ok(baseScene.includes('setSuspended(v)'));
+  assert.ok(baseScene.includes('state.suspended'));
+  assert.ok(css.includes('.real-model') && css.includes('.real-controls') && css.includes('.real-chips') && css.includes('.real-card'));
+  assert.ok(css.includes('@media (max-width: 860px)') && css.includes('@media (orientation: landscape) and (max-height: 560px)'));
 });

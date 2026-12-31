@@ -55,7 +55,7 @@ test('Babylon engine modules cover PBR materials, HDR environment, shadows, post
   assert.ok(cam.includes('CriticalSpring'));
 
   const tex = read('src/engine/babylon/textures.ts');
-  for (const fn of ['getEarthMaps', 'getRockyMaps', 'getPlanetCanvas', 'getSunCanvas', 'getRingCanvas', 'getDeepSkyCanvas', 'makeLabelCanvas', 'canvasTexture']) {
+  for (const fn of ['getEarthMaps', 'getRockyMaps', 'getPlanetCanvas', 'getSunCanvas', 'getSunGranuleCanvas', 'getRingCanvas', 'getDeepSkyCanvas', 'makeLabelCanvas', 'canvasTexture']) {
     assert.ok(tex.includes(`export function ${fn}`), `textures.${fn}`);
   }
   assert.ok(tex.includes('DynamicTexture'));
@@ -64,6 +64,7 @@ test('Babylon engine modules cover PBR materials, HDR environment, shadows, post
   assert.ok(particles.includes('ParticleSystem'));
   assert.ok(particles.includes('BLENDMODE_ADD'));
   assert.ok(particles.includes('createPlasmaSystem') && particles.includes('createStardust'));
+  assert.ok(particles.includes('export function createSunEjectaSystem'));
 
   const assets = read('src/engine/babylon/assets.ts');
   assert.ok(assets.includes('SceneLoader.ImportMeshAsync'));
@@ -119,4 +120,60 @@ test('bundled Babylon assets: procedural HDR environment and animated GLB probe 
   assert.ok(json.nodes.some((n) => n.name === 'DishHead'));
   assert.ok(json.nodes.some((n) => n.name === 'SolarArrays'));
   assert.equal(json.buffers[0].uri, undefined, 'self-contained binary buffer');
+});
+
+test('workshop Sun layers model is more detailed: granulation, spots, prominences, corona, flare, convection cells and photon paths', () => {
+  const textures = read('src/engine/babylon/textures.ts');
+  const sunCanvas = textures.slice(textures.indexOf('export function getSunCanvas'), textures.indexOf('export function getSunGranuleCanvas'));
+  assert.ok(sunCanvas.includes('spots'), 'sunspot table in photosphere texture');
+  assert.ok(sunCanvas.includes('smoothstep(0.9, 2.1, dist)'), 'penumbra ring');
+  assert.ok(sunCanvas.includes('1 - umb * 0.8'), 'dark umbra');
+  assert.ok(sunCanvas.includes('g3'), 'three-scale granulation');
+  const granule = textures.slice(textures.indexOf('export function getSunGranuleCanvas'));
+  assert.ok(granule.includes('d[i + 3] = Math.round(alpha * 255)'), 'alpha granule overlay');
+
+  const scene = read('src/games/workshop/workshopBabylonScene.ts');
+  for (const token of [
+    'function buildSpherePatch',
+    'function buildTubePath',
+    'function buildCutConvectionRings',
+    'function buildPhotonPaths',
+    'function buildCoronaRays',
+    'function buildFlareSpikes',
+    'getSunGranuleCanvas',
+    'createSunEjectaSystem',
+    "if (id === 'sun') this.buildSunDetail();",
+    'private buildSunDetail(): void',
+    "addMesh('sun-spots-pen'",
+    "addMesh('sun-spots-umb'",
+    "addMesh('sun-granule-shell'",
+    "addMesh('sun-conv-cells'",
+    "addMesh('sun-photon-paths'",
+    "addMesh('sun-core-glow-mesh'",
+    "addMesh(`sun-loop-${idx}`",
+    "addMesh('sun-corona-rays'",
+    "addMesh('sun-flare'",
+    "makeMesh('sun-ejecta-anchor'",
+    'fx.granuleTex = granTex',
+    'fx.granuleMat = granMat',
+    'fx.rayMesh = rayMesh',
+    'fx.ejecta = createSunEjectaSystem(scene, this.quality, anchor, flareDir)',
+    'this.sunFx = fx',
+    'fx.granuleTex.uOffset = (t * 0.013) % 1',
+    'p.mat.alpha = Math.max(0, Math.min(1, p.base + Math.sin(t * p.speed + p.phase) * p.amp))',
+    'fx.rayMesh.rotation.y = Math.sin(t * 0.23) * 0.045',
+    'this.sunFx.ejecta?.dispose()',
+    'isCoreCut',
+  ]) {
+    assert.ok(scene.includes(token), `workshop sun detail: ${token}`);
+  }
+  // جزئیات تازه نباید انتخاب لایه‌ها را خراب کنند: همهٔ مش‌های تزئینی غیرقابل انتخاب‌اند
+  const sunDetail = scene.slice(scene.indexOf('private buildSunDetail(): void'), scene.indexOf('private disposeCurrentBody(): void'));
+  assert.ok(sunDetail.includes('mesh.isPickable = false'));
+  assert.ok(!sunDetail.includes('isPickable = true'));
+  // لایه‌های دادهٔ خورشید دست‌نخورده مانده‌اند (۶ لایه با شناسه‌های قبلی)
+  const data = read('src/games/workshop/workshopData.js');
+  for (const id of ['corona', 'chromosphere', 'photosphere', 'convective', 'radiative', 'core']) {
+    assert.ok(data.includes(`id: '${id}'`), `sun layer ${id} still exists`);
+  }
 });

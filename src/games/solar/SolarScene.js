@@ -740,6 +740,7 @@ export function createSolarScene(container, callbacks = {}) {
     lastCometNotify: 0,
     cometGeoDirty: true,
     region: 'inner',
+    suspended: false,
   };
   const tmpV = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
@@ -1061,7 +1062,7 @@ export function createSolarScene(container, callbacks = {}) {
     }
   }
   function onVisibility() {
-    if (document.hidden) stopLoop();
+    if (document.hidden || state.suspended) stopLoop();
     else startLoop();
   }
   document.addEventListener('visibilitychange', onVisibility);
@@ -1151,6 +1152,12 @@ export function createSolarScene(container, callbacks = {}) {
     },
     setCometPlaying(v) {
       state.cometPlaying = !!v;
+    },
+    /** توقف/ازسرگیری حلقهٔ رندر وقتی بخش دیگری (مثل مدل واقعی) روی صحنه است */
+    setSuspended(v) {
+      state.suspended = !!v;
+      if (state.suspended) stopLoop();
+      else if (!document.hidden) startLoop();
     },
     setCometSpeed(dps) {
       state.cometDaysPerSec = Math.max(1, Number(dps) || state.cometDaysPerSec);
