@@ -17,6 +17,7 @@ export const TRANSIT_PLANETS = {
     en: 'Mercury',
     color: '#cfc6b8',
     orbitAu: 0.3871,
+    eccentricity: 0.2056,
     inclinationDeg: 7.0,
     angularDiameterArcsec: 12,
     angularRatio: 12 / 1900, // قطر ظاهری سیاره به قطر خورشید ≈ ۱/۱۶۰
@@ -33,6 +34,7 @@ export const TRANSIT_PLANETS = {
     en: 'Venus',
     color: '#f4d998',
     orbitAu: 0.7233,
+    eccentricity: 0.0068,
     inclinationDeg: 3.39,
     angularDiameterArcsec: 58,
     angularRatio: 58 / 1900, // ≈ ۱/۳۳ قطر خورشید

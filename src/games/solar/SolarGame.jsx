@@ -421,6 +421,7 @@ function SolarHelpModal({ onClose }) {
             <li><span>دنباله‌دارها بر پایهٔ عناصر مداری بیضوی واقعی حرکت می‌کنند (برای خوانایی، خط مدارشان رسم نمی‌شود)؛ نوار «زمان دنباله‌دارها» تاریخ هجری شمسی موقعیتشان را تغییر می‌دهد و می‌توانی گذر زمان را پخش کنی.</span></li>
             <li><span>اندازه‌ها و فاصله‌ها برای نمایش بهتر تغییر کرده‌اند (و فاصله‌های فراتر از نپتون فشرده شده‌اند)؛ مثلاً زمین در واقعیت ۱۰۹ برابر کوچک‌تر از خورشید است.</span></li>
             <li><span>در بخش «مدل واقعی منظومه شمسی» خورشید در فضا حرکت می‌کند و سیاره‌ها هم دور آن می‌چرخند و هم همراه آن پیش می‌روند؛ این بخش هم نمایشی و فشرده است و اعداد واقعی در کارت هر سیاره آمده است.</span></li>
+            <li><span>در شروع کاوش، سیارک‌ها، کمربند کویپر، ابر اورت و دنباله‌دارها پنهان‌اند تا صحنه تمیز بماند؛ با دکمه‌های بخش «لایه‌ها» هر کدام را روشن کن. دکمهٔ «قمرها» هم قمرهای اصلی سیارات را دور آن‌ها نشان می‌دهد (پیش‌فرض خاموش).</span></li>
           </ul>
         </div>
       </div>
@@ -522,12 +523,21 @@ function SolarEndModal({ stats, onRestart, onExplore, onExit }) {
    بازی اصلی
 ============================================================ */
 const LAYER_DEFS = [
+  { id: 'asteroids', fa: 'سیارک‌ها', region: 'asteroids' },
   { id: 'kuiper', fa: 'کمربند کویپر', region: 'kuiper' },
   { id: 'oort', fa: 'ابر اورت', region: 'oort' },
   { id: 'comets', fa: 'دنباله‌دارها', region: 'comets' },
+  { id: 'moons', fa: 'قمرها', region: 'moons' },
 ];
-const DEFAULT_LAYERS = { kuiper: true, oort: true, comets: true };
-const QUIZ_LAYERS = { kuiper: true, oort: false, comets: false };
+// همهٔ لایه‌های کمکی در شروع خاموش‌اند تا صحنهٔ اصلی فقط خورشید و هشت سیاره باشد
+const DEFAULT_LAYERS = { asteroids: false, kuiper: false, oort: false, comets: false, moons: false };
+// در چالش کارآگاه سیارک‌ها و اجرام کویپر برای پیدا شدن لازم‌اند و روشن شروع می‌کنند
+const QUIZ_LAYERS = { asteroids: true, kuiper: true, oort: false, comets: false, moons: false };
+const layerOfBody = (id) => {
+  const b = BODY_BY_ID[id];
+  if (b) return b.shape === 'asteroid' ? 'asteroids' : b.shape === 'kuiper' ? 'kuiper' : null;
+  return COMET_BY_ID[id] ? 'comets' : null;
+};
 const COMET_SPEEDS = [
   { dps: 15, fa: '۱۵ روز/ث' },
   { dps: 60, fa: '۶۰ روز/ث' },
@@ -762,13 +772,25 @@ export default function SolarGame({ onExit }) {
             ? 'ابر اورت: پوستهٔ کروی یخی در ۲٬۰۰۰ تا ۱۰۰٬۰۰۰ واحد نجومی (نمایش فشرده)'
             : id === 'kuiper'
               ? 'کمربند کویپر: سیارات کوتوله و اجرام یخی فراتر از نپتون'
-              : 'دنباله‌دارها: موقعیت شبیه‌سازی‌شده در تاریخ انتخابی',
+              : id === 'asteroids'
+                ? 'سیارک‌ها: کمربند سیارک‌ها و چهار سیارک سرشناس (سرس، وستا، پالاس، هیگیا)'
+                : id === 'moons'
+                  ? 'قمرها: قمرهای اصلی زمین، مریخ، مشتری، کیوان، اورانوس و نپتون'
+                  : 'دنباله‌دارها: موقعیت شبیه‌سازی‌شده در تاریخ انتخابی',
           'info',
           2600
         );
+      } else if (selectedBody && layerOfBody(selectedBody) === id) {
+        // اگر جسم انتخاب‌شده با خاموش‌کردن لایه پنهان شد، انتخاب و فوکوس هم پاک می‌شود
+        sounds.panelClose();
+        setSelectedBody(null);
+        setHoverBody(null);
+        apiRef.current?.setSelected(null);
+        apiRef.current?.setHover(null);
+        apiRef.current?.focusOverview();
       }
     },
-    [layers, showToast]
+    [layers, showToast, selectedBody]
   );
 
   const focusLayer = useCallback(
@@ -1360,9 +1382,11 @@ export default function SolarGame({ onExit }) {
               <div className="s-layers__views">
                 <span><Layers size={11} /> نما:</span>
                 <button type="button" onClick={() => focusLayer('inner')}>سیارات</button>
+                <button type="button" onClick={() => focusLayer('asteroids')}>سیارک‌ها</button>
                 <button type="button" onClick={() => focusLayer('kuiper')}>کویپر</button>
                 <button type="button" onClick={() => focusLayer('oort')}>ابر اورت</button>
                 <button type="button" onClick={() => focusLayer('comets')}>دنباله‌دارها</button>
+                <button type="button" onClick={() => focusLayer('moons')}>قمرها</button>
               </div>
             </div>
 
@@ -1447,7 +1471,11 @@ export default function SolarGame({ onExit }) {
               <Compass size={13} />
               نمای کلی
             </button>
-            {BODIES.map((b) => (
+            {BODIES.filter((b) => {
+              if (b.shape === 'asteroid') return !!layers.asteroids;
+              if (b.shape === 'kuiper') return !!layers.kuiper;
+              return true;
+            }).map((b) => (
               <button
                 key={b.id}
                 type="button"

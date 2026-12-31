@@ -256,3 +256,209 @@
     width: 150px;
   }
 }
+
+/* ---------- ۲٫۱۷٫۰: دکمه‌های فعال‌کردن سیاره، مدار واقعی و اولویت تصویر در موبایل ---------- */
+
+.tr-planet-toggles {
+  position: absolute;
+  z-index: 6;
+  top: 10px;
+  inset-inline-end: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: rgba(6, 10, 26, 0.72);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-1);
+}
+.tr-planet-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.7;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.tr-planet-toggle:hover {
+  color: var(--ink);
+  background: rgba(150, 178, 255, 0.1);
+}
+.tr-planet-toggle:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.tr-planet-toggle__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--pc, #fff);
+  opacity: 0.45;
+  flex-shrink: 0;
+  transition: opacity 0.16s ease, box-shadow 0.16s ease;
+}
+.tr-planet-toggle__state {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: rgba(150, 178, 255, 0.1);
+  color: var(--ink-faint);
+}
+.tr-planet-toggle.is-on {
+  color: #fff;
+  border-color: color-mix(in srgb, var(--pc) 62%, transparent);
+  background: color-mix(in srgb, var(--pc) 20%, rgba(8, 14, 34, 0.7));
+  box-shadow: 0 0 16px -6px var(--pc);
+}
+.tr-planet-toggle.is-on .tr-planet-toggle__dot {
+  opacity: 1;
+  box-shadow: 0 0 8px var(--pc);
+}
+.tr-planet-toggle.is-on .tr-planet-toggle__state {
+  color: #1c1405;
+  background: var(--pc);
+}
+
+.transit-more {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.transit-side-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  background: rgba(150, 178, 255, 0.08);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.transit-side-toggle:hover {
+  background: rgba(150, 178, 255, 0.14);
+}
+
+@media (max-width: 920px) {
+  .transit-root .lab-wrap {
+    padding: 6px 8px 16px;
+    gap: 8px;
+  }
+  /* اولویت با تصویر: صحنهٔ سه‌بعدی بلندتر و پنل علمی جمع‌وجور */
+  .transit-root .lab-canvas-wrap.transit-stage {
+    height: min(52vh, 470px);
+    min-height: 320px;
+  }
+  .transit-root .lab-board__bar {
+    padding: 7px 10px;
+  }
+  .transit-root .lab-board__title {
+    font-size: 17px;
+  }
+  .transit-root .lab-controls.transit-controls {
+    padding: 7px 9px;
+    gap: 6px;
+  }
+  .transit-root .lab-side.transit-side {
+    padding: 10px 11px 12px;
+    gap: 8px;
+  }
+  .transit-root .transit-verdict {
+    padding: 8px 10px;
+  }
+  .transit-side-toggle {
+    display: inline-flex;
+  }
+  .transit-more {
+    display: none;
+  }
+  .transit-more.is-open {
+    display: flex;
+  }
+  .transit-root .lab-overlay-badge.transit-view-badge {
+    top: auto;
+    bottom: 8px;
+    inset-inline-start: 8px;
+    inset-inline-end: auto;
+    max-width: calc(100% - 16px);
+    font-size: 10px;
+    line-height: 1.6;
+    white-space: normal;
+    text-align: start;
+  }
+}
+
+@media (max-width: 640px) {
+  .transit-root .lab-canvas-wrap.transit-stage {
+    height: min(48vh, 410px);
+    min-height: 285px;
+  }
+  .transit-root .lab-board__title {
+    font-size: 16px;
+  }
+  .transit-root .lab-controls .lab-field {
+    font-size: 11px;
+  }
+  .tr-planet-toggles {
+    top: 8px;
+    inset-inline-end: 8px;
+    gap: 2px;
+  }
+  .tr-planet-toggle {
+    min-height: 36px;
+    padding: 5px 9px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  .transit-root .transit-controls .lab-btn {
+    min-height: 36px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .transit-root .lab-canvas-wrap.transit-stage {
+    height: auto;
+    min-height: 90px;
+  }
+  .transit-side-toggle {
+    display: none;
+  }
+  .transit-more {
+    display: flex;
+  }
+  .transit-root .lab-overlay-badge.transit-view-badge {
+    display: none;
+  }
+  .tr-planet-toggles {
+    top: 5px;
+    inset-inline-end: 5px;
+  }
+  .tr-planet-toggle {
+    min-height: 28px;
+    padding: 2px 8px;
+    font-size: 10px;
+  }
+  .tr-planet-toggle__state {
+    display: none;
+  }
+}

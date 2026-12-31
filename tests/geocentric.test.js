@@ -77,7 +77,7 @@ test('orbit visibility supports all orbits together and a single planet orbit', 
 });
 
 
-test('Sun has a simple orbit around Earth, toggleable like the planets, without epicycle', () => {
+test('Sun has a simple orbit around Earth in data, no epicycle, and its orbit line is never shown', () => {
   assert.equal(GEO_SUN.id, 'sun');
   assert.equal(GEO_SUN.isSun, true);
   assert.equal(GEO_SUN.epicycleR, 0);
@@ -95,8 +95,10 @@ test('Sun has a simple orbit around Earth, toggleable like the planets, without 
   // شش جسم در نمای زمین‌مرکزی: پنج سیاره + خورشید
   assert.deepEqual(GEO_BODIES.map((p) => p.id), ['mercury', 'venus', 'sun', 'mars', 'jupiter', 'saturn']);
   assert.equal(GEO_BODY_BY_ID.sun, GEO_SUN);
-  assert.equal(orbitVisible('all', 'sun'), true);
-  assert.equal(orbitVisible('sun', 'sun'), true);
+  // مدار خورشید در هیچ حالتی رسم نمی‌شود (خورشید فقط به‌عنوان جسم مرکزی دیده می‌شود)
+  assert.equal(orbitVisible('all', 'sun'), false);
+  assert.equal(orbitVisible('sun', 'sun'), false);
   assert.equal(orbitVisible('sun', 'mars'), false);
   assert.equal(orbitVisible('mars', 'sun'), false);
+  assert.equal(orbitVisible('all', 'mercury'), true);
 });

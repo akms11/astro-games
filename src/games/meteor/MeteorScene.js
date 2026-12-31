@@ -65,6 +65,28 @@ function eqFromGalactic(lDeg, bDeg) {
 /* ============================================================
    صحنه
 ============================================================ */
+/** مرکز صورت فلکی روی کرهٔ آسمان از میانگین بردار ستاره‌های همان صورت (RA به ساعت، Dec به درجه) */
+function constellationEqCenter(id) {
+  const c = CONSTELLATIONS[id];
+  if (!c) return null;
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  Object.keys(c.pts).forEach((k) => {
+    const ra = c.pts[k][0] * 15 * DEG;
+    const dec = c.pts[k][1] * DEG;
+    const cd = Math.cos(dec);
+    x += cd * Math.cos(ra);
+    y += cd * Math.sin(ra);
+    z += Math.sin(dec);
+  });
+  const len = Math.hypot(x, y, z) || 1;
+  const decD = Math.asin(clamp(z / len, -1, 1)) / DEG;
+  let ra = Math.atan2(y, x);
+  if (ra < 0) ra += TAU;
+  return { raH: ra / DEG / 15, decD };
+}
+
 export function createMeteorScene(container, callbacks = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 900);
@@ -885,11 +907,15 @@ export function createMeteorScene(container, callbacks = {}) {
       state.correctId = correctId;
       applyStyles();
     },
-    showRadiant(ra, dec) {
-      state.radiantRa = ra;
-      state.radiantDec = dec;
+    showRadiant(ra, dec, constId) {
+      // کانون بارش دقیقاً روی مرکز صورت فلکی هدف نشان داده می‌شود تا با شکل رسم‌شدهٔ آن یکی باشد
+      const center = constId ? constellationEqCenter(constId) : null;
+      const useRa = center ? center.raH : ra;
+      const useDec = center ? center.decD : dec;
+      state.radiantRa = useRa;
+      state.radiantDec = useDec;
       state.radiantShown = true;
-      const h = eqToHoriz(ra, dec, state.lst);
+      const h = eqToHoriz(useRa, useDec, state.lst);
       setVecFromAltAz(tmpV, h.alt, h.az, R * 0.992);
       radiantGroup.position.copy(tmpV);
       radiantGroup.visible = true;

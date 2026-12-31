@@ -58,15 +58,12 @@ import {
 
 const QUIZ_LEN = 6;
 
-const DEFAULT_LAYERS = { constellations: true, zodiac: false, sun: true, moon: true, planets: true, ecliptic: true };
+const DEFAULT_LAYERS = { constellations: true, zodiac: false, sun: true };
 
 const LAYER_BUTTONS = [
   { id: 'constellations', fa: 'صورت‌های فصلی' },
   { id: 'zodiac', fa: '۱۲ صورت دایرةالبروج' },
   { id: 'sun', fa: 'مسیر خورشید' },
-  { id: 'moon', fa: 'مسیر ماه' },
-  { id: 'planets', fa: 'مسیر سیارات' },
-  { id: 'ecliptic', fa: 'دایرةالبروج' },
 ];
 
 function bodyStatusLine(id, seasonId, time) {
@@ -278,20 +275,19 @@ function SkyMotionModal({ seasonId, onClose }) {
         ))}
       </div>
 
-      <h4 className="modal-section-title"><Layers size={14} /> چهار مسیر رنگی روی گنبد</h4>
+      <h4 className="modal-section-title"><Layers size={14} /> مسیرهای روی گنبد</h4>
       <div className="sk-legend">
-        {SKY_PATH_LAYERS.map((l) => (
+        {SKY_PATH_LAYERS.filter((l) => l.id === 'sun').map((l) => (
           <span key={l.id} className="sk-legend__item">
             <i style={{ background: l.color }} />
-            {l.fa}
+            مسیر روزانهٔ خورشید (زرد)
           </span>
         ))}
         <span className="sk-legend__item"><i style={{ background: '#9fc2ff' }} />خط‌های صورت‌های فلکی</span>
       </div>
       <p className="s-help-text">
-        «مسیر روزانه» هر جرم، کمانی است که در یک شبانه‌روز از بالا/پایین افق می‌پیماید و در این صحنه با خط رنگی و نقطه‌های درشت
-        نشان داده می‌شود؛ خورشید و ماه بسته به فصل/فاز میلشان عوض می‌شود. «دایرةالبروج» اما یک حلقهٔ کامل در میان ستارگان است:
-        مسیر ظاهری سالانهٔ خورشید که در طول سال آن را طی می‌کند و صورت‌های منطقةالبروج پشت سر هم روی آن قرار دارند.
+        «مسیر روزانهٔ خورشید» تنها خط مداری این صحنه است: کمان زردرنگی که خورشید در یک شبانه‌روز از بالا/پایین افق می‌پیماید و با تغییر فصل جابه‌جا می‌شود.
+        خطوط مدار ماه، سیارات و دایرةالبروج حذف شده‌اند تا آسمان تمیزتر دیده شود.
       </p>
 
       <h4 className="modal-section-title"><Sparkles size={14} /> صورت‌های فلکی این فصل ({season.label})</h4>

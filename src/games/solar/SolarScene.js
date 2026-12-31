@@ -35,6 +35,7 @@ import {
   COMETS,
   COMET_BY_ID,
   INFO_BY_ID,
+  PLANET_MOONS,
   displayRadiusForAu,
   cometScenePosition,
   julianDayFromGregorian,
@@ -462,6 +463,44 @@ export function createSolarScene(container, callbacks = {}) {
     bodies[b.id] = { data: b, mesh, hit, orbitMat, orbitLine, ringMesh, angle0: seed, orbitTilt, mat: planetMat, texKey, hiLoaded: false };
   });
 
+  const asteroidIds = BODIES.filter((b) => b.shape === 'asteroid').map((b) => b.id);
+
+  /* ---------- قمرهای اصلی سیارات (فقط با لایهٔ «قمرها» دیده می‌شوند) ---------- */
+  const moonGroup = new THREE.Group();
+  moonGroup.visible = false;
+  scene.add(moonGroup);
+  const moonAnchors = {};
+  const moonObjs = [];
+  Object.entries(PLANET_MOONS).forEach(([planetId, list]) => {
+    const anchor = new THREE.Group();
+    moonGroup.add(anchor);
+    moonAnchors[planetId] = anchor;
+    list.forEach((m) => {
+      const col = new THREE.Color(m.color || '#cfd6e2');
+      const mat = new THREE.MeshStandardMaterial({
+        color: col,
+        roughness: 0.92,
+        metalness: 0.02,
+        envMapIntensity: 0.06,
+        emissive: col.clone().multiplyScalar(0.06),
+      });
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(m.radius, 20, 14), mat);
+      anchor.add(mesh);
+      const inc = m.inc || 0;
+      const pts = [];
+      for (let i = 0; i <= 72; i++) {
+        const a = (i / 72) * TAU;
+        pts.push(new THREE.Vector3(Math.cos(a) * m.orbit, Math.sin(a) * m.orbit * Math.sin(inc), Math.sin(a) * m.orbit * Math.cos(inc)));
+      }
+      const orbitLine = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.28, depthWrite: false })
+      );
+      anchor.add(orbitLine);
+      moonObjs.push({ planetId, data: m, mesh, inc, dir: m.retrograde ? -1 : 1 });
+    });
+  });
+
   /* ---------- کمربند سیارک‌ها: ذرات ریز + صخره‌های سه‌بعدی ---------- */
   const beltGroup = new THREE.Group();
   scene.add(beltGroup);
@@ -733,7 +772,7 @@ export function createSolarScene(container, callbacks = {}) {
     hoverId: null,
     selectedId: null,
     answer: null, // { id, ok }
-    layers: { kuiper: true, oort: true, comets: true },
+    layers: { kuiper: false, oort: false, comets: false, asteroids: false, moons: false },
     cometJD: Math.floor(Date.now() / 86400000) + 2440587.5,
     cometPlaying: false,
     cometDaysPerSec: 45,
@@ -777,15 +816,25 @@ export function createSolarScene(container, callbacks = {}) {
 
   function applyLayers() {
     const L = state.layers;
+    // لایه‌های کمکی در حالت پیش‌فرض خاموش‌اند و هیچ جرافیک یا خط مداری از آن‌ها دیده نمی‌شود
+    beltGroup.visible = !!L.asteroids;
     kuiperGroup.visible = !!L.kuiper;
     oortGroup.visible = !!L.oort;
     cometLayerGroup.visible = !!L.comets;
+    moonGroup.visible = !!L.moons;
     kuiperIds.forEach((id) => {
       const bd = bodies[id];
       if (!bd) return;
       bd.mesh.visible = !!L.kuiper;
       bd.orbitLine.visible = !!L.kuiper;
       bd.hit.visible = !!L.kuiper;
+    });
+    asteroidIds.forEach((id) => {
+      const bd = bodies[id];
+      if (!bd) return;
+      bd.mesh.visible = !!L.asteroids;
+      bd.orbitLine.visible = !!L.asteroids;
+      bd.hit.visible = !!L.asteroids;
     });
     cometIds.forEach((id) => {
       const com = cometObjs[id];
@@ -798,6 +847,10 @@ export function createSolarScene(container, callbacks = {}) {
     state.region = region || 'inner';
     if (region === 'kuiper') {
       orbit.set({ radius: 37, target: [0, 0, 0], phi: 0.72, theta: 0.4 });
+    } else if (region === 'asteroids') {
+      orbit.set({ radius: 17, target: [0, 0, 0], phi: 0.92, theta: 0.42 });
+    } else if (region === 'moons') {
+      orbit.set({ radius: defaultRadius, target: VIEW_TARGET, phi: DEFAULT_PHI, theta: DEFAULT_THETA });
     } else if (region === 'oort') {
       const a = container.clientWidth / Math.max(1, container.clientHeight);
       orbit.set({ radius: a < 0.85 ? 280 : 178, target: [0, 0, 0], phi: 0.85, theta: 0.35 });
@@ -972,6 +1025,21 @@ export function createSolarScene(container, callbacks = {}) {
         const small = b.shape === 'asteroid' || b.shape === 'kuiper';
         const target = active ? (small ? 0.42 : 0.46) : b.shape === 'asteroid' ? 0.07 : b.shape === 'kuiper' ? 0.09 : 0.11;
         bd.orbitMat.opacity += (target - bd.orbitMat.opacity) * Math.min(1, dt * 6);
+      }
+    }
+
+    // قمرها: دنبال‌کردن سیارهٔ مادر و گردش دور آن (فقط وقتی لایهٔ «قمرها» روشن است)
+    if (state.layers.moons) {
+      for (const [planetId, anchor] of Object.entries(moonAnchors)) {
+        const pb = bodies[planetId];
+        if (pb) anchor.position.copy(pb.mesh.position);
+      }
+      for (const mo of moonObjs) {
+        const m = mo.data;
+        const ang = (m.phase || 0) + t * (TAU / Math.max(0.5, m.period || 4)) * mo.dir;
+        const s = Math.sin(ang) * m.orbit;
+        mo.mesh.position.set(Math.cos(ang) * m.orbit, s * Math.sin(mo.inc), s * Math.cos(mo.inc));
+        mo.mesh.rotation.y += dt * 0.35;
       }
     }
 
@@ -1204,7 +1272,7 @@ export function createSolarScene(container, callbacks = {}) {
       const out = BODIES.map((b) => {
         const p = bodyPos[b.id] || new THREE.Vector3();
         const s = projectToScreen(p, camera, w, h);
-        const hidden = b.shape === 'kuiper' && !L.kuiper;
+        const hidden = (b.shape === 'kuiper' && !L.kuiper) || (b.shape === 'asteroid' && !L.asteroids);
         return {
           id: b.id,
           x: s.x,

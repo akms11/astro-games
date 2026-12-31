@@ -2,12 +2,16 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   BookOpen,
+  ChevronDown,
+  ChevronUp,
   CircleHelp,
   Compass,
   Globe2,
   Info,
   Layers,
   ListChecks,
+  Maximize2,
+  Minimize2,
   Orbit,
   Pause,
   Play,
@@ -142,6 +146,8 @@ export default function EarthMotionGame({ onExit }) {
   const [mode, setMode] = useState('rotation');
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
+  const [wideView, setWideView] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [seasonId, setSeasonId] = useState('summer');
   const [helpOpen, setHelpOpen] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
@@ -288,14 +294,26 @@ export default function EarthMotionGame({ onExit }) {
       </TopBar>
 
       <div className="lab-stage">
-        <div className="lab-wrap">
+        <div className={`lab-wrap earth-wrap ${wideView ? 'is-wide' : ''}`}>
           <section className="lab-board" aria-label="صحنهٔ سه‌بعدی حرکت‌های زمین">
             <div className="lab-board__bar">
               <h2 className="lab-board__title">
                 {React.createElement(MODE_ICONS[mode] || Globe2, { size: 18 })}
                 {motion.fa} <small className="earth-title-en">{motion.en}</small>
               </h2>
-              <span className="earth-motion-tag">{motion.tagline}</span>
+              <div className="earth-bar-end">
+                <span className="earth-motion-tag">{motion.tagline}</span>
+                <button
+                  type="button"
+                  className="lab-btn earth-widebtn"
+                  onClick={() => { sounds.click(); setWideView((v) => !v); }}
+                  aria-pressed={wideView}
+                  title={wideView ? 'نمایش دوبارهٔ پنل اطلاعات' : 'بزرگ‌کردن صحنهٔ تصویر'}
+                >
+                  {wideView ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+                  {wideView ? 'نمای معمولی' : 'بزرگ‌کردن صحنه'}
+                </button>
+              </div>
             </div>
 
             <div className="earth-modes" role="tablist" aria-label="انواع حرکت زمین">
@@ -390,7 +408,7 @@ export default function EarthMotionGame({ onExit }) {
             )}
           </section>
 
-          <aside className="lab-side earth-side" aria-label="اطلاعات علمی حرکت">
+          <aside className={`lab-side earth-side ${infoOpen ? 'is-open' : ''}`} aria-label="اطلاعات علمی حرکت">
             <div className="earth-info-head" style={{ '--mc': motion.color }}>
               <span className="earth-info-head__icon">
                 {React.createElement(MODE_ICONS[mode] || Globe2, { size: 20 })}
@@ -400,6 +418,16 @@ export default function EarthMotionGame({ onExit }) {
                 <h3 style={{ color: motion.color }}>{motion.fa}</h3>
               </div>
             </div>
+            <button
+              type="button"
+              className="earth-info-toggle"
+              aria-expanded={infoOpen}
+              onClick={() => { sounds.click(); setInfoOpen((v) => !v); }}
+            >
+              {infoOpen ? 'بستن اطلاعات علمی' : 'اطلاعات علمی این حرکت'}
+              {infoOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            </button>
+            <div className="earth-side__body">
             <p className="earth-lead">{motion.desc}</p>
 
             {mode === 'revolution' && (
@@ -429,6 +457,7 @@ export default function EarthMotionGame({ onExit }) {
                 ساده‌سازی یا بزرگ‌نمایی شده‌اند، اما جهت حرکت‌ها و عددهای علمی واقعی‌اند.
               </div>
             )}
+            </div>
           </aside>
         </div>
       </div>
